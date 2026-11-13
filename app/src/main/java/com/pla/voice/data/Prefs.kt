@@ -42,4 +42,17 @@ class Prefs(context: Context) {
     var uppercase: Boolean
         get() = sp.getBoolean("uppercase", false)
         set(v) = sp.edit().putBoolean("uppercase", v).apply()
+
+    /** "char" = per karakter, "word" = per kata, "paragraph" = per paragraf */
+    var deleteMode: String
+        get() = sp.getString("delete_mode", "char") ?: "char"
+        set(v) = sp.edit().putString("delete_mode", v).apply()
+
+    var hideMicTab: Boolean
+        get() = sp.getBoolean("hide_mic_tab", false)
+        set(v) = sp.edit().putBoolean("hide_mic_tab", v).apply()
+
+    var twoFingerMode: Boolean
+        get() = sp.getBoolean("two_finger_mode", false)
+        set(v) = sp.edit().putBoolean("two_finger_mode", v).apply()
 }
