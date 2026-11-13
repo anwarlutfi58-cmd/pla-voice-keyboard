@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/bg_panel"
+    android:padding="8dp">
+
+    <TextView
+        android:id="@+id/tvStatus"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:background="@color/bg_dark"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="16dp"
+        android:text="@string/status_idle"
+        android:textColor="@color/text_primary"
+        android:textSize="16sp"
+        android:contentDescription="@string/status_idle"
+        android:focusable="true"
+        android:importantForAccessibility="yes"/>
+
+    <Button
+        android:id="@+id/btnMic"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="8dp"
+        android:backgroundTint="@color/green_primary"
+        android:text="@string/btn_record"
+        android:textColor="@color/text_primary"
+        android:textSize="24sp"
+        android:textStyle="bold"
+        android:contentDescription="@string/cd_record"/>
+
+    <Button
+        android:id="@+id/btnVoiceTranslate"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_marginTop="8dp"
+        android:backgroundTint="@color/bg_key_alt"
+        android:text="@string/settings_translate"
+        android:textColor="@color/text_primary"
+        android:textSize="14sp"
+        android:contentDescription="@string/settings_translate"/>
+</LinearLayout>
