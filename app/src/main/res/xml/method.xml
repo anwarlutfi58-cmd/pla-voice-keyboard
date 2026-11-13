@@ -4,12 +4,12 @@
     android:supportsSwitchingToNextInputMethod="true">
     <subtype
         android:imeSubtypeMode="keyboard"
-        android:label="@string/ime_subtype_label_id"
+        android:label="@string/ime_subtype_id"
         android:imeSubtypeLocale="id_ID"
         android:languageTag="id"/>
     <subtype
         android:imeSubtypeMode="keyboard"
-        android:label="@string/ime_subtype_label_en"
+        android:label="@string/ime_subtype_en"
         android:imeSubtypeLocale="en_US"
         android:languageTag="en"/>
 </input-method>
