@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.inputmethodservice.InputMethodService
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
@@ -84,8 +85,12 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private val settingsReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == "com.pla.voice.SETTINGS_CHANGED") {
-                pendingPanel = currentPanel
-                setInputView(onCreateInputView())
+                try {
+                    pendingPanel = currentPanel
+                    setInputView(onCreateInputView())
+                } catch (e: Exception) {
+                    // Abaikan error refresh, agar keyboard lama tetap tampil
+                }
             }
         }
     }
@@ -99,35 +104,47 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     }
 
     override fun onCreateInputView(): View {
-        val h = dp(prefs.keyboardHeightDp)
-        val root = layoutInflater.inflate(R.layout.keyboard_view, null) as GestureContainer
-        root.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h)
-        rootView = root
+        try {
+            val h = dp(prefs.keyboardHeightDp)
+            val root = layoutInflater.inflate(R.layout.keyboard_view, null) as GestureContainer
+            root.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h)
+            rootView = root
 
-        val am = getSystemService(AccessibilityManager::class.java)
-        val talkbackOn = am?.isTouchExplorationEnabled == true
-        root.gestureEnabled = if (prefs.twoFingerMode) false else !talkbackOn
-        root.onSwipe = { dir -> handleSwipe(dir) }
+            val am = getSystemService(AccessibilityManager::class.java)
+            val talkbackOn = am?.isTouchExplorationEnabled == true
+            root.gestureEnabled = if (prefs.twoFingerMode) false else !talkbackOn
+            root.onSwipe = { dir -> handleSwipe(dir) }
 
-        bindViews(root)
-        panelEmoji?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-        panelVoice?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-        panelSettings?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-        
-        btnMic?.contentDescription = getString(R.string.cd_record)
-        tvStatus?.contentDescription = getString(R.string.status_idle)
-        
-        setupTabs()
-        buildQwerty()
-        buildEmojiPanel()
-        setupVoicePanel()
-        setupSettingsPanel()
-        applyVisibilitySettings()
+            bindViews(root)
+            panelEmoji?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            panelVoice?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            panelSettings?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            
+            btnMic?.contentDescription = getString(R.string.cd_record)
+            tvStatus?.contentDescription = getString(R.string.status_idle)
+            
+            setupTabs()
+            buildQwerty()
+            buildEmojiPanel()
+            setupVoicePanel()
+            setupSettingsPanel()
+            applyVisibilitySettings()
 
-        val panelToShow = pendingPanel ?: Panel.QWERTY
-        pendingPanel = null
-        switchPanel(panelToShow, announce = false)
-        return root
+            val panelToShow = pendingPanel ?: Panel.QWERTY
+            pendingPanel = null
+            switchPanel(panelToShow, announce = false)
+            return root
+
+        } catch (e: Throwable) {
+            // JIKA TERJADI ERROR, TAMPILKAN DI KEYBOARD (Bukan menghilang)
+            val tv = TextView(this)
+            tv.text = "KEYBOARD ERROR:\n${e.message}\n\n${e.stackTraceToString()}"
+            tv.setTextColor(Color.RED)
+            tv.setBackgroundColor(Color.WHITE)
+            tv.setPadding(32, 32, 32, 32)
+            tv.textSize = 12f
+            return tv
+        }
     }
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
@@ -302,7 +319,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             this.textSize = textSize
             isAllCaps = false
             setTextColor(ContextCompat.getColor(this@VoiceImeService, R.color.text_primary))
-            backgroundTintList = ContextCompat.getColorStateList(this@VoiceImeService, prefs.keyColorResId) // Terapkan Warna Kustom
+            backgroundTintList = ContextCompat.getColorStateList(this@VoiceImeService, prefs.keyColorResId)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, weight).apply { setMargins(dp(2), 0, dp(2), 0) }
             contentDescription = label
             
