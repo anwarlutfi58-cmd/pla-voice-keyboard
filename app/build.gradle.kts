@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.pla.voice"
+    namespace = "com.pla.voicekb"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.pla.voice"
+        applicationId = "com.pla.voicekb"
         minSdk = 24
         targetSdk = 34
         versionCode = 1
