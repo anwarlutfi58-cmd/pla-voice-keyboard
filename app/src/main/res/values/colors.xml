@@ -1,0 +1,9 @@
+<resources>
+    <color name="bg_dark">#121212</color>
+    <color name="bg_panel">#1E1E1E</color>
+    <color name="bg_button">#2E2E2E</color>
+    <color name="green_primary">#1DB954</color>
+    <color name="red_recording">#E53935</color>
+    <color name="text_primary">#FFFFFF</color>
+    <color name="text_secondary">#B3B3B3</color>
+</resources>
