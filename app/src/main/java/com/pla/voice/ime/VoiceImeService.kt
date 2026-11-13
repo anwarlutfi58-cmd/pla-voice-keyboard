@@ -13,7 +13,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
-import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -22,14 +21,12 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.EditorInfo
-import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.LinearLayout
-import android.widget.Spinner
-import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import com.pla.voice.MainActivity
 import com.pla.voice.PlaApplication
 import com.pla.voice.R
 import com.pla.voice.data.EmojiRepository
@@ -38,7 +35,6 @@ import com.pla.voice.data.VoiceEntry
 import com.pla.voice.data.VoiceRepository
 import com.pla.voice.smart.SmartTextProcessor
 import com.pla.voice.translate.TranslationManager
-import com.pla.voice.ui.HistoryActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -65,11 +61,6 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private var tabEmoji: Button? = null
     private var tabVoice: Button? = null
     private var tabSettings: Button? = null
-
-    private var btnSpace: Button? = null
-    private var btnPaste: Button? = null
-    private var btnEnter: Button? = null
-    private var btnBackspaceRow: Button? = null
 
     private var tvStatus: TextView? = null
     private var btnMic: Button? = null
@@ -109,11 +100,10 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
 
         bindViews(root)
         setupTabs()
-        setupBottomBar()
         buildQwerty()
         buildEmojiPanel()
         setupVoicePanel()
-        setupSettingsPanel()
+        setupSettingsPanel() // Hanya tombol buka aplikasi
         applyNumberRowVisibility()
         applyMicTabVisibility()
 
@@ -127,10 +117,21 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
         currentPackage = attribute?.packageName
+        
         isPasswordField = attribute?.let { a ->
-            (a.inputType and InputType.TYPE_TEXT_VARIATION_PASSWORD) != 0 ||
-                    (a.inputType and InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD) != 0 ||
-                    (a.inputType and InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD) != 0
+            val inputType = a.inputType
+            val variation = inputType and InputType.TYPE_MASK_VARIATION
+            when (inputType and InputType.TYPE_MASK_CLASS) {
+                InputType.TYPE_CLASS_TEXT -> {
+                    variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                    variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+                    variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+                }
+                InputType.TYPE_CLASS_NUMBER -> {
+                    variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                }
+                else -> false
+            }
         } ?: false
 
         btnMic?.isEnabled = !isPasswordField
@@ -166,15 +167,12 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         tabVoice = root.findViewById(R.id.tabVoice)
         tabSettings = root.findViewById(R.id.tabSettings)
 
-        btnSpace = root.findViewById(R.id.btnSpace)
-        btnPaste = root.findViewById(R.id.btnPaste)
-        btnEnter = root.findViewById(R.id.btnEnter)
-
         tvStatus = root.findViewById(R.id.tvStatus)
         btnMic = root.findViewById(R.id.btnMic)
         btnVoiceTranslate = root.findViewById(R.id.btnVoiceTranslate)
 
         qwertyContainer = root.findViewById(R.id.qwertyContainer)
+        numberRow = root.findViewById(R.id.numberRow)
         emojiContainer = root.findViewById(R.id.emojiContainer)
     }
 
@@ -183,16 +181,6 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         tabEmoji?.setOnClickListener { switchPanel(Panel.EMOJI) }
         tabVoice?.setOnClickListener { switchPanel(Panel.VOICE) }
         tabSettings?.setOnClickListener { switchPanel(Panel.SETTINGS) }
-    }
-
-    private fun setupBottomBar() {
-        btnSpace?.setOnClickListener { commitPlain(" "); vibrateIfEnabled() }
-        btnSpace?.setOnLongClickListener {
-            switchPanel(Panel.VOICE)
-            true
-        }
-        btnPaste?.setOnClickListener { pasteFromClipboard(); vibrateIfEnabled() }
-        btnEnter?.setOnClickListener { commitPlain("\n"); vibrateIfEnabled() }
     }
 
     private fun switchPanel(panel: Panel) {
@@ -247,81 +235,163 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         letterButtons.clear()
         backspaceButtons.clear()
 
-        numberRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(52)
-            )
-        }
-        for (n in listOf("1","2","3","4","5","6","7","8","9","0")) {
-            numberRow?.addView(makeKey(n) { commitPlain(n); vibrateIfEnabled() })
-        }
-        container.addView(numberRow)
+        // Baris 1
+        val row1 = createKeyRow(listOf("q","w","e","r","t","y","u","i","o","p"))
+        // Baris 2
+        val row2 = createKeyRow(listOf("a","s","d","f","g","h","j","k","l"))
+        // Baris 3
+        val row3 = createKeyRow(listOf("SHIFT","z","x","c","v","b","n","m","BACKSPACE"))
+        // Baris 4 (Bawah)
+        val row4 = createBottomRow()
 
-        val rows = listOf(
-            listOf("q","w","e","r","t","y","u","i","o","p"),
-            listOf("a","s","d","f","g","h","j","k","l"),
-            listOf("SHIFT","z","x","c","v","b","n","m","BACKSPACE")
-        )
-        for (row in rows) {
-            val rowView = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dp(56)
-                )
-                setPadding(0, dp(2), 0, dp(2))
-            }
-            for (label in row) {
-                when (label) {
-                    "SHIFT" -> {
-                        val shift = makeKey(getString(R.string.btn_shift)) {
-                            toggleShift()
-                            vibrateIfEnabled()
-                        }
-                        shift.contentDescription = getString(R.string.cd_shift)
-                        rowView.addView(shift)
-                    }
-                    "BACKSPACE" -> {
-                        val del = makeKey(getString(R.string.btn_backspace)) {
-                            sendBackspace()
-                            vibrateIfEnabled()
-                        }
-                        backspaceButtons.add(del)
-                        rowView.addView(del)
-                    }
-                    else -> {
-                        val b = makeKey(label) {
-                            val text = if (prefs.uppercase) label.uppercase() else label
-                            commitPlain(text)
-                            if (prefs.uppercase) {
-                                prefs.uppercase = false
-                                refreshLetterLabels()
-                            }
-                            vibrateIfEnabled()
-                        }
-                        letterButtons.add(b)
-                        rowView.addView(b)
-                    }
-                }
-            }
-            container.addView(rowView)
-        }
+        container.addView(row1)
+        container.addView(row2)
+        container.addView(row3)
+        container.addView(row4)
+
         refreshLetterLabels()
         refreshBackspaceDescription()
     }
 
-    private fun makeKey(label: String, onClick: () -> Unit): Button {
-        val b = Button(this)
-        b.text = label
-        b.textSize = 18f
-        b.isAllCaps = false
-        b.setTextColor(ContextCompat.getColor(this, R.color.text_primary))
-        b.backgroundTintList = ContextCompat.getColorStateList(this, R.color.bg_key)
-        b.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
-            .apply { setMargins(dp(2), 0, dp(2), 0) }
-        b.contentDescription = label
-        b.setOnClickListener { onClick() }
-        return b
+    private fun createKeyRow(labels: List<String>): LinearLayout {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+            )
+            setPadding(dp(2), dp(4), dp(2), dp(4)) // Padding antar baris
+        }
+
+        // Beri margin di kiri dan kanan untuk baris kedua agar seperti Gboard
+        if (labels.size == 9 && labels[0] == "a") {
+            val spacer = View(this)
+            spacer.layoutParams = LinearLayout.LayoutParams(0, 1, 0.5f)
+            row.addView(spacer)
+        }
+
+        for (label in labels) {
+            val b = Button(this).apply {
+                text = when(label) {
+                    "SHIFT" -> getString(R.string.btn_shift)
+                    "BACKSPACE" -> getString(R.string.btn_backspace)
+                    else -> label
+                }
+                textSize = 16f
+                isAllCaps = false
+                setTextColor(ContextCompat.getColor(this@VoiceImeService, R.color.text_primary))
+                backgroundTintList = ContextCompat.getColorStateList(this@VoiceImeService, R.color.bg_key)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+                    .apply { setMargins(dp(2), 0, dp(2), 0) }
+                contentDescription = label
+            }
+
+            when (label) {
+                "SHIFT" -> b.setOnClickListener { toggleShift(); vibrateIfEnabled() }
+                "BACKSPACE" -> {
+                    b.setOnClickListener { sendBackspace(); vibrateIfEnabled() }
+                    backspaceButtons.add(b)
+                }
+                else -> {
+                    b.setOnClickListener {
+                        val text = if (prefs.uppercase) label.uppercase() else label
+                        commitPlain(text)
+                        if (prefs.uppercase) {
+                            prefs.uppercase = false
+                            refreshLetterLabels()
+                        }
+                        vibrateIfEnabled()
+                    }
+                    letterButtons.add(b)
+                }
+            }
+            row.addView(b)
+        }
+        
+        if (labels.size == 9 && labels[0] == "a") {
+            val spacer = View(this)
+            spacer.layoutParams = LinearLayout.LayoutParams(0, 1, 0.5f)
+            row.addView(spacer)
+        }
+
+        return row
+    }
+
+    private fun createBottomRow(): LinearLayout {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+            )
+            setPadding(dp(2), dp(4), dp(2), dp(4))
+        }
+
+        // ?123
+        val btnSym = Button(this).apply {
+            text = "?123"
+            textSize = 13f
+            setTextColor(ContextCompat.getColor(this@VoiceImeService, R.color.text_primary))
+            backgroundTintList = ContextCompat.getColorStateList(this@VoiceImeService, R.color.bg_key_alt)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.2f)
+                .apply { setMargins(dp(2), 0, dp(2), 0) }
+            setOnClickListener { 
+                // Ganti dengan fungsi tanda baca jika diperlukan, untuk sementara ketik ?
+                commitPlain("?"); vibrateIfEnabled() 
+            }
+        }
+        row.addView(btnSym)
+
+        // Koma
+        val btnComma = Button(this).apply {
+            text = ","
+            textSize = 20f
+            setTextColor(ContextCompat.getColor(this@VoiceImeService, R.color.text_primary))
+            backgroundTintList = ContextCompat.getColorStateList(this@VoiceImeService, R.color.bg_key)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+                .apply { setMargins(dp(2), 0, dp(2), 0) }
+            setOnClickListener { commitPlain(","); vibrateIfEnabled() }
+        }
+        row.addView(btnComma)
+
+        // Spasi
+        val btnSpace = Button(this).apply {
+            text = getString(R.string.btn_space)
+            textSize = 14f
+            setTextColor(ContextCompat.getColor(this@VoiceImeService, R.color.text_primary))
+            backgroundTintList = ContextCompat.getColorStateList(this@VoiceImeService, R.color.bg_key)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 4.5f)
+                .apply { setMargins(dp(2), 0, dp(2), 0) }
+            contentDescription = getString(R.string.cd_space)
+            setOnClickListener { commitPlain(" "); vibrateIfEnabled() }
+            setOnLongClickListener { switchPanel(Panel.VOICE); true }
+        }
+        row.addView(btnSpace)
+
+        // Titik
+        val btnDot = Button(this).apply {
+            text = "."
+            textSize = 20f
+            setTextColor(ContextCompat.getColor(this@VoiceImeService, R.color.text_primary))
+            backgroundTintList = ContextCompat.getColorStateList(this@VoiceImeService, R.color.bg_key)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+                .apply { setMargins(dp(2), 0, dp(2), 0) }
+            setOnClickListener { commitPlain("."); vibrateIfEnabled() }
+        }
+        row.addView(btnDot)
+
+        // Enter
+        val btnEnter = Button(this).apply {
+            text = getString(R.string.btn_enter)
+            textSize = 18f
+            setTextColor(ContextCompat.getColor(this@VoiceImeService, R.color.text_primary))
+            backgroundTintList = ContextCompat.getColorStateList(this@VoiceImeService, R.color.bg_key_alt)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.2f)
+                .apply { setMargins(dp(2), 0, dp(2), 0) }
+            contentDescription = getString(R.string.cd_enter)
+            setOnClickListener { commitPlain("\n"); vibrateIfEnabled() }
+        }
+        row.addView(btnEnter)
+
+        return row
     }
 
     private fun toggleShift() {
@@ -354,15 +424,6 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
 
     private fun applyMicTabVisibility() {
         tabVoice?.visibility = if (prefs.hideMicTab) View.GONE else View.VISIBLE
-        val weight = if (prefs.hideMicTab) 3 else 4
-        listOfNotNull(tabQwerty, tabEmoji, tabSettings).forEach {
-            (it.layoutParams as? LinearLayout.LayoutParams)?.weight = weight.toFloat()
-            it.requestLayout()
-        }
-        tabVoice?.let {
-            (it.layoutParams as? LinearLayout.LayoutParams)?.weight = if (prefs.hideMicTab) 0f else 1f
-            it.requestLayout()
-        }
     }
 
     private fun buildEmojiPanel() {
@@ -640,126 +701,17 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     }
 
     private fun setupSettingsPanel() {
-        val p = panelSettings ?: return
-        val swTwoFinger = p.findViewById<Switch>(R.id.swTwoFinger)
-        val spDeleteMode = p.findViewById<Spinner>(R.id.spDeleteMode)
-        val swNumber = p.findViewById<Switch>(R.id.swNumberRow)
-        val swHideMic = p.findViewById<Switch>(R.id.swHideMic)
-        val swEmoji = p.findViewById<Switch>(R.id.swAutoEmoji)
-        val swPunct = p.findViewById<Switch>(R.id.swAutoPunct)
-        val swTranslate = p.findViewById<Switch>(R.id.swTranslate)
-        val swVibrate = p.findViewById<Switch>(R.id.swVibrate)
-        val spSource = p.findViewById<Spinner>(R.id.spSourceLang)
-        val spTarget = p.findViewById<Spinner>(R.id.spTargetLang)
-        val btnHeightSmall = p.findViewById<Button>(R.id.btnHeightSmall)
-        val btnHeightMedium = p.findViewById<Button>(R.id.btnHeightMedium)
-        val btnHeightLarge = p.findViewById<Button>(R.id.btnHeightLarge)
-        val btnOpenVoice = p.findViewById<Button>(R.id.btnOpenVoicePanel)
-        val btnOpenHistory = p.findViewById<Button>(R.id.btnOpenHistory)
-        val btnOpenSystem = p.findViewById<Button>(R.id.btnOpenSystem)
-
-        swTwoFinger.isChecked = prefs.twoFingerMode
-        swNumber.isChecked = prefs.showNumberRow
-        swHideMic.isChecked = prefs.hideMicTab
-        swEmoji.isChecked = prefs.autoEmoji
-        swPunct.isChecked = prefs.autoPunct
-        swTranslate.isChecked = prefs.translate
-        swVibrate.isChecked = prefs.vibrate
-
-        val deleteLabels = listOf(
-            getString(R.string.delete_mode_char),
-            getString(R.string.delete_mode_word),
-            getString(R.string.delete_mode_paragraph)
-        )
-        spDeleteMode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, deleteLabels)
-        spDeleteMode.setSelection(
-            when (prefs.deleteMode) {
-                "word" -> 1
-                "paragraph" -> 2
-                else -> 0
-            }
-        )
-        spDeleteMode.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(
-                parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long
-            ) {
-                prefs.deleteMode = when (position) {
-                    1 -> "word"
-                    2 -> "paragraph"
-                    else -> "char"
-                }
-                refreshBackspaceDescription()
-            }
-            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
-        }
-
-        swTwoFinger.setOnCheckedChangeListener { _, checked ->
-            prefs.twoFingerMode = checked
-            rootView?.gestureEnabled = if (checked) false else {
-                val am = getSystemService(AccessibilityManager::class.java)
-                am?.isTouchExplorationEnabled != true
-            }
-        }
-        swNumber.setOnCheckedChangeListener { _, checked ->
-            prefs.showNumberRow = checked
-            applyNumberRowVisibility()
-        }
-        swHideMic.setOnCheckedChangeListener { _, checked ->
-            prefs.hideMicTab = checked
-            applyMicTabVisibility()
-        }
-        swEmoji.setOnCheckedChangeListener { _, checked -> prefs.autoEmoji = checked }
-        swPunct.setOnCheckedChangeListener { _, checked -> prefs.autoPunct = checked }
-        swTranslate.setOnCheckedChangeListener { _, checked ->
-            prefs.translate = checked
-            refreshVoiceTranslateBtn()
-        }
-        swVibrate.setOnCheckedChangeListener { _, checked -> prefs.vibrate = checked }
-
-        btnHeightSmall.setOnClickListener { setKeyboardHeight(320) }
-        btnHeightMedium.setOnClickListener { setKeyboardHeight(380) }
-        btnHeightLarge.setOnClickListener { setKeyboardHeight(460) }
-
-        val langs = TranslationManager.languages
-        val labels = langs.map { "${it.second} (${it.first})" }
-        spSource.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
-        spTarget.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
-        spSource.setSelection(langs.indexOfFirst { it.first == prefs.sourceLang }.coerceAtLeast(0))
-        spTarget.setSelection(langs.indexOfFirst { it.first == prefs.targetLang }.coerceAtLeast(0))
-        spSource.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(
-                parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long
-            ) { prefs.sourceLang = langs[position].first }
-            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
-        }
-        spTarget.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(
-                parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long
-            ) { prefs.targetLang = langs[position].first }
-            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
-        }
-
-        btnOpenVoice.setOnClickListener { switchPanel(Panel.VOICE) }
-        btnOpenHistory.setOnClickListener {
-            val i = Intent(this, HistoryActivity::class.java)
+        panelSettings?.findViewById<Button>(R.id.btnOpenAppSettings)?.setOnClickListener {
+            val i = Intent(this, MainActivity::class.java)
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(i)
         }
-        btnOpenSystem.setOnClickListener {
-            val i = Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            startActivity(i)
-        }
-    }
-
-    private fun setKeyboardHeight(dpValue: Int) {
-        prefs.keyboardHeightDp = dpValue
-        pendingPanel = currentPanel
-        setInputView(onCreateInputView())
-        rootView?.announceForAccessibility("Tinggi keyboard diatur ke $dpValue")
     }
 
     private fun setStatus(message: String) {
+        // Hanya tampilkan status jika sedang di panel suara
+        if (currentPanel != Panel.VOICE) return
+        
         tvStatus?.text = message
         tvStatus?.contentDescription = message
         tvStatus?.announceForAccessibility(message)
@@ -767,20 +719,6 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
 
     private fun commitPlain(text: String) {
         currentInputConnection?.commitText(text, 1)
-    }
-
-    private fun pasteFromClipboard() {
-        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
-        if (cm.hasPrimaryClip()) {
-            val clip = cm.primaryClip
-            if (clip != null && clip.itemCount > 0) {
-                val text = clip.getItemAt(0).text
-                if (!text.isNullOrEmpty()) {
-                    currentInputConnection?.commitText(text, 1)
-                    rootView?.announceForAccessibility("Teks ditempel dari clipboard")
-                }
-            }
-        }
     }
 
     private fun sendBackspace() {
@@ -798,7 +736,6 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
                     ic.deleteSurroundingText(1, 0)
                     return
                 }
-                // Cari batas kata: lewati spasi di akhir, lalu mundur sampai spasi/tanda baca
                 var i = before.length
                 while (i > 0 && before[i - 1].isWhitespace()) i--
                 while (i > 0 && !before[i - 1].isWhitespace() &&
