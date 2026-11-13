@@ -2,7 +2,6 @@ package com.pla.voice.smart
 
 object EmojiMapper {
 
-    /** Frasa multi-kata: selalu diganti inline. */
     private val phrases: Map<String, String> = mapOf(
         "tertawa terbahak-bahak" to "😂",
         "tertawa terpingkal-pingkal" to "😂",
@@ -22,12 +21,9 @@ object EmojiMapper {
         "sangat bagus" to "💯",
         "sangat keren" to "🔥",
         "baik sekali" to "👍",
-        "terima kasih banyak" to "🙏",
-        "selamat pagi" to "🌅",
-        "selamat malam" to "🌙"
+        "terima kasih banyak" to "🙏"
     )
 
-    /** Emosi kuat: diganti hanya jika jadi kata terakhir atau berdiri sendiri. */
     private val strongEmotions: Map<String, String> = mapOf(
         "tertawa" to "😄",
         "ketawa" to "😄",
@@ -51,7 +47,6 @@ object EmojiMapper {
         "bingung" to "😕"
     )
 
-    /** Kata lemah: hanya diganti kalau seluruh ucapan = kata ini. */
     private val standalone: Map<String, String> = mapOf(
         "suka" to "👍",
         "bagus" to "👍",
@@ -69,30 +64,22 @@ object EmojiMapper {
         var result = input.trim()
         if (result.isEmpty()) return result
 
-        // 1) Standalone check dulu (paling ketat)
         standalone[result.lowercase()]?.let { return it }
 
-        // 2) Frasa multi-kata (longest-first agar tidak salah potong)
-        val sortedPhrases = phrases.entries.sortedByDescending { it.key.length }
-        for ((phrase, emoji) in sortedPhrases) {
-            val regex = Regex("\\b${Regex.escape(phrase)}\\b", RegexOption.IGNORE_CASE)
-            result = regex.replace(result, emoji)
+        val sorted = phrases.entries.sortedByDescending { it.key.length }
+        for ((phrase, emoji) in sorted) {
+            val re = Regex("\\b${Regex.escape(phrase)}\\b", RegexOption.IGNORE_CASE)
+            result = re.replace(result, emoji)
         }
 
-        // 3) Emosi kuat hanya jika jadi kata terakhir
-        val trailingRegex = Regex("(\\S+)([\\s.,!?]*)$")
-        val match = trailingRegex.find(result)
-        if (match != null) {
-            val lastWord = match.groupValues[1].lowercase()
-            val tail = match.groupValues[2]
-            val emoji = strongEmotions[lastWord]
-            if (emoji != null) {
-                val prefix = result.substring(0, match.range.first)
-                // tail dibuang karena emoji sudah mewakili tanda baca
-                result = prefix + emoji
+        val trailing = Regex("(\\S+)([\\s.,!?]*)$")
+        val m = trailing.find(result)
+        if (m != null) {
+            val lastWord = m.groupValues[1].lowercase()
+            strongEmotions[lastWord]?.let { emoji ->
+                result = result.substring(0, m.range.first) + emoji
             }
         }
-
         return result.trim()
     }
 }
