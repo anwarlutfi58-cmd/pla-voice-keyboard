@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <color name="ic_launcher_background">#1DB954</color>
-</resources>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,26 C47,26 42,31 42,38 L42,56 C42,63 47,68 54,68 C61,68 66,63 66,56 L66,38 C66,31 61,26 54,26 Z"/>
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M36,54 L36,60 C36,70 44,78 54,78 C64,78 72,70 72,60 L72,54 L78,54 L78,60 C78,72 70,82 58,83 L58,92 L50,92 L50,83 C38,82 30,72 30,60 L30,54 Z"/>
+</vector>
