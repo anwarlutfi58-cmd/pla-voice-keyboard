@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_panel">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="8dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="8dp"
+            android:text="@string/settings_title"
+            android:textColor="@color/green_primary"
+            android:textSize="16sp"
+            android:textStyle="bold"/>
+
+        <Switch
+            android:id="@+id/swNumberRow"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:paddingHorizontal="8dp"
+            android:text="@string/settings_number_row"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp"/>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="8dp"
+            android:text="@string/settings_height"
+            android:textColor="@color/text_secondary"
+            android:textSize="13sp"/>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingHorizontal="4dp">
+
+            <Button
+                android:id="@+id/btnHeightSmall"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:backgroundTint="@color/bg_key"
+                android:text="@string/settings_height_small"
+                android:textColor="@color/text_primary"/>
+
+            <Button
+                android:id="@+id/btnHeightMedium"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:backgroundTint="@color/bg_key"
+                android:text="@string/settings_height_medium"
+                android:textColor="@color/text_primary"/>
+
+            <Button
+                android:id="@+id/btnHeightLarge"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:backgroundTint="@color/bg_key"
+                android:text="@string/settings_height_large"
+                android:textColor="@color/text_primary"/>
+        </LinearLayout>
+
+        <Switch
+            android:id="@+id/swAutoEmoji"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:paddingHorizontal="8dp"
+            android:text="@string/settings_auto_emoji"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp"/>
+
+        <Switch
+            android:id="@+id/swAutoPunct"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:paddingHorizontal="8dp"
+            android:text="@string/settings_auto_punct"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp"/>
+
+        <Switch
+            android:id="@+id/swTranslate"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:paddingHorizontal="8dp"
+            android:text="@string/settings_translate"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp"/>
+
+        <Switch
+            android:id="@+id/swVibrate"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:paddingHorizontal="8dp"
+            android:text="@string/settings_vibrate"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp"/>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="8dp"
+            android:text="@string/settings_source_lang"
+            android:textColor="@color/text_secondary"
+            android:textSize="13sp"/>
+
+        <Spinner
+            android:id="@+id/spSourceLang"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:backgroundTint="@color/text_secondary"/>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="8dp"
+            android:text="@string/settings_target_lang"
+            android:textColor="@color/text_secondary"
+            android:textSize="13sp"/>
+
+        <Spinner
+            android:id="@+id/spTargetLang"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:backgroundTint="@color/text_secondary"/>
+
+        <Button
+            android:id="@+id/btnOpenHistory"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="8dp"
+            android:backgroundTint="@color/bg_key_alt"
+            android:text="@string/settings_open_history"
+            android:textColor="@color/text_primary"/>
+
+        <Button
+            android:id="@+id/btnOpenSystem"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="8dp"
+            android:backgroundTint="@color/bg_key_alt"
+            android:text="@string/settings_open_system"
+            android:textColor="@color/text_primary"/>
+    </LinearLayout>
+</ScrollView>
