@@ -11,6 +11,7 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
+        <!-- Tab Bar -->
         <LinearLayout
             android:id="@+id/tabBar"
             android:layout_width="match_parent"
@@ -65,36 +66,37 @@
                 android:contentDescription="@string/cd_tab_settings"/>
         </LinearLayout>
 
+        <!-- Area Konten Keyboard -->
         <FrameLayout
             android:id="@+id/contentArea"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1">
 
-            <ScrollView
+            <!-- Panel QWERTY -->
+            <LinearLayout
                 android:id="@+id/panelQwerty"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:fillViewport="true">
+                android:orientation="vertical"
+                android:padding="2dp">
 
                 <LinearLayout
                     android:id="@+id/qwertyContainer"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="4dp"/>
-            </ScrollView>
+                    android:layout_height="match_parent"
+                    android:orientation="vertical"/>
+            </LinearLayout>
 
+            <!-- Panel Emoji -->
             <FrameLayout
                 android:id="@+id/panelEmoji"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:visibility="gone">
-
                 <ScrollView
                     android:layout_width="match_parent"
                     android:layout_height="match_parent">
-
                     <LinearLayout
                         android:id="@+id/emojiContainer"
                         android:layout_width="match_parent"
@@ -104,6 +106,7 @@
                 </ScrollView>
             </FrameLayout>
 
+            <!-- Panel Suara & Pengaturan -->
             <include
                 android:id="@+id/panelVoice"
                 layout="@layout/panel_voice"
@@ -119,48 +122,5 @@
                 android:visibility="gone"/>
         </FrameLayout>
 
-        <LinearLayout
-            android:id="@+id/bottomBar"
-            android:layout_width="match_parent"
-            android:layout_height="60dp"
-            android:orientation="horizontal"
-            android:padding="4dp"
-            android:background="@color/bg_dark">
-
-            <Button
-                android:id="@+id/btnSpace"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="5"
-                android:backgroundTint="@color/bg_key"
-                android:text="@string/btn_space"
-                android:textColor="@color/text_primary"
-                android:textSize="14sp"
-                android:contentDescription="@string/cd_space"/>
-
-            <Button
-                android:id="@+id/btnPaste"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:layout_marginStart="4dp"
-                android:backgroundTint="@color/bg_key"
-                android:text="@string/btn_paste"
-                android:textColor="@color/text_primary"
-                android:textSize="18sp"
-                android:contentDescription="@string/cd_paste"/>
-
-            <Button
-                android:id="@+id/btnEnter"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="2"
-                android:layout_marginStart="4dp"
-                android:backgroundTint="@color/bg_key_alt"
-                android:text="@string/btn_enter"
-                android:textColor="@color/text_primary"
-                android:textSize="20sp"
-                android:contentDescription="@string/cd_enter"/>
-        </LinearLayout>
     </LinearLayout>
 </com.pla.voice.ime.GestureContainer>
