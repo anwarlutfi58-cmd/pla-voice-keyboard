@@ -8,6 +8,7 @@ import android.provider.Settings
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.ArrayAdapter
+import android.widget.Spinner
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -33,6 +34,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(b.root)
         prefs = Prefs(this)
 
+        // Tombol Setup
         b.btnOpenImeSettings.setOnClickListener {
             startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
         }
@@ -41,11 +43,17 @@ class MainActivity : AppCompatActivity() {
             imm?.showInputMethodPicker()
         }
         b.btnRequestMic.setOnClickListener {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-                != PackageManager.PERMISSION_GRANTED
-            ) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                 micLauncher.launch(Manifest.permission.RECORD_AUDIO)
             }
+        }
+        b.btnFinishSetup.setOnClickListener {
+            prefs.isSetupComplete = true
+            refreshSetupUI()
+        }
+        b.btnBackSetup.setOnClickListener {
+            prefs.isSetupComplete = false
+            refreshSetupUI()
         }
         b.btnOpenHistory.setOnClickListener {
             startActivity(Intent(this, HistoryActivity::class.java))
@@ -56,14 +64,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshSetupUI() {
-        val granted = ContextCompat.checkSelfPermission(
-            this, Manifest.permission.RECORD_AUDIO
-        ) == PackageManager.PERMISSION_GRANTED
-        
+        val isSetupDone = prefs.isSetupComplete
+        b.viewSetup.visibility = if (isSetupDone) View.GONE else View.VISIBLE
+        b.viewSettings.visibility = if (isSetupDone) View.VISIBLE else View.GONE
+
+        val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         if (granted) {
-            b.layoutSetup.visibility = View.GONE
+            b.tvMicStatus.text = getString(R.string.step_2_granted)
         } else {
-            b.layoutSetup.visibility = View.VISIBLE
             b.tvMicStatus.text = getString(R.string.step_2_denied)
         }
     }
@@ -115,17 +123,29 @@ class MainActivity : AppCompatActivity() {
         b.btnTextSizeMedium.setOnClickListener { prefs.textSizeSp = 16; sendRefreshBroadcast() }
         b.btnTextSizeLarge.setOnClickListener { prefs.textSizeSp = 20; sendRefreshBroadcast() }
 
+        // Spinner Aksi Hapus
+        val deleteLabels = listOf(
+            getString(R.string.delete_mode_char),
+            getString(R.string.delete_mode_word),
+            getString(R.string.delete_mode_paragraph)
+        )
+        b.spDeleteMode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, deleteLabels)
+        b.spDeleteMode.setSelection(when(prefs.deleteMode) { "word" -> 1; "paragraph" -> 2; else -> 0 })
+        b.spDeleteMode.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                prefs.deleteMode = when (position) { 1 -> "word"; 2 -> "paragraph"; else -> "char" }
+                sendRefreshBroadcast()
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+        }
+
+        // Spinner Bahasa
         val langs = TranslationManager.languages
         val labels = langs.map { "${it.second} (${it.first})" }
-        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
-        b.spTargetLang.adapter = adapter
-        
-        val savedTarget = prefs.targetLang
-        val savedIndex = langs.indexOfFirst { it.first == savedTarget }.coerceAtLeast(0)
-        b.spTargetLang.setSelection(savedIndex)
-
+        b.spTargetLang.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
+        b.spTargetLang.setSelection(langs.indexOfFirst { it.first == prefs.targetLang }.coerceAtLeast(0))
         b.spTargetLang.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
                 prefs.targetLang = langs[position].first
             }
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
