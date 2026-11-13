@@ -115,6 +115,17 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         root.onSwipe = { dir -> handleSwipe(dir) }
 
         bindViews(root)
+        
+        // KUNCI UTAMA: Butakan semua panel tersembunyi dari pembaca layar sejak awal
+        panelEmoji?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        panelVoice?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        panelSettings?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        
+        // Set content description tombol mikrofon HANYA di sini (setelah panel siap)
+        // Jangan pernah diset di XML agar tidak terbaca saat panel tersembunyi
+        btnMic?.contentDescription = getString(R.string.cd_record)
+        tvStatus?.contentDescription = getString(R.string.status_idle)
+        
         setupTabs()
         buildQwerty()
         buildEmojiPanel()
@@ -124,7 +135,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
 
         val panelToShow = pendingPanel ?: Panel.QWERTY
         pendingPanel = null
-        switchPanel(panelToShow)
+        switchPanel(panelToShow, announce = false)
 
         return root
     }
@@ -148,8 +159,16 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         } ?: false
 
         btnMic?.isEnabled = !isPasswordField
-        if (isPasswordField) setStatus(getString(R.string.status_password))
-        else if (!isRecording) setStatus(getString(R.string.status_idle))
+        
+        if (!restarting) {
+            switchPanel(Panel.QWERTY, announce = false)
+        }
+        
+        if (isPasswordField) {
+            tvStatus?.text = getString(R.string.status_password)
+        } else {
+            tvStatus?.text = getString(R.string.status_idle)
+        }
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
@@ -158,7 +177,6 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         abandonAudioFocus()
         isRecording = false
         btnMic?.text = getString(R.string.btn_record)
-        btnMic?.contentDescription = getString(R.string.cd_record)
     }
 
     override fun onDestroy() {
@@ -202,25 +220,50 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         tabSettings?.apply { twoFingerModeEnabled = prefs.twoFingerMode; onActionClick = { switchPanel(Panel.SETTINGS) } }
     }
 
-    private fun switchPanel(panel: Panel) {
+    private fun switchPanel(panel: Panel, announce: Boolean = true) {
         currentPanel = panel
+        
+        // Atur VISIBILITAS dan AKSESIBILITAS setiap panel
         panelQwerty?.visibility = if (panel == Panel.QWERTY) View.VISIBLE else View.GONE
-        panelEmoji?.visibility = if (panel == Panel.EMOJI) View.VISIBLE else View.GONE
-        panelVoice?.visibility = if (panel == Panel.VOICE) View.VISIBLE else View.GONE
-        panelSettings?.visibility = if (panel == Panel.SETTINGS) View.VISIBLE else View.GONE
+        
+        panelEmoji?.apply {
+            visibility = if (panel == Panel.EMOJI) View.VISIBLE else View.GONE
+            importantForAccessibility = if (panel == Panel.EMOJI) 
+                View.IMPORTANT_FOR_ACCESSIBILITY_AUTO 
+            else 
+                View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        }
+        
+        panelVoice?.apply {
+            visibility = if (panel == Panel.VOICE) View.VISIBLE else View.GONE
+            importantForAccessibility = if (panel == Panel.VOICE) 
+                View.IMPORTANT_FOR_ACCESSIBILITY_AUTO 
+            else 
+                View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        }
+        
+        panelSettings?.apply {
+            visibility = if (panel == Panel.SETTINGS) View.VISIBLE else View.GONE
+            importantForAccessibility = if (panel == Panel.SETTINGS) 
+                View.IMPORTANT_FOR_ACCESSIBILITY_AUTO 
+            else 
+                View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        }
 
         highlightTab(tabQwerty, panel == Panel.QWERTY)
         highlightTab(tabEmoji, panel == Panel.EMOJI)
         highlightTab(tabVoice, panel == Panel.VOICE)
         highlightTab(tabSettings, panel == Panel.SETTINGS)
 
-        val announcement = when (panel) {
-            Panel.QWERTY -> "Panel keyboard huruf"
-            Panel.EMOJI -> "Panel emoji"
-            Panel.VOICE -> "Panel rekam suara"
-            Panel.SETTINGS -> "Panel pengaturan"
+        if (announce) {
+            val announcement = when (panel) {
+                Panel.QWERTY -> "Panel keyboard huruf"
+                Panel.EMOJI -> "Panel emoji"
+                Panel.VOICE -> "Panel rekam suara"
+                Panel.SETTINGS -> "Panel pengaturan"
+            }
+            rootView?.announceForAccessibility(announcement)
         }
-        rootView?.announceForAccessibility(announcement)
     }
 
     private fun highlightTab(btn: TwoFingerButton?, active: Boolean) {
@@ -439,6 +482,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private fun setupVoicePanel() {
         btnMic?.apply {
             twoFingerModeEnabled = prefs.twoFingerMode
+            contentDescription = getString(R.string.cd_record)
             onActionClick = {
                 if (isPasswordField) setStatus(getString(R.string.status_password))
                 else if (isRecording) stopListeningManually() else startRecording()
@@ -628,7 +672,6 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         if (currentPanel != Panel.VOICE) return
         tvStatus?.text = message
         tvStatus?.contentDescription = message
-        tvStatus?.announceForAccessibility(message)
     }
 
     private fun commitPlain(text: String) {
