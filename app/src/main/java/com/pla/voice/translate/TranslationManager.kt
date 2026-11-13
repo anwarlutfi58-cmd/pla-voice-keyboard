@@ -1,18 +1,13 @@
 package com.pla.voice.translate
 
-import com.google.android.gms.tasks.Tasks
-import com.google.mlkit.common.model.DownloadConditions
-import com.google.mlkit.nl.translate.TranslateLanguage
-import com.google.mlkit.nl.translate.Translation
-import com.google.mlkit.nl.translate.Translator
-import com.google.mlkit.nl.translate.TranslatorOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 
 object TranslationManager {
-
-    private var current: Translator? = null
-    private var currentKey: String? = null
 
     val languages: List<Pair<String, String>> = listOf(
         "id" to "Bahasa Indonesia",
@@ -34,58 +29,40 @@ object TranslationManager {
         "tr" to "Türkçe"
     )
 
-    fun toMlKitCode(code: String): String = when (code) {
-        "en" -> TranslateLanguage.ENGLISH
-        "id" -> TranslateLanguage.INDONESIAN
-        "ja" -> TranslateLanguage.JAPANESE
-        "ko" -> TranslateLanguage.KOREAN
-        "zh" -> TranslateLanguage.CHINESE
-        "ar" -> TranslateLanguage.ARABIC
-        "es" -> TranslateLanguage.SPANISH
-        "fr" -> TranslateLanguage.FRENCH
-        "de" -> TranslateLanguage.GERMAN
-        "ms" -> TranslateLanguage.MALAY
-        "th" -> TranslateLanguage.THAI
-        "vi" -> TranslateLanguage.VIETNAMESE
-        "hi" -> TranslateLanguage.HINDI
-        "ru" -> TranslateLanguage.RUSSIAN
-        "pt" -> TranslateLanguage.PORTUGUESE
-        "it" -> TranslateLanguage.ITALIAN
-        "tr" -> TranslateLanguage.TURKISH
-        else -> TranslateLanguage.ENGLISH
-    }
-
-    private fun prepare(source: String, target: String): Translator {
-        val key = "$source->$target"
-        if (currentKey == key && current != null) return current!!
-        current?.close()
-        val opts = TranslatorOptions.Builder()
-            .setSourceLanguage(toMlKitCode(source))
-            .setTargetLanguage(toMlKitCode(target))
-            .build()
-        val t = Translation.getClient(opts)
-        current = t
-        currentKey = key
-        return t
-    }
-
     suspend fun translate(
         text: String,
         sourceLang: String,
         targetLang: String
     ): String? = withContext(Dispatchers.IO) {
         try {
-            val t = prepare(sourceLang, targetLang)
-            Tasks.await(t.downloadModelIfNeeded(DownloadConditions.Builder().build()))
-            Tasks.await(t.translate(text))
+            val encodedText = URLEncoder.encode(text, "UTF-8")
+            val urlStr = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=$sourceLang&tl=$targetLang&dt=t&q=$encodedText"
+            val url = URL(urlStr)
+            val conn = url.openConnection() as HttpURLConnection
+            conn.requestMethod = "GET"
+            conn.connectTimeout = 5000
+            conn.readTimeout = 5000
+
+            if (conn.responseCode == 200) {
+                val response = conn.inputStream.bufferedReader().use { it.readText() }
+                val jsonArray = JSONArray(response)
+                val translations = jsonArray.getJSONArray(0)
+                val sb = StringBuilder()
+                for (i in 0 until translations.length()) {
+                    sb.append(translations.getJSONArray(i).getString(0))
+                }
+                conn.disconnect()
+                return@withContext sb.toString()
+            }
+            conn.disconnect()
+            return@withContext null
         } catch (e: Exception) {
-            null
+            e.printStackTrace()
+            return@withContext null
         }
     }
 
     fun release() {
-        current?.close()
-        current = null
-        currentKey = null
+        // Tidak perlu melakukan apa-apa untuk online translation
     }
 }
