@@ -1,57 +1,76 @@
 <resources>
-    <string name="app_name">PLA Voice</string>
-    <string name="ime_label">PLA Voice — Keyboard Suara</string>
-    <string name="ime_subtype_label_id">Indonesia (Suara)</string>
-    <string name="ime_subtype_label_en">English (Voice)</string>
+    <string name="app_name">PLA Voice Keyboard</string>
+    <string name="ime_label">PLA Voice Keyboard</string>
+    <string name="ime_subtype_id">Indonesia (Suara)</string>
+    <string name="ime_subtype_en">English (Voice)</string>
+
+    <string name="tab_qwerty">ABC</string>
+    <string name="tab_emoji">😊</string>
+    <string name="tab_voice">🎤</string>
+    <string name="tab_settings">⚙</string>
+    <string name="cd_tab_qwerty">Tab keyboard huruf</string>
+    <string name="cd_tab_emoji">Tab emoji</string>
+    <string name="cd_tab_voice">Tab rekam suara</string>
+    <string name="cd_tab_settings">Tab pengaturan</string>
+
+    <string name="btn_shift">⇧</string>
+    <string name="btn_backspace">⌫</string>
+    <string name="btn_space">spasi</string>
+    <string name="btn_enter">↵</string>
+    <string name="btn_record">🎤 Rekam</string>
+    <string name="btn_stop">⏹ Hentikan</string>
+    <string name="btn_lang_switch">🌐</string>
+    <string name="cd_shift">Geser huruf besar</string>
+    <string name="cd_backspace">Hapus satu karakter</string>
+    <string name="cd_space">Sisipkan spasi</string>
+    <string name="cd_enter">Sisipkan baris baru</string>
+    <string name="cd_record">Mulai merekam suara</string>
+    <string name="cd_stop">Hentikan rekaman</string>
+    <string name="cd_lang_switch">Ganti bahasa keyboard</string>
 
     <string name="status_idle">Siap merekam</string>
     <string name="status_listening">Mendengarkan…</string>
     <string name="status_processing">Memproses…</string>
     <string name="status_translating">Menerjemahkan…</string>
-    <string name="status_done">Selesai</string>
-    <string name="status_error">Gagal: %1$s</string>
     <string name="status_no_speech">Tidak ada suara tertangkap</string>
-    <string name="status_permission">Izin mikrofon belum diberikan. Buka aplikasi PLA Voice.</string>
+    <string name="status_permission">Izin mikrofon belum diberikan</string>
+    <string name="status_password">Kolom sandi — input suara dinonaktifkan</string>
+    <string name="status_error">Gagal: %1$s</string>
+    <string name="status_emoji_inserted">Emoji disisipkan</string>
 
-    <string name="btn_record">🎤 Rekam</string>
-    <string name="btn_stop">⏹ Hentikan</string>
-    <string name="btn_space">␣ Spasi</string>
-    <string name="btn_backspace">⌫ Hapus</string>
-    <string name="btn_enter">↵ Enter</string>
-    <string name="btn_translate_on">🌐 Terjemah: NYALA</string>
-    <string name="btn_translate_off">🌐 Terjemah: MATI</string>
+    <string name="settings_title">Pengaturan Keyboard</string>
+    <string name="settings_number_row">Tampilkan baris angka di atas keyboard</string>
+    <string name="settings_height">Tinggi keyboard</string>
+    <string name="settings_height_small">Kecil</string>
+    <string name="settings_height_medium">Sedang</string>
+    <string name="settings_height_large">Besar</string>
+    <string name="settings_auto_emoji">Emoji otomatis dari ucapan</string>
+    <string name="settings_auto_punct">Tanda baca otomatis</string>
+    <string name="settings_translate">Terjemahan otomatis</string>
+    <string name="settings_source_lang">Bahasa sumber suara</string>
+    <string name="settings_target_lang">Bahasa tujuan terjemahan</string>
+    <string name="settings_vibrate">Getar saat menekan tombol</string>
+    <string name="settings_open_history">Buka Riwayat Rekaman</string>
+    <string name="settings_open_system">Buka Pengaturan Keyboard Sistem</string>
 
-    <string name="cd_record">Mulai merekam suara</string>
-    <string name="cd_stop">Hentikan rekaman</string>
-    <string name="cd_space">Sisipkan spasi</string>
-    <string name="cd_backspace">Hapus satu karakter</string>
-    <string name="cd_enter">Sisipkan baris baru</string>
-    <string name="cd_translate">Tombol terjemahan</string>
-    <string name="cd_status">Status keyboard</string>
-
-    <string name="main_title">PLA Voice</string>
-    <string name="main_subtitle">Keyboard suara cerdas: bicara → teks + emoji → tersisip otomatis ke kolom mana pun.</string>
-
-    <string name="step_1_title">1. Aktifkan keyboard PLA Voice</string>
-    <string name="step_1_desc">Tekan tombol di bawah, lalu pilih PLA Voice dari daftar keyboard.</string>
+    <string name="main_title">PLA Voice Keyboard</string>
+    <string name="main_subtitle">Keyboard tunanetra: tab besar, swipe, dan suara-ke-teks dengan emoji + tanda baca otomatis.</string>
+    <string name="step_1_title">1. Aktifkan keyboard PLA</string>
+    <string name="step_1_desc">Tekan tombol di bawah lalu pilih PLA Voice Keyboard.</string>
     <string name="step_1_btn">Buka Setelan Keyboard</string>
     <string name="step_1_pick">Pilih Keyboard Aktif</string>
-
     <string name="step_2_title">2. Izinkan mikrofon</string>
-    <string name="step_2_desc">Diperlukan agar keyboard bisa merekam suara Anda.</string>
+    <string name="step_2_desc">Diperlukan agar tab rekam suara berfungsi.</string>
     <string name="step_2_btn">Minta Izin Mikrofon</string>
     <string name="step_2_granted">Izin mikrofon: diberikan</string>
     <string name="step_2_denied">Izin mikrofon: belum diberikan</string>
+    <string name="step_3_title">3. Cara pakai</string>
+    <string name="step_3_desc">• Bar tab besar: ABC, 😊, 🎤, ⚙ — TalkBack geser lalu double-tap.\n• Swipe (TalkBack off): kiri/kanan = emoji↔huruf, atas = mikrofon, bawah = setelan.\n• Ketuk emoji untuk menyisipkan.</string>
+    <string name="open_history">Riwayat Rekaman</string>
 
-    <string name="step_3_title">3. Terjemahan (opsional)</string>
-    <string name="step_3_desc">Aktifkan untuk menerjemahkan otomatis sebelum disisipkan.</string>
-    <string name="step_3_toggle">Aktifkan terjemahan</string>
-    <string name="step_3_target">Bahasa tujuan</string>
-
-    <string name="open_history">Buka Riwayat</string>
     <string name="history_title">Riwayat Rekaman</string>
     <string name="history_empty">Belum ada riwayat.</string>
     <string name="history_copied">Teks disalin ke clipboard</string>
     <string name="history_question_badge">PERTANYAAN</string>
-    <string name="history_translated_badge">DITERJEMAHKAN</string>
+    <string name="history_translated_badge">TERJEMAH</string>
 </resources>
