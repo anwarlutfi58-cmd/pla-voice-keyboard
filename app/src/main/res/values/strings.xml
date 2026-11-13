@@ -6,7 +6,7 @@
 
     <string name="tab_qwerty">ABC</string>
     <string name="tab_emoji">😊</string>
-    <string name="tab_voice">🎤</string>
+    <string name="tab_voice">Suara</string>
     <string name="tab_settings">⚙</string>
     <string name="cd_tab_qwerty">Tab keyboard huruf</string>
     <string name="cd_tab_emoji">Tab emoji</string>
@@ -19,14 +19,16 @@
     <string name="btn_enter">↵</string>
     <string name="btn_record">🎤 Rekam</string>
     <string name="btn_stop">⏹ Hentikan</string>
-    <string name="btn_lang_switch">🌐</string>
+    <string name="btn_paste">📋</string>
     <string name="cd_shift">Geser huruf besar</string>
-    <string name="cd_backspace">Hapus satu karakter</string>
+    <string name="cd_backspace_char">Hapus satu karakter</string>
+    <string name="cd_backspace_word">Hapus satu kata</string>
+    <string name="cd_backspace_paragraph">Hapus satu paragraf</string>
     <string name="cd_space">Sisipkan spasi</string>
     <string name="cd_enter">Sisipkan baris baru</string>
     <string name="cd_record">Mulai merekam suara</string>
     <string name="cd_stop">Hentikan rekaman</string>
-    <string name="cd_lang_switch">Ganti bahasa keyboard</string>
+    <string name="cd_paste">Tempel dari clipboard</string>
 
     <string name="status_idle">Siap merekam</string>
     <string name="status_listening">Mendengarkan…</string>
@@ -36,10 +38,9 @@
     <string name="status_permission">Izin mikrofon belum diberikan</string>
     <string name="status_password">Kolom sandi — input suara dinonaktifkan</string>
     <string name="status_error">Gagal: %1$s</string>
-    <string name="status_emoji_inserted">Emoji disisipkan</string>
 
     <string name="settings_title">Pengaturan Keyboard</string>
-    <string name="settings_number_row">Tampilkan baris angka di atas keyboard</string>
+    <string name="settings_number_row">Tampilkan baris angka</string>
     <string name="settings_height">Tinggi keyboard</string>
     <string name="settings_height_small">Kecil</string>
     <string name="settings_height_medium">Sedang</string>
@@ -50,8 +51,15 @@
     <string name="settings_source_lang">Bahasa sumber suara</string>
     <string name="settings_target_lang">Bahasa tujuan terjemahan</string>
     <string name="settings_vibrate">Getar saat menekan tombol</string>
+    <string name="settings_hide_mic">Sembunyikan tab suara di keyboard</string>
+    <string name="settings_two_finger">Mode 2 Sentuhan (TalkBack)</string>
+    <string name="settings_delete_mode">Aksi tombol Hapus (⌫)</string>
+    <string name="delete_mode_char">Per karakter</string>
+    <string name="delete_mode_word">Per kata</string>
+    <string name="delete_mode_paragraph">Per paragraf</string>
     <string name="settings_open_history">Buka Riwayat Rekaman</string>
-    <string name="settings_open_system">Buka Pengaturan Keyboard Sistem</string>
+    <string name="settings_open_voice">Buka Panel Suara</string>
+    <string name="settings_open_system">Setelan Keyboard Sistem</string>
 
     <string name="main_title">PLA Voice Keyboard</string>
     <string name="main_subtitle">Keyboard tunanetra: tab besar, swipe, dan suara-ke-teks dengan emoji + tanda baca otomatis.</string>
