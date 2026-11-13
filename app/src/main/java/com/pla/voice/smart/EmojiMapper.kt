@@ -4,9 +4,12 @@ object EmojiMapper {
 
     private val phrases: Map<String, String> = mapOf(
         "tertawa terbahak-bahak" to "😂",
+        "tertawa terbahak bahak" to "😂",
         "tertawa terpingkal-pingkal" to "😂",
+        "tertawa terpingkal pingkal" to "😂",
         "tertawa keras" to "😂",
         "menangis tersedu-sedu" to "😭",
+        "menangis tersedu sedu" to "😭",
         "sedih sekali" to "😭",
         "marah sekali" to "🤬",
         "sangat marah" to "🤬",
@@ -64,7 +67,9 @@ object EmojiMapper {
         var result = input.trim()
         if (result.isEmpty()) return result
 
-        standalone[result.lowercase()]?.let { return it }
+        // Normalisasi: buang tanda hubung agar "terbahak-bahak" == "terbahak bahak"
+        val normalized = result.lowercase().replace("-", " ")
+        standalone[normalized]?.let { return it }
 
         val sorted = phrases.entries.sortedByDescending { it.key.length }
         for ((phrase, emoji) in sorted) {
