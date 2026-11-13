@@ -9,4 +9,13 @@
     <color name="red_recording">#E53935</color>
     <color name="text_primary">#FFFFFF</color>
     <color name="text_secondary">#B3B3B3</color>
+    
+    <!-- Palet Warna Tambahan -->
+    <color name="palette_1">#2E2E2E</color>
+    <color name="palette_2">#424242</color>
+    <color name="palette_3">#1976D2</color>
+    <color name="palette_4">#388E3C</color>
+    <color name="palette_5">#D32F2F</color>
+    <color name="palette_6">#7B1FA2</color>
+    <color name="palette_7">#F57C00</color>
 </resources>
