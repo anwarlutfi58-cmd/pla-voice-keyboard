@@ -49,7 +49,8 @@
                 android:background="@color/bg_tab_inactive"
                 android:text="@string/tab_voice"
                 android:textColor="@color/text_primary"
-                android:textSize="20sp"
+                android:textSize="14sp"
+                android:textStyle="bold"
                 android:contentDescription="@string/cd_tab_voice"/>
 
             <Button
@@ -138,16 +139,16 @@
                 android:contentDescription="@string/cd_space"/>
 
             <Button
-                android:id="@+id/btnBackspace"
+                android:id="@+id/btnPaste"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="2"
+                android:layout_weight="1"
                 android:layout_marginStart="4dp"
                 android:backgroundTint="@color/bg_key"
-                android:text="@string/btn_backspace"
+                android:text="@string/btn_paste"
                 android:textColor="@color/text_primary"
-                android:textSize="20sp"
-                android:contentDescription="@string/cd_backspace"/>
+                android:textSize="18sp"
+                android:contentDescription="@string/cd_paste"/>
 
             <Button
                 android:id="@+id/btnEnter"
