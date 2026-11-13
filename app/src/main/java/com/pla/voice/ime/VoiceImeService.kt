@@ -67,7 +67,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private var btnVoiceTranslate: Button? = null
 
     private var qwertyContainer: LinearLayout? = null
-    private var numberRow: LinearLayout? = null
+    private var numberRow: LinearLayout? = null // Dibuat secara dinamis
     private val letterButtons = mutableListOf<Button>()
     private val backspaceButtons = mutableListOf<Button>()
 
@@ -103,8 +103,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         buildQwerty()
         buildEmojiPanel()
         setupVoicePanel()
-        setupSettingsPanel() // Hanya tombol buka aplikasi
-        applyNumberRowVisibility()
+        setupSettingsPanel()
         applyMicTabVisibility()
 
         val panelToShow = pendingPanel ?: Panel.QWERTY
@@ -172,7 +171,6 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         btnVoiceTranslate = root.findViewById(R.id.btnVoiceTranslate)
 
         qwertyContainer = root.findViewById(R.id.qwertyContainer)
-        numberRow = root.findViewById(R.id.numberRow)
         emojiContainer = root.findViewById(R.id.emojiContainer)
     }
 
@@ -235,13 +233,35 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         letterButtons.clear()
         backspaceButtons.clear()
 
-        // Baris 1
+        // MEMBUAT BARIS ANGKA SECARA DINAMIS (Jika diaktifkan di setelan)
+        numberRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+            visibility = if (prefs.showNumberRow) View.VISIBLE else View.GONE
+        }
+        
+        val numbers = listOf("1","2","3","4","5","6","7","8","9","0")
+        for (n in numbers) {
+            val b = Button(this).apply {
+                text = n
+                textSize = 16f
+                setTextColor(ContextCompat.getColor(this@VoiceImeService, R.color.text_primary))
+                backgroundTintList = ContextCompat.getColorStateList(this@VoiceImeService, R.color.bg_key)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+                    .apply { setMargins(dp(2), dp(4), dp(2), dp(4)) }
+                setOnClickListener {
+                    commitPlain(n)
+                    vibrateIfEnabled()
+                }
+            }
+            numberRow?.addView(b)
+        }
+        container.addView(numberRow)
+
+        // Baris Huruf
         val row1 = createKeyRow(listOf("q","w","e","r","t","y","u","i","o","p"))
-        // Baris 2
         val row2 = createKeyRow(listOf("a","s","d","f","g","h","j","k","l"))
-        // Baris 3
         val row3 = createKeyRow(listOf("SHIFT","z","x","c","v","b","n","m","BACKSPACE"))
-        // Baris 4 (Bawah)
         val row4 = createBottomRow()
 
         container.addView(row1)
@@ -259,10 +279,10 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
             )
-            setPadding(dp(2), dp(4), dp(2), dp(4)) // Padding antar baris
+            setPadding(dp(2), dp(4), dp(2), dp(4))
         }
 
-        // Beri margin di kiri dan kanan untuk baris kedua agar seperti Gboard
+        // Spasi tambahan di kiri-kanan untuk baris kedua (seperti Gboard)
         if (labels.size == 9 && labels[0] == "a") {
             val spacer = View(this)
             spacer.layoutParams = LinearLayout.LayoutParams(0, 1, 0.5f)
@@ -325,7 +345,6 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             setPadding(dp(2), dp(4), dp(2), dp(4))
         }
 
-        // ?123
         val btnSym = Button(this).apply {
             text = "?123"
             textSize = 13f
@@ -333,14 +352,10 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             backgroundTintList = ContextCompat.getColorStateList(this@VoiceImeService, R.color.bg_key_alt)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.2f)
                 .apply { setMargins(dp(2), 0, dp(2), 0) }
-            setOnClickListener { 
-                // Ganti dengan fungsi tanda baca jika diperlukan, untuk sementara ketik ?
-                commitPlain("?"); vibrateIfEnabled() 
-            }
+            setOnClickListener { commitPlain("?"); vibrateIfEnabled() }
         }
         row.addView(btnSym)
 
-        // Koma
         val btnComma = Button(this).apply {
             text = ","
             textSize = 20f
@@ -352,7 +367,6 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         }
         row.addView(btnComma)
 
-        // Spasi
         val btnSpace = Button(this).apply {
             text = getString(R.string.btn_space)
             textSize = 14f
@@ -366,7 +380,6 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         }
         row.addView(btnSpace)
 
-        // Titik
         val btnDot = Button(this).apply {
             text = "."
             textSize = 20f
@@ -378,7 +391,6 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         }
         row.addView(btnDot)
 
-        // Enter
         val btnEnter = Button(this).apply {
             text = getString(R.string.btn_enter)
             textSize = 18f
@@ -416,10 +428,6 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             else -> getString(R.string.cd_backspace_char)
         }
         backspaceButtons.forEach { it.contentDescription = desc }
-    }
-
-    private fun applyNumberRowVisibility() {
-        numberRow?.visibility = if (prefs.showNumberRow) View.VISIBLE else View.GONE
     }
 
     private fun applyMicTabVisibility() {
