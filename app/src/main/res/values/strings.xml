@@ -64,8 +64,10 @@
     <string name="step_2_btn">Minta Izin Mikrofon</string>
     <string name="step_2_granted">Izin mikrofon: diberikan</string>
     <string name="step_2_denied">Izin mikrofon: belum diberikan</string>
-    <string name="step_3_title">3. Cara pakai</string>
-    <string name="step_3_desc">• Bar tab besar: ABC, 😊, 🎤, ⚙ — TalkBack geser lalu double-tap.\n• Swipe (TalkBack off): kiri/kanan = emoji↔huruf, atas = mikrofon, bawah = setelan.\n• Ketuk emoji untuk menyisipkan.</string>
+    <string name="step_3_title">3. Terjemahan (opsional)</string>
+    <string name="step_3_desc">Aktifkan untuk menerjemahkan otomatis sebelum disisipkan.</string>
+    <string name="step_3_toggle">Aktifkan terjemahan</string>
+    <string name="step_3_target">Bahasa tujuan</string>
     <string name="open_history">Riwayat Rekaman</string>
 
     <string name="history_title">Riwayat Rekaman</string>
