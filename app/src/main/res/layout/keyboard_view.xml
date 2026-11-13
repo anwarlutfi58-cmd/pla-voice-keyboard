@@ -1,93 +1,165 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.pla.voice.ime.GestureContainer
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/gestureRoot"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:background="@color/bg_panel"
-    android:padding="8dp">
-
-    <TextView
-        android:id="@+id/tvStatus"
-        android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:background="@color/bg_dark"
-        android:gravity="center_vertical"
-        android:paddingHorizontal="16dp"
-        android:text="@string/status_idle"
-        android:textColor="@color/text_primary"
-        android:textSize="16sp"
-        android:contentDescription="@string/cd_status"
-        android:importantForAccessibility="yes"
-        android:focusable="true"/>
-
-    <Button
-        android:id="@+id/btnMic"
-        android:layout_width="match_parent"
-        android:layout_height="96dp"
-        android:layout_marginTop="8dp"
-        android:backgroundTint="@color/green_primary"
-        android:text="@string/btn_record"
-        android:textColor="@color/text_primary"
-        android:textSize="22sp"
-        android:textStyle="bold"
-        android:contentDescription="@string/cd_record"
-        android:focusable="true"/>
+    android:layout_height="match_parent"
+    android:background="@color/bg_panel">
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:orientation="horizontal">
+        android:layout_height="match_parent"
+        android:orientation="vertical">
 
-        <Button
-            android:id="@+id/btnTranslate"
-            android:layout_width="0dp"
-            android:layout_height="56dp"
-            android:layout_weight="1"
-            android:layout_marginEnd="4dp"
-            android:backgroundTint="@color/bg_button"
-            android:text="@string/btn_translate_off"
-            android:textColor="@color/text_primary"
-            android:textSize="12sp"
-            android:contentDescription="@string/cd_translate"
-            android:focusable="true"/>
+        <LinearLayout
+            android:id="@+id/tabBar"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:orientation="horizontal"
+            android:background="@color/bg_dark">
 
-        <Button
-            android:id="@+id/btnSpace"
-            android:layout_width="0dp"
-            android:layout_height="56dp"
-            android:layout_weight="1"
-            android:layout_marginEnd="4dp"
-            android:backgroundTint="@color/bg_button"
-            android:text="@string/btn_space"
-            android:textColor="@color/text_primary"
-            android:textSize="12sp"
-            android:contentDescription="@string/cd_space"
-            android:focusable="true"/>
+            <Button
+                android:id="@+id/tabQwerty"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@color/bg_tab_active"
+                android:text="@string/tab_qwerty"
+                android:textColor="@color/text_primary"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:contentDescription="@string/cd_tab_qwerty"/>
 
-        <Button
-            android:id="@+id/btnBackspace"
-            android:layout_width="0dp"
-            android:layout_height="56dp"
-            android:layout_weight="1"
-            android:layout_marginEnd="4dp"
-            android:backgroundTint="@color/bg_button"
-            android:text="@string/btn_backspace"
-            android:textColor="@color/text_primary"
-            android:textSize="12sp"
-            android:contentDescription="@string/cd_backspace"
-            android:focusable="true"/>
+            <Button
+                android:id="@+id/tabEmoji"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@color/bg_tab_inactive"
+                android:text="@string/tab_emoji"
+                android:textColor="@color/text_primary"
+                android:textSize="20sp"
+                android:contentDescription="@string/cd_tab_emoji"/>
 
-        <Button
-            android:id="@+id/btnEnter"
-            android:layout_width="0dp"
-            android:layout_height="56dp"
-            android:layout_weight="1"
-            android:backgroundTint="@color/bg_button"
-            android:text="@string/btn_enter"
-            android:textColor="@color/text_primary"
-            android:textSize="12sp"
-            android:contentDescription="@string/cd_enter"
-            android:focusable="true"/>
+            <Button
+                android:id="@+id/tabVoice"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@color/bg_tab_inactive"
+                android:text="@string/tab_voice"
+                android:textColor="@color/text_primary"
+                android:textSize="20sp"
+                android:contentDescription="@string/cd_tab_voice"/>
+
+            <Button
+                android:id="@+id/tabSettings"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@color/bg_tab_inactive"
+                android:text="@string/tab_settings"
+                android:textColor="@color/text_primary"
+                android:textSize="20sp"
+                android:contentDescription="@string/cd_tab_settings"/>
+        </LinearLayout>
+
+        <FrameLayout
+            android:id="@+id/contentArea"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <ScrollView
+                android:id="@+id/panelQwerty"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:fillViewport="true">
+
+                <LinearLayout
+                    android:id="@+id/qwertyContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="4dp"/>
+            </ScrollView>
+
+            <FrameLayout
+                android:id="@+id/panelEmoji"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="gone">
+
+                <ScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent">
+
+                    <LinearLayout
+                        android:id="@+id/emojiContainer"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="4dp"/>
+                </ScrollView>
+            </FrameLayout>
+
+            <include
+                android:id="@+id/panelVoice"
+                layout="@layout/panel_voice"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="gone"/>
+
+            <include
+                android:id="@+id/panelSettings"
+                layout="@layout/panel_settings"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="gone"/>
+        </FrameLayout>
+
+        <LinearLayout
+            android:id="@+id/bottomBar"
+            android:layout_width="match_parent"
+            android:layout_height="60dp"
+            android:orientation="horizontal"
+            android:padding="4dp"
+            android:background="@color/bg_dark">
+
+            <Button
+                android:id="@+id/btnSpace"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="5"
+                android:backgroundTint="@color/bg_key"
+                android:text="@string/btn_space"
+                android:textColor="@color/text_primary"
+                android:textSize="14sp"
+                android:contentDescription="@string/cd_space"/>
+
+            <Button
+                android:id="@+id/btnBackspace"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="2"
+                android:layout_marginStart="4dp"
+                android:backgroundTint="@color/bg_key"
+                android:text="@string/btn_backspace"
+                android:textColor="@color/text_primary"
+                android:textSize="20sp"
+                android:contentDescription="@string/cd_backspace"/>
+
+            <Button
+                android:id="@+id/btnEnter"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="2"
+                android:layout_marginStart="4dp"
+                android:backgroundTint="@color/bg_key_alt"
+                android:text="@string/btn_enter"
+                android:textColor="@color/text_primary"
+                android:textSize="20sp"
+                android:contentDescription="@string/cd_enter"/>
+        </LinearLayout>
     </LinearLayout>
-</LinearLayout>
+</com.pla.voice.ime.GestureContainer>
