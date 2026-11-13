@@ -20,6 +20,29 @@
             android:textStyle="bold"/>
 
         <Switch
+            android:id="@+id/swTwoFinger"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:paddingHorizontal="8dp"
+            android:text="@string/settings_two_finger"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp"/>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="8dp"
+            android:text="@string/settings_delete_mode"
+            android:textColor="@color/text_secondary"
+            android:textSize="13sp"/>
+
+        <Spinner
+            android:id="@+id/spDeleteMode"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:backgroundTint="@color/text_secondary"/>
+
+        <Switch
             android:id="@+id/swNumberRow"
             android:layout_width="match_parent"
             android:layout_height="56dp"
@@ -71,6 +94,15 @@
                 android:text="@string/settings_height_large"
                 android:textColor="@color/text_primary"/>
         </LinearLayout>
+
+        <Switch
+            android:id="@+id/swHideMic"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:paddingHorizontal="8dp"
+            android:text="@string/settings_hide_mic"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp"/>
 
         <Switch
             android:id="@+id/swAutoEmoji"
@@ -137,10 +169,19 @@
             android:backgroundTint="@color/text_secondary"/>
 
         <Button
-            android:id="@+id/btnOpenHistory"
+            android:id="@+id/btnOpenVoicePanel"
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:layout_marginTop="8dp"
+            android:backgroundTint="@color/bg_key_alt"
+            android:text="@string/settings_open_voice"
+            android:textColor="@color/text_primary"/>
+
+        <Button
+            android:id="@+id/btnOpenHistory"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="4dp"
             android:backgroundTint="@color/bg_key_alt"
             android:text="@string/settings_open_history"
             android:textColor="@color/text_primary"/>
