@@ -1,9 +1,15 @@
 package com.pla.voice.ime
 
 import android.Manifest
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.inputmethodservice.InputMethodService
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.os.Build
 import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -60,10 +66,10 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private var tabVoice: Button? = null
     private var tabSettings: Button? = null
 
-    private var btnShift: Button? = null
     private var btnSpace: Button? = null
-    private var btnBackspace: Button? = null
+    private var btnPaste: Button? = null
     private var btnEnter: Button? = null
+    private var btnBackspaceRow: Button? = null
 
     private var tvStatus: TextView? = null
     private var btnMic: Button? = null
@@ -72,6 +78,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private var qwertyContainer: LinearLayout? = null
     private var numberRow: LinearLayout? = null
     private val letterButtons = mutableListOf<Button>()
+    private val backspaceButtons = mutableListOf<Button>()
 
     private var emojiContainer: LinearLayout? = null
 
@@ -80,6 +87,9 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private var isPasswordField = false
     private var currentPackage: String? = null
     private var currentPanel: Panel = Panel.QWERTY
+    private var pendingPanel: Panel? = null
+
+    private var audioFocusRequest: AudioFocusRequest? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -87,14 +97,14 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     }
 
     override fun onCreateInputView(): View {
-        val h = (prefs.keyboardHeightDp * resources.displayMetrics.density).toInt()
+        val h = dp(prefs.keyboardHeightDp)
         val root = layoutInflater.inflate(R.layout.keyboard_view, null) as GestureContainer
         root.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h)
         rootView = root
 
         val am = getSystemService(AccessibilityManager::class.java)
         val talkbackOn = am?.isTouchExplorationEnabled == true
-        root.gestureEnabled = !talkbackOn
+        root.gestureEnabled = if (prefs.twoFingerMode) false else !talkbackOn
         root.onSwipe = { dir -> handleSwipe(dir) }
 
         bindViews(root)
@@ -105,7 +115,12 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         setupVoicePanel()
         setupSettingsPanel()
         applyNumberRowVisibility()
-        switchPanel(Panel.QWERTY)
+        applyMicTabVisibility()
+
+        val panelToShow = pendingPanel ?: Panel.QWERTY
+        pendingPanel = null
+        switchPanel(panelToShow)
+
         return root
     }
 
@@ -126,6 +141,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
         releaseRecognizer()
+        abandonAudioFocus()
         isRecording = false
         btnMic?.text = getString(R.string.btn_record)
         btnMic?.contentDescription = getString(R.string.cd_record)
@@ -134,6 +150,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     override fun onDestroy() {
         scope.cancel()
         releaseRecognizer()
+        abandonAudioFocus()
         TranslationManager.release()
         super.onDestroy()
     }
@@ -150,7 +167,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         tabSettings = root.findViewById(R.id.tabSettings)
 
         btnSpace = root.findViewById(R.id.btnSpace)
-        btnBackspace = root.findViewById(R.id.btnBackspace)
+        btnPaste = root.findViewById(R.id.btnPaste)
         btnEnter = root.findViewById(R.id.btnEnter)
 
         tvStatus = root.findViewById(R.id.tvStatus)
@@ -170,7 +187,11 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
 
     private fun setupBottomBar() {
         btnSpace?.setOnClickListener { commitPlain(" "); vibrateIfEnabled() }
-        btnBackspace?.setOnClickListener { sendBackspace(); vibrateIfEnabled() }
+        btnSpace?.setOnLongClickListener {
+            switchPanel(Panel.VOICE)
+            true
+        }
+        btnPaste?.setOnClickListener { pasteFromClipboard(); vibrateIfEnabled() }
         btnEnter?.setOnClickListener { commitPlain("\n"); vibrateIfEnabled() }
     }
 
@@ -224,6 +245,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         val container = qwertyContainer ?: return
         container.removeAllViews()
         letterButtons.clear()
+        backspaceButtons.clear()
 
         numberRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -239,7 +261,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         val rows = listOf(
             listOf("q","w","e","r","t","y","u","i","o","p"),
             listOf("a","s","d","f","g","h","j","k","l"),
-            listOf("SHIFT","z","x","c","v","b","n","m")
+            listOf("SHIFT","z","x","c","v","b","n","m","BACKSPACE")
         )
         for (row in rows) {
             val rowView = LinearLayout(this).apply {
@@ -250,31 +272,42 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
                 setPadding(0, dp(2), 0, dp(2))
             }
             for (label in row) {
-                if (label == "SHIFT") {
-                    val shift = makeKey(getString(R.string.btn_shift)) {
-                        toggleShift()
-                        vibrateIfEnabled()
-                    }
-                    shift.contentDescription = getString(R.string.cd_shift)
-                    btnShift = shift
-                    rowView.addView(shift)
-                } else {
-                    val b = makeKey(label) {
-                        val text = if (prefs.uppercase) label.uppercase() else label
-                        commitPlain(text)
-                        if (prefs.uppercase) {
-                            prefs.uppercase = false
-                            refreshLetterLabels()
+                when (label) {
+                    "SHIFT" -> {
+                        val shift = makeKey(getString(R.string.btn_shift)) {
+                            toggleShift()
+                            vibrateIfEnabled()
                         }
-                        vibrateIfEnabled()
+                        shift.contentDescription = getString(R.string.cd_shift)
+                        rowView.addView(shift)
                     }
-                    letterButtons.add(b)
-                    rowView.addView(b)
+                    "BACKSPACE" -> {
+                        val del = makeKey(getString(R.string.btn_backspace)) {
+                            sendBackspace()
+                            vibrateIfEnabled()
+                        }
+                        backspaceButtons.add(del)
+                        rowView.addView(del)
+                    }
+                    else -> {
+                        val b = makeKey(label) {
+                            val text = if (prefs.uppercase) label.uppercase() else label
+                            commitPlain(text)
+                            if (prefs.uppercase) {
+                                prefs.uppercase = false
+                                refreshLetterLabels()
+                            }
+                            vibrateIfEnabled()
+                        }
+                        letterButtons.add(b)
+                        rowView.addView(b)
+                    }
                 }
             }
             container.addView(rowView)
         }
         refreshLetterLabels()
+        refreshBackspaceDescription()
     }
 
     private fun makeKey(label: String, onClick: () -> Unit): Button {
@@ -306,14 +339,35 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         }
     }
 
+    private fun refreshBackspaceDescription() {
+        val desc = when (prefs.deleteMode) {
+            "word" -> getString(R.string.cd_backspace_word)
+            "paragraph" -> getString(R.string.cd_backspace_paragraph)
+            else -> getString(R.string.cd_backspace_char)
+        }
+        backspaceButtons.forEach { it.contentDescription = desc }
+    }
+
     private fun applyNumberRowVisibility() {
         numberRow?.visibility = if (prefs.showNumberRow) View.VISIBLE else View.GONE
+    }
+
+    private fun applyMicTabVisibility() {
+        tabVoice?.visibility = if (prefs.hideMicTab) View.GONE else View.VISIBLE
+        val weight = if (prefs.hideMicTab) 3 else 4
+        listOfNotNull(tabQwerty, tabEmoji, tabSettings).forEach {
+            (it.layoutParams as? LinearLayout.LayoutParams)?.weight = weight.toFloat()
+            it.requestLayout()
+        }
+        tabVoice?.let {
+            (it.layoutParams as? LinearLayout.LayoutParams)?.weight = if (prefs.hideMicTab) 0f else 1f
+            it.requestLayout()
+        }
     }
 
     private fun buildEmojiPanel() {
         val container = emojiContainer ?: return
         container.removeAllViews()
-
         addEmojiSection(container, "Wajah", EmojiRepository.faces)
         addEmojiSection(container, "Tangan", EmojiRepository.hands)
         addEmojiSection(container, "Hati", EmojiRepository.hearts)
@@ -407,6 +461,8 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             return
         }
 
+        requestAudioFocus()
+
         releaseRecognizer()
         recognizer = SpeechRecognizer.createSpeechRecognizer(this).also {
             it.setRecognitionListener(this)
@@ -415,6 +471,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, prefs.sourceLang)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
         }
         try {
@@ -425,6 +482,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             setStatus(getString(R.string.status_listening))
         } catch (e: Exception) {
             setStatus(getString(R.string.status_error, e.message ?: "tidak diketahui"))
+            abandonAudioFocus()
             releaseRecognizer()
         }
     }
@@ -440,6 +498,41 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             recognizer?.destroy()
         } catch (_: Exception) {}
         recognizer = null
+    }
+
+    private fun requestAudioFocus() {
+        val am = getSystemService(AudioManager::class.java) ?: return
+        if (Build.VERSION.SDK_INT >= 26) {
+            val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
+                .setOnAudioFocusChangeListener { }
+                .build()
+            audioFocusRequest = req
+            am.requestAudioFocus(req)
+        } else {
+            @Suppress("DEPRECATION")
+            am.requestAudioFocus(
+                null,
+                AudioManager.STREAM_MUSIC,
+                AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
+            )
+        }
+    }
+
+    private fun abandonAudioFocus() {
+        val am = getSystemService(AudioManager::class.java) ?: return
+        if (Build.VERSION.SDK_INT >= 26) {
+            audioFocusRequest?.let { am.abandonAudioFocusRequest(it) }
+            audioFocusRequest = null
+        } else {
+            @Suppress("DEPRECATION")
+            am.abandonAudioFocus(null)
+        }
     }
 
     override fun onReadyForSpeech(params: Bundle?) { setStatus(getString(R.string.status_listening)) }
@@ -462,6 +555,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             else -> getString(R.string.status_error, "kode $error")
         }
         setStatus(msg)
+        abandonAudioFocus()
         releaseRecognizer()
     }
 
@@ -480,7 +574,11 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
             ?.firstOrNull()?.trim().orEmpty()
         releaseRecognizer()
-        if (raw.isEmpty()) { setStatus(getString(R.string.status_no_speech)); return }
+        if (raw.isEmpty()) {
+            setStatus(getString(R.string.status_no_speech))
+            abandonAudioFocus()
+            return
+        }
         handleTranscription(raw)
     }
 
@@ -493,6 +591,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             )
             if (!prefs.translate) {
                 commitAndSave(raw, processed.text, processed.isQuestion, false, null)
+                abandonAudioFocus()
                 return@launch
             }
             setStatus(getString(R.string.status_translating))
@@ -505,6 +604,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             } else {
                 commitAndSave(raw, translated, processed.isQuestion, true, prefs.targetLang)
             }
+            abandonAudioFocus()
         }
     }
 
@@ -515,7 +615,12 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         translated: Boolean,
         targetLang: String?
     ) {
-        currentInputConnection?.commitText(finalText, 1)
+        val ic = currentInputConnection
+        if (ic == null) {
+            setStatus(getString(R.string.status_error, "kolom input tidak aktif"))
+            return
+        }
+        ic.commitText(finalText, 1)
         setStatus("✔ $finalText")
         scope.launch(Dispatchers.IO) {
             try {
@@ -536,7 +641,10 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
 
     private fun setupSettingsPanel() {
         val p = panelSettings ?: return
+        val swTwoFinger = p.findViewById<Switch>(R.id.swTwoFinger)
+        val spDeleteMode = p.findViewById<Spinner>(R.id.spDeleteMode)
         val swNumber = p.findViewById<Switch>(R.id.swNumberRow)
+        val swHideMic = p.findViewById<Switch>(R.id.swHideMic)
         val swEmoji = p.findViewById<Switch>(R.id.swAutoEmoji)
         val swPunct = p.findViewById<Switch>(R.id.swAutoPunct)
         val swTranslate = p.findViewById<Switch>(R.id.swTranslate)
@@ -546,18 +654,59 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         val btnHeightSmall = p.findViewById<Button>(R.id.btnHeightSmall)
         val btnHeightMedium = p.findViewById<Button>(R.id.btnHeightMedium)
         val btnHeightLarge = p.findViewById<Button>(R.id.btnHeightLarge)
+        val btnOpenVoice = p.findViewById<Button>(R.id.btnOpenVoicePanel)
         val btnOpenHistory = p.findViewById<Button>(R.id.btnOpenHistory)
         val btnOpenSystem = p.findViewById<Button>(R.id.btnOpenSystem)
 
+        swTwoFinger.isChecked = prefs.twoFingerMode
         swNumber.isChecked = prefs.showNumberRow
+        swHideMic.isChecked = prefs.hideMicTab
         swEmoji.isChecked = prefs.autoEmoji
         swPunct.isChecked = prefs.autoPunct
         swTranslate.isChecked = prefs.translate
         swVibrate.isChecked = prefs.vibrate
 
+        val deleteLabels = listOf(
+            getString(R.string.delete_mode_char),
+            getString(R.string.delete_mode_word),
+            getString(R.string.delete_mode_paragraph)
+        )
+        spDeleteMode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, deleteLabels)
+        spDeleteMode.setSelection(
+            when (prefs.deleteMode) {
+                "word" -> 1
+                "paragraph" -> 2
+                else -> 0
+            }
+        )
+        spDeleteMode.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(
+                parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long
+            ) {
+                prefs.deleteMode = when (position) {
+                    1 -> "word"
+                    2 -> "paragraph"
+                    else -> "char"
+                }
+                refreshBackspaceDescription()
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+        }
+
+        swTwoFinger.setOnCheckedChangeListener { _, checked ->
+            prefs.twoFingerMode = checked
+            rootView?.gestureEnabled = if (checked) false else {
+                val am = getSystemService(AccessibilityManager::class.java)
+                am?.isTouchExplorationEnabled != true
+            }
+        }
         swNumber.setOnCheckedChangeListener { _, checked ->
             prefs.showNumberRow = checked
             applyNumberRowVisibility()
+        }
+        swHideMic.setOnCheckedChangeListener { _, checked ->
+            prefs.hideMicTab = checked
+            applyMicTabVisibility()
         }
         swEmoji.setOnCheckedChangeListener { _, checked -> prefs.autoEmoji = checked }
         swPunct.setOnCheckedChangeListener { _, checked -> prefs.autoPunct = checked }
@@ -573,13 +722,10 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
 
         val langs = TranslationManager.languages
         val labels = langs.map { "${it.second} (${it.first})" }
-        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
-        spSource.adapter = adapter
+        spSource.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
         spTarget.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
-
         spSource.setSelection(langs.indexOfFirst { it.first == prefs.sourceLang }.coerceAtLeast(0))
         spTarget.setSelection(langs.indexOfFirst { it.first == prefs.targetLang }.coerceAtLeast(0))
-
         spSource.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onItemSelected(
                 parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long
@@ -593,6 +739,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
         }
 
+        btnOpenVoice.setOnClickListener { switchPanel(Panel.VOICE) }
         btnOpenHistory.setOnClickListener {
             val i = Intent(this, HistoryActivity::class.java)
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -607,10 +754,8 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
 
     private fun setKeyboardHeight(dpValue: Int) {
         prefs.keyboardHeightDp = dpValue
-        rootView?.layoutParams = rootView?.layoutParams?.also {
-            it.height = dp(dpValue)
-        }
-        rootView?.requestLayout()
+        pendingPanel = currentPanel
+        setInputView(onCreateInputView())
         rootView?.announceForAccessibility("Tinggi keyboard diatur ke $dpValue")
     }
 
@@ -624,13 +769,57 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         currentInputConnection?.commitText(text, 1)
     }
 
+    private fun pasteFromClipboard() {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        if (cm.hasPrimaryClip()) {
+            val clip = cm.primaryClip
+            if (clip != null && clip.itemCount > 0) {
+                val text = clip.getItemAt(0).text
+                if (!text.isNullOrEmpty()) {
+                    currentInputConnection?.commitText(text, 1)
+                    rootView?.announceForAccessibility("Teks ditempel dari clipboard")
+                }
+            }
+        }
+    }
+
     private fun sendBackspace() {
         val ic = currentInputConnection ?: return
         val selected = ic.getSelectedText(0)
         if (!selected.isNullOrEmpty()) {
             ic.commitText("", 1)
-        } else {
-            ic.deleteSurroundingText(1, 0)
+            return
+        }
+
+        when (prefs.deleteMode) {
+            "word" -> {
+                val before = ic.getTextBeforeCursor(200, 0)?.toString() ?: ""
+                if (before.isEmpty()) {
+                    ic.deleteSurroundingText(1, 0)
+                    return
+                }
+                // Cari batas kata: lewati spasi di akhir, lalu mundur sampai spasi/tanda baca
+                var i = before.length
+                while (i > 0 && before[i - 1].isWhitespace()) i--
+                while (i > 0 && !before[i - 1].isWhitespace() &&
+                    before[i - 1] !in ".,!?;:()[]{}\"'") i--
+                val toDelete = before.length - i
+                ic.deleteSurroundingText(toDelete.coerceAtLeast(1), 0)
+            }
+            "paragraph" -> {
+                val before = ic.getTextBeforeCursor(2000, 0)?.toString() ?: ""
+                if (before.isEmpty()) {
+                    ic.deleteSurroundingText(1, 0)
+                    return
+                }
+                val body = before.trimEnd('\n')
+                val lastNewline = body.lastIndexOf('\n')
+                val toDelete = body.length - (lastNewline + 1)
+                ic.deleteSurroundingText(toDelete.coerceAtLeast(1), 0)
+            }
+            else -> {
+                ic.deleteSurroundingText(1, 0)
+            }
         }
     }
 
@@ -639,7 +828,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         try {
             val v = getSystemService(Vibrator::class.java)
             if (v != null && v.hasVibrator()) {
-                if (android.os.Build.VERSION.SDK_INT >= 26) {
+                if (Build.VERSION.SDK_INT >= 26) {
                     v.vibrate(VibrationEffect.createOneShot(15, VibrationEffect.DEFAULT_AMPLITUDE))
                 } else {
                     @Suppress("DEPRECATION")
