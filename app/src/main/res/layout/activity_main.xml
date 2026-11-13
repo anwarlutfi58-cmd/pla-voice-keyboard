@@ -1,45 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/bg_dark">
 
-    <LinearLayout
+    <!-- HALAMAN 1: SETUP AWAL -->
+    <ScrollView
+        android:id="@+id/viewSetup"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="20dp">
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/main_title"
-            android:textColor="@color/text_primary"
-            android:textSize="26sp"
-            android:textStyle="bold"/>
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:layout_marginBottom="24dp"
-            android:text="@string/main_subtitle"
-            android:textColor="@color/text_secondary"
-            android:textSize="14sp"/>
+        android:layout_height="match_parent"
+        android:visibility="gone">
 
         <LinearLayout
-            android:id="@+id/layoutSetup"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:padding="20dp">
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Persiapan &amp; Izin"
+                android:text="@string/main_title"
+                android:textColor="@color/text_primary"
+                android:textSize="26sp"
+                android:textStyle="bold"/>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/step_1_title"
                 android:textColor="@color/green_primary"
                 android:textSize="16sp"
-                android:textStyle="bold"/>
+                android:textStyle="bold"
+                android:layout_marginTop="24dp"/>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/step_1_desc"
+                android:textColor="@color/text_secondary"
+                android:textSize="14sp"
+                android:layout_marginTop="4dp"/>
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnOpenImeSettings"
@@ -56,236 +57,283 @@
                 android:text="@string/step_1_pick"/>
 
             <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/step_2_title"
+                android:textColor="@color/green_primary"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                android:layout_marginTop="24dp"/>
+
+            <TextView
                 android:id="@+id/tvMicStatus"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/step_2_desc"
                 android:textColor="@color/text_secondary"
-                android:textSize="13sp"
-                android:layout_marginTop="12dp"/>
+                android:textSize="14sp"
+                android:layout_marginTop="4dp"/>
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnRequestMic"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:layout_marginBottom="24dp"
+                android:layout_marginTop="8dp"
                 android:text="@string/step_2_btn"/>
-        </LinearLayout>
 
-        <TextView
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnFinishSetup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="32dp"
+                android:backgroundTint="@color/green_primary"
+                android:text="@string/btn_finish_setup"/>
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- HALAMAN 2: PENGATURAN LENGKAP -->
+    <ScrollView
+        android:id="@+id/viewSettings"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone">
+
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Preferensi Keyboard"
-            android:textColor="@color/green_primary"
-            android:textSize="16sp"
-            android:textStyle="bold"/>
+            android:orientation="vertical"
+            android:padding="20dp">
 
-        <Switch
-            android:id="@+id/swTwoFingerMode"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:text="@string/settings_two_finger"
-            android:textColor="@color/text_primary"
-            android:textSize="15sp"/>
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_title"
+                android:textColor="@color/text_primary"
+                android:textSize="24sp"
+                android:textStyle="bold"
+                android:layout_marginBottom="24dp"/>
 
-        <Switch
-            android:id="@+id/swShowTabBar"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:text="@string/settings_show_tab_bar"
-            android:textColor="@color/text_primary"
-            android:textSize="15sp"/>
+            <Switch
+                android:id="@+id/swTwoFingerMode"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:text="@string/settings_two_finger"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp"/>
 
-        <Switch
-            android:id="@+id/swNumberRow"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:text="@string/settings_number_row"
-            android:textColor="@color/text_primary"
-            android:textSize="15sp"/>
+            <Switch
+                android:id="@+id/swShowTabBar"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:text="@string/settings_show_tab_bar"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp"/>
 
-        <Switch
-            android:id="@+id/swShowEnter"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:text="@string/settings_show_enter"
-            android:textColor="@color/text_primary"
-            android:textSize="15sp"/>
+            <Switch
+                android:id="@+id/swNumberRow"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:text="@string/settings_number_row"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp"/>
 
-        <Switch
-            android:id="@+id/swShowCommaDot"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:text="@string/settings_show_comma_dot"
-            android:textColor="@color/text_primary"
-            android:textSize="15sp"/>
+            <Switch
+                android:id="@+id/swShowEnter"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:text="@string/settings_show_enter"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp"/>
 
-        <Switch
-            android:id="@+id/swHideMic"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:text="@string/settings_hide_mic"
-            android:textColor="@color/text_primary"
-            android:textSize="15sp"/>
+            <Switch
+                android:id="@+id/swShowCommaDot"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:text="@string/settings_show_comma_dot"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp"/>
+
+            <Switch
+                android:id="@+id/swHideMic"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:text="@string/settings_hide_mic"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp"/>
+                
+            <Switch
+                android:id="@+id/swHideEmoji"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:text="@string/settings_hide_emoji"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp"/>
+
+            <Switch
+                android:id="@+id/swVibrate"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:text="@string/settings_vibrate"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp"/>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/settings_delete_mode"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp"/>
             
-        <Switch
-            android:id="@+id/swHideEmoji"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:text="@string/settings_hide_emoji"
-            android:textColor="@color/text_primary"
-            android:textSize="15sp"/>
-
-        <Switch
-            android:id="@+id/swVibrate"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:text="@string/settings_vibrate"
-            android:textColor="@color/text_primary"
-            android:textSize="15sp"/>
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="@string/settings_height"
-            android:textColor="@color/text_secondary"
-            android:textSize="13sp"/>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:paddingHorizontal="4dp"
-            android:layout_marginBottom="12dp">
-
-            <Button
-                android:id="@+id/btnHeightSmall"
-                android:layout_width="0dp"
+            <Spinner
+                android:id="@+id/spDeleteMode"
+                android:layout_width="match_parent"
                 android:layout_height="56dp"
-                android:layout_weight="1"
-                android:layout_marginEnd="4dp"
-                android:backgroundTint="@color/bg_key"
-                android:text="@string/settings_height_small"
-                android:textColor="@color/text_primary"/>
+                android:backgroundTint="@color/text_secondary"
+                android:layout_marginBottom="12dp"/>
 
-            <Button
-                android:id="@+id/btnHeightMedium"
-                android:layout_width="0dp"
-                android:layout_height="56dp"
-                android:layout_weight="1"
-                android:layout_marginEnd="4dp"
-                android:backgroundTint="@color/bg_key"
-                android:text="@string/settings_height_medium"
-                android:textColor="@color/text_primary"/>
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/settings_height"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp"/>
 
-            <Button
-                android:id="@+id/btnHeightLarge"
-                android:layout_width="0dp"
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:paddingHorizontal="4dp"
+                android:layout_marginBottom="12dp">
+
+                <Button
+                    android:id="@+id/btnHeightSmall"
+                    android:layout_width="0dp"
+                    android:layout_height="56dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="4dp"
+                    android:backgroundTint="@color/bg_key"
+                    android:text="@string/settings_height_small"
+                    android:textColor="@color/text_primary"/>
+
+                <Button
+                    android:id="@+id/btnHeightMedium"
+                    android:layout_width="0dp"
+                    android:layout_height="56dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="4dp"
+                    android:backgroundTint="@color/bg_key"
+                    android:text="@string/settings_height_medium"
+                    android:textColor="@color/text_primary"/>
+
+                <Button
+                    android:id="@+id/btnHeightLarge"
+                    android:layout_width="0dp"
+                    android:layout_height="56dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="@color/bg_key"
+                    android:text="@string/settings_height_large"
+                    android:textColor="@color/text_primary"/>
+            </LinearLayout>
+            
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/settings_text_size"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp"/>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:paddingHorizontal="4dp"
+                android:layout_marginBottom="24dp">
+
+                <Button
+                    android:id="@+id/btnTextSizeSmall"
+                    android:layout_width="0dp"
+                    android:layout_height="56dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="4dp"
+                    android:backgroundTint="@color/bg_key"
+                    android:text="@string/settings_text_small"
+                    android:textColor="@color/text_primary"/>
+
+                <Button
+                    android:id="@+id/btnTextSizeMedium"
+                    android:layout_width="0dp"
+                    android:layout_height="56dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="4dp"
+                    android:backgroundTint="@color/bg_key"
+                    android:text="@string/settings_text_medium"
+                    android:textColor="@color/text_primary"/>
+
+                <Button
+                    android:id="@+id/btnTextSizeLarge"
+                    android:layout_width="0dp"
+                    android:layout_height="56dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="@color/bg_key"
+                    android:text="@string/settings_text_large"
+                    android:textColor="@color/text_primary"/>
+            </LinearLayout>
+
+            <Switch
+                android:id="@+id/swAutoEmoji"
+                android:layout_width="match_parent"
                 android:layout_height="56dp"
-                android:layout_weight="1"
-                android:backgroundTint="@color/bg_key"
-                android:text="@string/settings_height_large"
-                android:textColor="@color/text_primary"/>
+                android:text="@string/settings_auto_emoji"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp"/>
+
+            <Switch
+                android:id="@+id/swAutoPunct"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:text="@string/settings_auto_punct"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp"/>
+
+            <Switch
+                android:id="@+id/swTranslate"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:text="@string/settings_translate"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp"/>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/settings_target_lang"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp"/>
+
+            <Spinner
+                android:id="@+id/spTargetLang"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:backgroundTint="@color/text_secondary"
+                android:layout_marginBottom="24dp"/>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnOpenHistory"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:text="@string/open_history"/>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnBackSetup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:backgroundTint="@color/bg_key_alt"
+                android:text="@string/btn_back_setup"/>
         </LinearLayout>
-        
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="@string/settings_text_size"
-            android:textColor="@color/text_secondary"
-            android:textSize="13sp"/>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:paddingHorizontal="4dp"
-            android:layout_marginBottom="24dp">
-
-            <Button
-                android:id="@+id/btnTextSizeSmall"
-                android:layout_width="0dp"
-                android:layout_height="56dp"
-                android:layout_weight="1"
-                android:layout_marginEnd="4dp"
-                android:backgroundTint="@color/bg_key"
-                android:text="@string/settings_text_small"
-                android:textColor="@color/text_primary"/>
-
-            <Button
-                android:id="@+id/btnTextSizeMedium"
-                android:layout_width="0dp"
-                android:layout_height="56dp"
-                android:layout_weight="1"
-                android:layout_marginEnd="4dp"
-                android:backgroundTint="@color/bg_key"
-                android:text="@string/settings_text_medium"
-                android:textColor="@color/text_primary"/>
-
-            <Button
-                android:id="@+id/btnTextSizeLarge"
-                android:layout_width="0dp"
-                android:layout_height="56dp"
-                android:layout_weight="1"
-                android:backgroundTint="@color/bg_key"
-                android:text="@string/settings_text_large"
-                android:textColor="@color/text_primary"/>
-        </LinearLayout>
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Cerdas &amp; Terjemahan"
-            android:textColor="@color/green_primary"
-            android:textSize="16sp"
-            android:textStyle="bold"/>
-
-        <Switch
-            android:id="@+id/swAutoEmoji"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:text="@string/settings_auto_emoji"
-            android:textColor="@color/text_primary"
-            android:textSize="15sp"/>
-
-        <Switch
-            android:id="@+id/swAutoPunct"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:text="@string/settings_auto_punct"
-            android:textColor="@color/text_primary"
-            android:textSize="15sp"/>
-
-        <Switch
-            android:id="@+id/swTranslate"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:text="@string/settings_translate"
-            android:textColor="@color/text_primary"
-            android:textSize="15sp"/>
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/settings_target_lang"
-            android:textColor="@color/text_secondary"
-            android:textSize="13sp"/>
-
-        <Spinner
-            android:id="@+id/spTargetLang"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:backgroundTint="@color/text_secondary"
-            android:layout_marginBottom="24dp"/>
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnOpenHistory"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/open_history"/>
-    </LinearLayout>
-</ScrollView>
+    </ScrollView>
+</FrameLayout>
