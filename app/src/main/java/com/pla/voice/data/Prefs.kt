@@ -15,6 +15,10 @@ class Prefs(context: Context) {
         get() = sp.getInt("kb_h_dp", 380)
         set(v) = sp.edit().putInt("kb_h_dp", v.coerceIn(280, 520)).apply()
 
+    var textSizeSp: Int
+        get() = sp.getInt("text_size", 16)
+        set(v) = sp.edit().putInt("text_size", v).apply()
+
     var autoEmoji: Boolean
         get() = sp.getBoolean("auto_emoji", true)
         set(v) = sp.edit().putBoolean("auto_emoji", v).apply()
@@ -43,7 +47,6 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("uppercase", false)
         set(v) = sp.edit().putBoolean("uppercase", v).apply()
 
-    /** "char" = per karakter, "word" = per kata, "paragraph" = per paragraf */
     var deleteMode: String
         get() = sp.getString("delete_mode", "char") ?: "char"
         set(v) = sp.edit().putString("delete_mode", v).apply()
@@ -52,7 +55,23 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("hide_mic_tab", false)
         set(v) = sp.edit().putBoolean("hide_mic_tab", v).apply()
 
+    var hideEmojiTab: Boolean
+        get() = sp.getBoolean("hide_emoji_tab", false)
+        set(v) = sp.edit().putBoolean("hide_emoji_tab", v).apply()
+
     var twoFingerMode: Boolean
         get() = sp.getBoolean("two_finger_mode", false)
         set(v) = sp.edit().putBoolean("two_finger_mode", v).apply()
+
+    var showTabBar: Boolean
+        get() = sp.getBoolean("show_tab_bar", true)
+        set(v) = sp.edit().putBoolean("show_tab_bar", v).apply()
+
+    var showEnterBtn: Boolean
+        get() = sp.getBoolean("show_enter", true)
+        set(v) = sp.edit().putBoolean("show_enter", v).apply()
+
+    var showCommaDot: Boolean
+        get() = sp.getBoolean("show_comma_dot", true)
+        set(v) = sp.edit().putBoolean("show_comma_dot", v).apply()
 }
