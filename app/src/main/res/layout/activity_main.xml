@@ -27,7 +27,6 @@
             android:textColor="@color/text_secondary"
             android:textSize="14sp"/>
 
-        <!-- SECTION 1: PERSIAPAN (AKAN HILANG JIKA SUDAH SIAP) -->
         <LinearLayout
             android:id="@+id/layoutSetup"
             android:layout_width="match_parent"
@@ -74,7 +73,6 @@
                 android:text="@string/step_2_btn"/>
         </LinearLayout>
 
-        <!-- SECTION 2: KEYBOARD PREFERENCES -->
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -92,6 +90,14 @@
             android:textSize="15sp"/>
 
         <Switch
+            android:id="@+id/swShowTabBar"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:text="@string/settings_show_tab_bar"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp"/>
+
+        <Switch
             android:id="@+id/swNumberRow"
             android:layout_width="match_parent"
             android:layout_height="56dp"
@@ -100,10 +106,34 @@
             android:textSize="15sp"/>
 
         <Switch
+            android:id="@+id/swShowEnter"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:text="@string/settings_show_enter"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp"/>
+
+        <Switch
+            android:id="@+id/swShowCommaDot"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:text="@string/settings_show_comma_dot"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp"/>
+
+        <Switch
             android:id="@+id/swHideMic"
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:text="@string/settings_hide_mic"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp"/>
+            
+        <Switch
+            android:id="@+id/swHideEmoji"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:text="@string/settings_hide_emoji"
             android:textColor="@color/text_primary"
             android:textSize="15sp"/>
 
@@ -115,7 +145,6 @@
             android:textColor="@color/text_primary"
             android:textSize="15sp"/>
 
-        <!-- PENGATURAN TINGGI KEYBOARD DIPINDAH KE SINI -->
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -129,7 +158,7 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:paddingHorizontal="4dp"
-            android:layout_marginBottom="24dp">
+            android:layout_marginBottom="12dp">
 
             <Button
                 android:id="@+id/btnHeightSmall"
@@ -160,8 +189,52 @@
                 android:text="@string/settings_height_large"
                 android:textColor="@color/text_primary"/>
         </LinearLayout>
+        
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/settings_text_size"
+            android:textColor="@color/text_secondary"
+            android:textSize="13sp"/>
 
-        <!-- SECTION 3: TEXT & TRANSLATION -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingHorizontal="4dp"
+            android:layout_marginBottom="24dp">
+
+            <Button
+                android:id="@+id/btnTextSizeSmall"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:backgroundTint="@color/bg_key"
+                android:text="@string/settings_text_small"
+                android:textColor="@color/text_primary"/>
+
+            <Button
+                android:id="@+id/btnTextSizeMedium"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:backgroundTint="@color/bg_key"
+                android:text="@string/settings_text_medium"
+                android:textColor="@color/text_primary"/>
+
+            <Button
+                android:id="@+id/btnTextSizeLarge"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:backgroundTint="@color/bg_key"
+                android:text="@string/settings_text_large"
+                android:textColor="@color/text_primary"/>
+        </LinearLayout>
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -209,7 +282,6 @@
             android:backgroundTint="@color/text_secondary"
             android:layout_marginBottom="24dp"/>
 
-        <!-- SECTION 4: LAINNYA -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnOpenHistory"
             android:layout_width="match_parent"
