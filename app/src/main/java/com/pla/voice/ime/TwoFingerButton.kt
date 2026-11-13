@@ -8,9 +8,8 @@ class TwoFingerButton(context: Context) : AppCompatButton(context) {
 
     var twoFingerModeEnabled: Boolean = false
     var onActionClick: (() -> Unit)? = null
-    var onActionLongClick: (() -> Boolean)? = null
 
-    private var isLongPressed = false
+    private var isTwoFinger = false
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (!twoFingerModeEnabled) {
@@ -19,22 +18,30 @@ class TwoFingerButton(context: Context) : AppCompatButton(context) {
 
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                if (event.pointerCount < 2) {
-                    return true // Tahan event, jangan teruskan
-                }
+                isTwoFinger = false
+                return true
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
-                // Jika jari kedua mendarat, picu getaran/aksi
                 if (event.pointerCount == 2) {
+                    isTwoFinger = true
                     performClick()
-                    return true
                 }
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                isTwoFinger = false
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                isTwoFinger = false
+                return true
             }
         }
-        return true // Selalu konsumsi event agar mode 1 jari tidak memicu klik
+        return true
     }
 
     override fun performClick(): Boolean {
+        if (twoFingerModeEnabled && !isTwoFinger) return false
         super.performClick()
         onActionClick?.invoke()
         return true
