@@ -1,0 +1,57 @@
+<resources>
+    <string name="app_name">PLA Voice</string>
+    <string name="ime_label">PLA Voice — Keyboard Suara</string>
+    <string name="ime_subtype_label_id">Indonesia (Suara)</string>
+    <string name="ime_subtype_label_en">English (Voice)</string>
+
+    <string name="status_idle">Siap merekam</string>
+    <string name="status_listening">Mendengarkan…</string>
+    <string name="status_processing">Memproses…</string>
+    <string name="status_translating">Menerjemahkan…</string>
+    <string name="status_done">Selesai</string>
+    <string name="status_error">Gagal: %1$s</string>
+    <string name="status_no_speech">Tidak ada suara tertangkap</string>
+    <string name="status_permission">Izin mikrofon belum diberikan. Buka aplikasi PLA Voice.</string>
+
+    <string name="btn_record">🎤 Rekam</string>
+    <string name="btn_stop">⏹ Hentikan</string>
+    <string name="btn_space">␣ Spasi</string>
+    <string name="btn_backspace">⌫ Hapus</string>
+    <string name="btn_enter">↵ Enter</string>
+    <string name="btn_translate_on">🌐 Terjemah: NYALA</string>
+    <string name="btn_translate_off">🌐 Terjemah: MATI</string>
+
+    <string name="cd_record">Mulai merekam suara</string>
+    <string name="cd_stop">Hentikan rekaman</string>
+    <string name="cd_space">Sisipkan spasi</string>
+    <string name="cd_backspace">Hapus satu karakter</string>
+    <string name="cd_enter">Sisipkan baris baru</string>
+    <string name="cd_translate">Tombol terjemahan</string>
+    <string name="cd_status">Status keyboard</string>
+
+    <string name="main_title">PLA Voice</string>
+    <string name="main_subtitle">Keyboard suara cerdas: bicara → teks + emoji → tersisip otomatis ke kolom mana pun.</string>
+
+    <string name="step_1_title">1. Aktifkan keyboard PLA Voice</string>
+    <string name="step_1_desc">Tekan tombol di bawah, lalu pilih PLA Voice dari daftar keyboard.</string>
+    <string name="step_1_btn">Buka Setelan Keyboard</string>
+    <string name="step_1_pick">Pilih Keyboard Aktif</string>
+
+    <string name="step_2_title">2. Izinkan mikrofon</string>
+    <string name="step_2_desc">Diperlukan agar keyboard bisa merekam suara Anda.</string>
+    <string name="step_2_btn">Minta Izin Mikrofon</string>
+    <string name="step_2_granted">Izin mikrofon: diberikan</string>
+    <string name="step_2_denied">Izin mikrofon: belum diberikan</string>
+
+    <string name="step_3_title">3. Terjemahan (opsional)</string>
+    <string name="step_3_desc">Aktifkan untuk menerjemahkan otomatis sebelum disisipkan.</string>
+    <string name="step_3_toggle">Aktifkan terjemahan</string>
+    <string name="step_3_target">Bahasa tujuan</string>
+
+    <string name="open_history">Buka Riwayat</string>
+    <string name="history_title">Riwayat Rekaman</string>
+    <string name="history_empty">Belum ada riwayat.</string>
+    <string name="history_copied">Teks disalin ke clipboard</string>
+    <string name="history_question_badge">PERTANYAAN</string>
+    <string name="history_translated_badge">DITERJEMAHKAN</string>
+</resources>
