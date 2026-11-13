@@ -7,6 +7,10 @@ class Prefs(context: Context) {
     private val sp = context.applicationContext
         .getSharedPreferences("pla_voicekb_prefs", Context.MODE_PRIVATE)
 
+    var isSetupComplete: Boolean
+        get() = sp.getBoolean("setup_complete", false)
+        set(v) = sp.edit().putBoolean("setup_complete", v).apply()
+
     var showNumberRow: Boolean
         get() = sp.getBoolean("num_row", false)
         set(v) = sp.edit().putBoolean("num_row", v).apply()
