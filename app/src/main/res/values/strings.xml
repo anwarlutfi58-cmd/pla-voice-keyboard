@@ -8,10 +8,6 @@
     <string name="tab_emoji">😊</string>
     <string name="tab_voice">Suara</string>
     <string name="tab_settings">⚙</string>
-    <string name="cd_tab_qwerty">Tab keyboard huruf</string>
-    <string name="cd_tab_emoji">Tab emoji</string>
-    <string name="cd_tab_voice">Tab rekam suara</string>
-    <string name="cd_tab_settings">Tab pengaturan</string>
 
     <string name="btn_shift">⇧</string>
     <string name="btn_backspace">⌫</string>
@@ -20,15 +16,6 @@
     <string name="btn_record">Mulai Bicara</string>
     <string name="btn_stop">Hentikan Bicara</string>
     <string name="btn_emoji_back">↩ Kembali</string>
-    <string name="cd_shift">Geser huruf besar</string>
-    <string name="cd_backspace_char">Hapus satu karakter</string>
-    <string name="cd_backspace_word">Hapus satu kata</string>
-    <string name="cd_backspace_paragraph">Hapus satu paragraf</string>
-    <string name="cd_space">Sisipkan spasi</string>
-    <string name="cd_enter">Sisipkan baris baru</string>
-    <string name="cd_record">Mulai merekam suara</string>
-    <string name="cd_stop">Hentikan rekaman</string>
-    <string name="cd_emoji_back">Kembali ke keyboard huruf</string>
 
     <string name="status_idle">Siap merekam</string>
     <string name="status_listening">Mendengarkan…</string>
@@ -39,43 +26,51 @@
     <string name="status_password">Kolom sandi — input suara dinonaktifkan</string>
     <string name="status_error">Gagal: %1$s</string>
 
+    <!-- Pengaturan -->
     <string name="settings_title">Pengaturan Aplikasi</string>
-    <string name="settings_number_row">Tampilkan baris angka</string>
-    <string name="settings_height">Tinggi keyboard</string>
-    <string name="settings_height_small">Kecil</string>
-    <string name="settings_height_medium">Sedang</string>
-    <string name="settings_height_large">Besar</string>
-    <string name="settings_text_size">Ukuran Huruf Keyboard</string>
-    <string name="settings_text_small">Kecil</string>
-    <string name="settings_text_medium">Sedang</string>
-    <string name="settings_text_large">Besar</string>
-    <string name="settings_auto_emoji">Emoji otomatis dari ucapan</string>
-    <string name="settings_auto_punct">Tanda baca otomatis</string>
-    <string name="settings_translate">Terjemahan otomatis</string>
-    <string name="settings_source_lang">Bahasa sumber suara</string>
-    <string name="settings_target_lang">Bahasa tujuan terjemahan</string>
-    <string name="settings_vibrate">Getar saat menekan tombol</string>
-    <string name="settings_hide_mic">Sembunyikan tab suara</string>
-    <string name="settings_hide_emoji">Sembunyikan tab emoji</string>
-    <string name="settings_show_tab_bar">Tampilkan menu tab atas</string>
-    <string name="settings_show_enter">Tampilkan tombol Enter</string>
-    <string name="settings_show_comma_dot">Tampilkan tombol Koma &amp; Titik</string>
+    
+    <string name="cat_tampilan">Tampilan</string>
+    <string name="settings_theme_color">Warna Tombol Keyboard</string>
+    <string name="settings_height">Tinggi Keyboard</string>
+    <string name="settings_text_size">Ukuran Huruf</string>
+    <string name="settings_show_number">Tampilkan Baris Angka</string>
+    <string name="settings_show_tab_bar">Tampilkan Menu Tab Atas</string>
+    <string name="settings_show_enter">Tampilkan Tombol Enter</string>
+    <string name="settings_show_comma_dot">Tampilkan Tombol Koma &amp; Titik</string>
+
+    <string name="cat_suara_getar">Suara &amp; Getaran</string>
+    <string name="settings_sound">Suara Ketukan</string>
+    <string name="settings_sound_volume">Volume Suara Ketukan</string>
+    <string name="settings_vibrate">Getaran Ketukan</string>
+    <string name="settings_vibrate_duration">Durasi Getaran</string>
+    <string name="vib_short">Pendek (10ms)</string>
+    <string name="vib_medium">Sedang (25ms)</string>
+    <string name="vib_long">Panjang (50ms)</string>
+
+    <string name="cat_aksesibilitas">Aksesibilitas</string>
     <string name="settings_two_finger">Mode 2 Sentuhan (Wajib 2 Jari)</string>
-    <string name="settings_delete_mode">Aksi tombol Hapus (⌫)</string>
+    <string name="settings_sensitivity">Sensitivitas Ketukan</string>
+    <string name="sens_high">Sangat Cepat (Seperti Gboard)</string>
+    <string name="sens_normal">Normal (Aman untuk jari besar)</string>
+    <string name="settings_delete_mode">Aksi Tombol Hapus (⌫)</string>
     <string name="delete_mode_char">Per karakter</string>
     <string name="delete_mode_word">Per kata</string>
     <string name="delete_mode_paragraph">Per paragraf</string>
-    <string name="settings_open_history">Buka Riwayat</string>
-    <string name="settings_open_voice">Buka Panel Suara</string>
-    <string name="settings_open_system">Setelan Keyboard Sistem</string>
 
+    <string name="cat_cerdas">Cerdas &amp; Terjemahan</string>
+    <string name="settings_auto_emoji">Emoji otomatis dari ucapan</string>
+    <string name="settings_auto_punct">Tanda baca otomatis</string>
+    <string name="settings_translate">Terjemahan otomatis</string>
+    <string name="settings_target_lang">Bahasa tujuan terjemahan</string>
+
+    <!-- Setup -->
     <string name="main_title">PLA Voice Keyboard</string>
     <string name="step_1_title">Langkah 1: Aktifkan Keyboard</string>
-    <string name="step_1_desc">Buka pengaturan sistem dan pilih PLA Voice Keyboard sebagai keyboard aktif.</string>
+    <string name="step_1_desc">Buka pengaturan sistem dan pilih PLA Voice Keyboard.</string>
     <string name="step_1_btn">Buka Setelan Keyboard</string>
     <string name="step_1_pick">Pilih Keyboard Aktif</string>
     <string name="step_2_title">Langkah 2: Izin Mikrofon</string>
-    <string name="step_2_desc">Aplikasi membutuhkan izin mikrofon agar fitur suara berfungsi.</string>
+    <string name="step_2_desc">Aplikasi butuh izin mikrofon agar fitur suara berfungsi.</string>
     <string name="step_2_btn">Minta Izin Mikrofon</string>
     <string name="step_2_granted">Izin mikrofon: Diberikan</string>
     <string name="step_2_denied">Izin mikrofon: Belum Diberikan</string>
