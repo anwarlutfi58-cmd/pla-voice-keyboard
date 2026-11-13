@@ -11,7 +11,6 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <!-- Tab Bar -->
         <LinearLayout
             android:id="@+id/tabBar"
             android:layout_width="match_parent"
@@ -19,7 +18,7 @@
             android:orientation="horizontal"
             android:background="@color/bg_dark">
 
-            <Button
+            <com.pla.voice.ime.TwoFingerButton
                 android:id="@+id/tabQwerty"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
@@ -31,7 +30,7 @@
                 android:textStyle="bold"
                 android:contentDescription="@string/cd_tab_qwerty"/>
 
-            <Button
+            <com.pla.voice.ime.TwoFingerButton
                 android:id="@+id/tabEmoji"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
@@ -42,7 +41,7 @@
                 android:textSize="20sp"
                 android:contentDescription="@string/cd_tab_emoji"/>
 
-            <Button
+            <com.pla.voice.ime.TwoFingerButton
                 android:id="@+id/tabVoice"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
@@ -54,7 +53,7 @@
                 android:textStyle="bold"
                 android:contentDescription="@string/cd_tab_voice"/>
 
-            <Button
+            <com.pla.voice.ime.TwoFingerButton
                 android:id="@+id/tabSettings"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
@@ -66,14 +65,12 @@
                 android:contentDescription="@string/cd_tab_settings"/>
         </LinearLayout>
 
-        <!-- Area Konten Keyboard -->
         <FrameLayout
             android:id="@+id/contentArea"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1">
 
-            <!-- Panel QWERTY -->
             <LinearLayout
                 android:id="@+id/panelQwerty"
                 android:layout_width="match_parent"
@@ -88,25 +85,42 @@
                     android:orientation="vertical"/>
             </LinearLayout>
 
-            <!-- Panel Emoji -->
             <FrameLayout
                 android:id="@+id/panelEmoji"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:visibility="gone">
-                <ScrollView
+                android:visibility="gone"
+                android:orientation="vertical">
+
+                <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent">
-                    <LinearLayout
-                        android:id="@+id/emojiContainer"
+                    android:layout_height="match_parent"
+                    android:orientation="vertical">
+
+                    <com.pla.voice.ime.TwoFingerButton
+                        android:id="@+id/btnEmojiBack"
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:padding="4dp"/>
-                </ScrollView>
+                        android:layout_height="48dp"
+                        android:layout_margin="4dp"
+                        android:backgroundTint="@color/bg_key_alt"
+                        android:text="@string/btn_emoji_back"
+                        android:textColor="@color/text_primary"
+                        android:contentDescription="@string/cd_emoji_back"/>
+
+                    <ScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent">
+
+                        <LinearLayout
+                            android:id="@+id/emojiContainer"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:padding="4dp"/>
+                    </ScrollView>
+                </LinearLayout>
             </FrameLayout>
 
-            <!-- Panel Suara & Pengaturan -->
             <include
                 android:id="@+id/panelVoice"
                 layout="@layout/panel_voice"
