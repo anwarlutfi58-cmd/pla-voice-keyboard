@@ -5,9 +5,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.Settings
+import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.ArrayAdapter
-import android.widget.Spinner
+import android.widget.LinearLayout
 import android.widget.Switch
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -25,7 +26,7 @@ class MainActivity : AppCompatActivity() {
     private val micLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        refreshMicStatus()
+        refreshSetupUI()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -35,7 +36,6 @@ class MainActivity : AppCompatActivity() {
         setContentView(b.root)
         prefs = Prefs(this)
 
-        // Setup Tombol & Izin
         b.btnOpenImeSettings.setOnClickListener {
             startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
         }
@@ -54,9 +54,22 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, HistoryActivity::class.java))
         }
 
-        // Setup Switch & Spinner
         setupPreferences()
-        refreshMicStatus()
+        refreshSetupUI()
+    }
+
+    private fun refreshSetupUI() {
+        val granted = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        
+        // Jika izin sudah diberikan, sembunyikan seluruh bagian setup agar tidak mengganggu
+        if (granted) {
+            b.layoutSetup.visibility = View.GONE
+        } else {
+            b.layoutSetup.visibility = View.VISIBLE
+            b.tvMicStatus.text = getString(R.string.step_2_denied)
+        }
     }
 
     private fun setupPreferences() {
@@ -81,6 +94,11 @@ class MainActivity : AppCompatActivity() {
         b.swTranslate.isChecked = prefs.translate
         b.swTranslate.setOnCheckedChangeListener { _, isChecked -> prefs.translate = isChecked }
 
+        // Setup Tinggi Keyboard
+        b.btnHeightSmall.setOnClickListener { prefs.keyboardHeightDp = 320 }
+        b.btnHeightMedium.setOnClickListener { prefs.keyboardHeightDp = 380 }
+        b.btnHeightLarge.setOnClickListener { prefs.keyboardHeightDp = 460 }
+
         val langs = TranslationManager.languages
         val labels = langs.map { "${it.second} (${it.first})" }
         val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
@@ -97,13 +115,9 @@ class MainActivity : AppCompatActivity() {
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
         }
     }
-
-    private fun refreshMicStatus() {
-        val granted = ContextCompat.checkSelfPermission(
-            this, Manifest.permission.RECORD_AUDIO
-        ) == PackageManager.PERMISSION_GRANTED
-        b.tvMicStatus.text = getString(
-            if (granted) R.string.step_2_granted else R.string.step_2_denied
-        )
+    
+    override fun onResume() {
+        super.onResume()
+        refreshSetupUI()
     }
 }
