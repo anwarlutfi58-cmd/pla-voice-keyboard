@@ -39,7 +39,7 @@
     <string name="status_password">Kolom sandi — input suara dinonaktifkan</string>
     <string name="status_error">Gagal: %1$s</string>
 
-    <string name="settings_title">Pengaturan</string>
+    <string name="settings_title">Pengaturan Aplikasi</string>
     <string name="settings_number_row">Tampilkan baris angka</string>
     <string name="settings_height">Tinggi keyboard</string>
     <string name="settings_height_small">Kecil</string>
@@ -60,7 +60,7 @@
     <string name="settings_show_tab_bar">Tampilkan menu tab atas</string>
     <string name="settings_show_enter">Tampilkan tombol Enter</string>
     <string name="settings_show_comma_dot">Tampilkan tombol Koma &amp; Titik</string>
-    <string name="settings_two_finger">Mode 2 Sentuhan</string>
+    <string name="settings_two_finger">Mode 2 Sentuhan (Wajib 2 Jari)</string>
     <string name="settings_delete_mode">Aksi tombol Hapus (⌫)</string>
     <string name="delete_mode_char">Per karakter</string>
     <string name="delete_mode_word">Per kata</string>
@@ -70,22 +70,19 @@
     <string name="settings_open_system">Setelan Keyboard Sistem</string>
 
     <string name="main_title">PLA Voice Keyboard</string>
-    <string name="main_subtitle">Keyboard tunanetra: tab besar, swipe, dan suara-ke-teks dengan emoji otomatis.</string>
-    <string name="step_1_title">1. Aktifkan keyboard PLA</string>
-    <string name="step_1_desc">Tekan tombol di bawah lalu pilih PLA Voice Keyboard.</string>
+    <string name="step_1_title">Langkah 1: Aktifkan Keyboard</string>
+    <string name="step_1_desc">Buka pengaturan sistem dan pilih PLA Voice Keyboard sebagai keyboard aktif.</string>
     <string name="step_1_btn">Buka Setelan Keyboard</string>
     <string name="step_1_pick">Pilih Keyboard Aktif</string>
-    <string name="step_2_title">2. Izinkan mikrofon</string>
-    <string name="step_2_desc">Diperlukan agar tab rekam suara berfungsi.</string>
+    <string name="step_2_title">Langkah 2: Izin Mikrofon</string>
+    <string name="step_2_desc">Aplikasi membutuhkan izin mikrofon agar fitur suara berfungsi.</string>
     <string name="step_2_btn">Minta Izin Mikrofon</string>
-    <string name="step_2_granted">Izin mikrofon: diberikan</string>
-    <string name="step_2_denied">Izin mikrofon: belum diberikan</string>
-    <string name="step_3_title">3. Terjemahan (opsional)</string>
-    <string name="step_3_desc">Aktifkan untuk menerjemahkan otomatis sebelum disisipkan.</string>
-    <string name="step_3_toggle">Aktifkan terjemahan</string>
-    <string name="step_3_target">Bahasa tujuan</string>
-    <string name="open_history">Riwayat Rekaman</string>
+    <string name="step_2_granted">Izin mikrofon: Diberikan</string>
+    <string name="step_2_denied">Izin mikrofon: Belum Diberikan</string>
+    <string name="btn_finish_setup">Selesai &amp; Lanjut ke Pengaturan</string>
+    <string name="btn_back_setup">Kembali ke Panduan Awal</string>
 
+    <string name="open_history">Riwayat Rekaman</string>
     <string name="history_title">Riwayat Rekaman</string>
     <string name="history_empty">Belum ada riwayat.</string>
     <string name="history_copied">Teks disalin ke clipboard</string>
