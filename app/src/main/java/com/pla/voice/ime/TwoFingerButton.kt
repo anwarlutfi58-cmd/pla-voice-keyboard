@@ -1,15 +1,16 @@
 package com.pla.voice.ime
 
 import android.content.Context
+import android.util.AttributeSet
 import android.view.MotionEvent
 import androidx.appcompat.widget.AppCompatButton
 
-class TwoFingerButton(context: Context) : AppCompatButton(context) {
+class TwoFingerButton @JvmOverloads constructor(
+    context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
+) : AppCompatButton(context, attrs, defStyleAttr) {
 
     var twoFingerModeEnabled: Boolean = false
     var onActionClick: (() -> Unit)? = null
-
-    private var isTwoFinger = false
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (!twoFingerModeEnabled) {
@@ -18,22 +19,17 @@ class TwoFingerButton(context: Context) : AppCompatButton(context) {
 
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                isTwoFinger = false
-                return true
+                // Tahan event, jangan picu klik jika hanya 1 jari
+                return true 
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
+                // Jika jari kedua mendarat, picu aksi klik
                 if (event.pointerCount == 2) {
-                    isTwoFinger = true
                     performClick()
+                    return true
                 }
-                return true
             }
-            MotionEvent.ACTION_UP -> {
-                isTwoFinger = false
-                return true
-            }
-            MotionEvent.ACTION_CANCEL -> {
-                isTwoFinger = false
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 return true
             }
         }
@@ -41,7 +37,6 @@ class TwoFingerButton(context: Context) : AppCompatButton(context) {
     }
 
     override fun performClick(): Boolean {
-        if (twoFingerModeEnabled && !isTwoFinger) return false
         super.performClick()
         onActionClick?.invoke()
         return true
