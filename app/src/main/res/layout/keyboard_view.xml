@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@color/bg_panel"
+    android:padding="8dp">
+
+    <TextView
+        android:id="@+id/tvStatus"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:background="@color/bg_dark"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="16dp"
+        android:text="@string/status_idle"
+        android:textColor="@color/text_primary"
+        android:textSize="16sp"
+        android:contentDescription="@string/cd_status"
+        android:importantForAccessibility="yes"
+        android:focusable="true"/>
+
+    <Button
+        android:id="@+id/btnMic"
+        android:layout_width="match_parent"
+        android:layout_height="96dp"
+        android:layout_marginTop="8dp"
+        android:backgroundTint="@color/green_primary"
+        android:text="@string/btn_record"
+        android:textColor="@color/text_primary"
+        android:textSize="22sp"
+        android:textStyle="bold"
+        android:contentDescription="@string/cd_record"
+        android:focusable="true"/>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/btnTranslate"
+            android:layout_width="0dp"
+            android:layout_height="56dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="4dp"
+            android:backgroundTint="@color/bg_button"
+            android:text="@string/btn_translate_off"
+            android:textColor="@color/text_primary"
+            android:textSize="12sp"
+            android:contentDescription="@string/cd_translate"
+            android:focusable="true"/>
+
+        <Button
+            android:id="@+id/btnSpace"
+            android:layout_width="0dp"
+            android:layout_height="56dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="4dp"
+            android:backgroundTint="@color/bg_button"
+            android:text="@string/btn_space"
+            android:textColor="@color/text_primary"
+            android:textSize="12sp"
+            android:contentDescription="@string/cd_space"
+            android:focusable="true"/>
+
+        <Button
+            android:id="@+id/btnBackspace"
+            android:layout_width="0dp"
+            android:layout_height="56dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="4dp"
+            android:backgroundTint="@color/bg_button"
+            android:text="@string/btn_backspace"
+            android:textColor="@color/text_primary"
+            android:textSize="12sp"
+            android:contentDescription="@string/cd_backspace"
+            android:focusable="true"/>
+
+        <Button
+            android:id="@+id/btnEnter"
+            android:layout_width="0dp"
+            android:layout_height="56dp"
+            android:layout_weight="1"
+            android:backgroundTint="@color/bg_button"
+            android:text="@string/btn_enter"
+            android:textColor="@color/text_primary"
+            android:textSize="12sp"
+            android:contentDescription="@string/cd_enter"
+            android:focusable="true"/>
+    </LinearLayout>
+</LinearLayout>
