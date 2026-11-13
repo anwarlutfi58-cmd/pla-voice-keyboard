@@ -1,6 +1,5 @@
 package com.pla.voice.translate
 
-import android.content.Context
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.common.model.DownloadConditions
 import com.google.mlkit.nl.translate.TranslateLanguage
@@ -15,9 +14,9 @@ object TranslationManager {
     private var current: Translator? = null
     private var currentKey: String? = null
 
-    val supportedLanguages: List<Pair<String, String>> = listOf(
-        "en" to "English",
+    val languages: List<Pair<String, String>> = listOf(
         "id" to "Bahasa Indonesia",
+        "en" to "English",
         "ja" to "日本語",
         "ko" to "한국어",
         "zh" to "中文",
@@ -60,31 +59,25 @@ object TranslationManager {
         val key = "$source->$target"
         if (currentKey == key && current != null) return current!!
         current?.close()
-        val options = TranslatorOptions.Builder()
+        val opts = TranslatorOptions.Builder()
             .setSourceLanguage(toMlKitCode(source))
             .setTargetLanguage(toMlKitCode(target))
             .build()
-        val t = Translation.getClient(options)
+        val t = Translation.getClient(opts)
         current = t
         currentKey = key
         return t
     }
 
-    /**
-     * Menerjemahkan [text]. Mengembalikan null jika gagal.
-     * Model diunduh otomatis pada pemakaian pertama (butuh internet sekali).
-     */
     suspend fun translate(
-        context: Context,
         text: String,
         sourceLang: String,
         targetLang: String
     ): String? = withContext(Dispatchers.IO) {
         try {
-            val translator = prepare(sourceLang, targetLang)
-            val conditions = DownloadConditions.Builder().build()
-            Tasks.await(translator.downloadModelIfNeeded(conditions))
-            Tasks.await(translator.translate(text))
+            val t = prepare(sourceLang, targetLang)
+            Tasks.await(t.downloadModelIfNeeded(DownloadConditions.Builder().build()))
+            Tasks.await(t.translate(text))
         } catch (e: Exception) {
             null
         }
