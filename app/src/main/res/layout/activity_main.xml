@@ -31,7 +31,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Persiapan & Izin"
+            android:text="Persiapan &amp; Izin"
             android:textColor="@color/green_primary"
             android:textSize="16sp"
             android:textStyle="bold"/>
@@ -113,7 +113,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Cerdas & Terjemahan"
+            android:text="Cerdas &amp; Terjemahan"
             android:textColor="@color/green_primary"
             android:textSize="16sp"
             android:textStyle="bold"/>
