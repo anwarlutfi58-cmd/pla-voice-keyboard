@@ -8,8 +8,6 @@ import android.provider.Settings
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.ArrayAdapter
-import android.widget.LinearLayout
-import android.widget.Switch
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -31,7 +29,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
         prefs = Prefs(this)
@@ -63,7 +60,6 @@ class MainActivity : AppCompatActivity() {
             this, Manifest.permission.RECORD_AUDIO
         ) == PackageManager.PERMISSION_GRANTED
         
-        // Jika izin sudah diberikan, sembunyikan seluruh bagian setup agar tidak mengganggu
         if (granted) {
             b.layoutSetup.visibility = View.GONE
         } else {
@@ -72,15 +68,32 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun sendRefreshBroadcast() {
+        val intent = Intent("com.pla.voice.SETTINGS_CHANGED")
+        sendBroadcast(intent)
+    }
+
     private fun setupPreferences() {
         b.swTwoFingerMode.isChecked = prefs.twoFingerMode
-        b.swTwoFingerMode.setOnCheckedChangeListener { _, isChecked -> prefs.twoFingerMode = isChecked }
+        b.swTwoFingerMode.setOnCheckedChangeListener { _, isChecked -> prefs.twoFingerMode = isChecked; sendRefreshBroadcast() }
+
+        b.swShowTabBar.isChecked = prefs.showTabBar
+        b.swShowTabBar.setOnCheckedChangeListener { _, isChecked -> prefs.showTabBar = isChecked; sendRefreshBroadcast() }
 
         b.swNumberRow.isChecked = prefs.showNumberRow
-        b.swNumberRow.setOnCheckedChangeListener { _, isChecked -> prefs.showNumberRow = isChecked }
+        b.swNumberRow.setOnCheckedChangeListener { _, isChecked -> prefs.showNumberRow = isChecked; sendRefreshBroadcast() }
+
+        b.swShowEnter.isChecked = prefs.showEnterBtn
+        b.swShowEnter.setOnCheckedChangeListener { _, isChecked -> prefs.showEnterBtn = isChecked; sendRefreshBroadcast() }
+
+        b.swShowCommaDot.isChecked = prefs.showCommaDot
+        b.swShowCommaDot.setOnCheckedChangeListener { _, isChecked -> prefs.showCommaDot = isChecked; sendRefreshBroadcast() }
 
         b.swHideMic.isChecked = prefs.hideMicTab
-        b.swHideMic.setOnCheckedChangeListener { _, isChecked -> prefs.hideMicTab = isChecked }
+        b.swHideMic.setOnCheckedChangeListener { _, isChecked -> prefs.hideMicTab = isChecked; sendRefreshBroadcast() }
+
+        b.swHideEmoji.isChecked = prefs.hideEmojiTab
+        b.swHideEmoji.setOnCheckedChangeListener { _, isChecked -> prefs.hideEmojiTab = isChecked; sendRefreshBroadcast() }
 
         b.swVibrate.isChecked = prefs.vibrate
         b.swVibrate.setOnCheckedChangeListener { _, isChecked -> prefs.vibrate = isChecked }
@@ -94,10 +107,13 @@ class MainActivity : AppCompatActivity() {
         b.swTranslate.isChecked = prefs.translate
         b.swTranslate.setOnCheckedChangeListener { _, isChecked -> prefs.translate = isChecked }
 
-        // Setup Tinggi Keyboard
-        b.btnHeightSmall.setOnClickListener { prefs.keyboardHeightDp = 320 }
-        b.btnHeightMedium.setOnClickListener { prefs.keyboardHeightDp = 380 }
-        b.btnHeightLarge.setOnClickListener { prefs.keyboardHeightDp = 460 }
+        b.btnHeightSmall.setOnClickListener { prefs.keyboardHeightDp = 320; sendRefreshBroadcast() }
+        b.btnHeightMedium.setOnClickListener { prefs.keyboardHeightDp = 380; sendRefreshBroadcast() }
+        b.btnHeightLarge.setOnClickListener { prefs.keyboardHeightDp = 460; sendRefreshBroadcast() }
+
+        b.btnTextSizeSmall.setOnClickListener { prefs.textSizeSp = 14; sendRefreshBroadcast() }
+        b.btnTextSizeMedium.setOnClickListener { prefs.textSizeSp = 16; sendRefreshBroadcast() }
+        b.btnTextSizeLarge.setOnClickListener { prefs.textSizeSp = 20; sendRefreshBroadcast() }
 
         val langs = TranslationManager.languages
         val labels = langs.map { "${it.second} (${it.first})" }
