@@ -1,8 +1,11 @@
 package com.pla.voice.ime
 
 import android.content.Context
+import android.media.AudioManager
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.util.AttributeSet
-import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import androidx.appcompat.widget.AppCompatButton
 
@@ -11,15 +14,22 @@ class TwoFingerButton @JvmOverloads constructor(
 ) : AppCompatButton(context, attrs, defStyleAttr) {
 
     var twoFingerModeEnabled: Boolean = false
+    var isHighSensitivity: Boolean = true
+    
+    // Pengaturan Suara & Getar
+    var soundEnabled: Boolean = true
+    var soundVolume: Int = 50
+    var vibrateEnabled: Boolean = true
+    var vibrateDuration: Int = 15
+
     var onActionClick: (() -> Unit)? = null
 
     private var actionTriggered = false
+    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
 
     init {
-        // Mematikan suara klik bawaan agar tidak dobel dengan getaran
-        isSoundEffectsEnabled = false
-        
-        // Membuat tombol tidak memiliki padding minimum bawaan Android yang bikin lambat
+        isSoundEffectsEnabled = false // Kita atur suara manual
         minWidth = 0
         minHeight = 0
         minimumWidth = 0
@@ -27,7 +37,6 @@ class TwoFingerButton @JvmOverloads constructor(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        // Jika Mode 2 Sentuhan (CSR) AKTIF
         if (twoFingerModeEnabled) {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -46,33 +55,45 @@ class TwoFingerButton @JvmOverloads constructor(
             return true
         }
 
-        // Jika Mode 1 Sentuhan (Normal / Cepat seperti Gboard)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                // LANGSUNG KETIK SAAT JARI MENYENTUH LAYAR (Tanpa menunggu diangkat)
-                triggerAction()
+                if (isHighSensitivity) {
+                    triggerAction()
+                }
                 return true
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                // Jari diangkat, abaikan karena aksi sudah dijalankan saat ACTION_DOWN
+            MotionEvent.ACTION_UP -> {
+                if (!isHighSensitivity && !actionTriggered) {
+                    triggerAction()
+                }
                 return true
             }
+            MotionEvent.ACTION_CANCEL -> return true
         }
         return super.onTouchEvent(event)
     }
 
     private fun triggerAction() {
-        // Getaran native bawaan Android (Sangat instan, 0 milidetik delay)
-        performHapticFeedback(
-            HapticFeedbackConstants.KEYBOARD_TAP,
-            HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING
-        )
-        
-        // Jalankan aksi (ketik huruf / hapus)
+        // 1. Mainkan Suara
+        if (soundEnabled) {
+            val vol = soundVolume / 100f
+            audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK, vol)
+        }
+
+        // 2. Mainkan Getaran
+        if (vibrateEnabled && vibrator.hasVibrator()) {
+            if (Build.VERSION.SDK_INT >= 26) {
+                vibrator.vibrate(VibrationEffect.createOneShot(vibrateDuration.toLong(), VibrationEffect.DEFAULT_AMPLITUDE))
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(vibrateDuration.toLong())
+            }
+        }
+
+        // 3. Jalankan Aksi
         onActionClick?.invoke()
     }
 
-    // Fungsi ini wajib ada agar tetap kompatibel dengan sistem Android
     override fun performClick(): Boolean {
         super.performClick()
         return true
