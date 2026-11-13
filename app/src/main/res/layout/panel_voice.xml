@@ -13,12 +13,8 @@
         android:background="@color/bg_dark"
         android:gravity="center_vertical"
         android:paddingHorizontal="16dp"
-        android:text="@string/status_idle"
         android:textColor="@color/text_primary"
-        android:textSize="16sp"
-        android:contentDescription="@string/status_idle"
-        android:focusable="true"
-        android:importantForAccessibility="yes"/>
+        android:textSize="16sp"/>
 
     <com.pla.voice.ime.TwoFingerButton
         android:id="@+id/btnMic"
@@ -30,8 +26,7 @@
         android:text="@string/btn_record"
         android:textColor="@color/text_primary"
         android:textSize="24sp"
-        android:textStyle="bold"
-        android:contentDescription="@string/cd_record"/>
+        android:textStyle="bold"/>
 
     <com.pla.voice.ime.TwoFingerButton
         android:id="@+id/btnVoiceTranslate"
@@ -41,6 +36,5 @@
         android:backgroundTint="@color/bg_key_alt"
         android:text="@string/settings_translate"
         android:textColor="@color/text_primary"
-        android:textSize="14sp"
-        android:contentDescription="@string/settings_translate"/>
+        android:textSize="14sp"/>
 </LinearLayout>
