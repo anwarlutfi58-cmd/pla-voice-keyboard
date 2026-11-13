@@ -20,7 +20,7 @@
         android:focusable="true"
         android:importantForAccessibility="yes"/>
 
-    <Button
+    <com.pla.voice.ime.TwoFingerButton
         android:id="@+id/btnMic"
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -33,7 +33,7 @@
         android:textStyle="bold"
         android:contentDescription="@string/cd_record"/>
 
-    <Button
+    <com.pla.voice.ime.TwoFingerButton
         android:id="@+id/btnVoiceTranslate"
         android:layout_width="match_parent"
         android:layout_height="56dp"
