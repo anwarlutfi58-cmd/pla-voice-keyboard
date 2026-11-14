@@ -14,7 +14,6 @@ class TwoFingerButton @JvmOverloads constructor(
 ) : AppCompatButton(context, attrs, defStyleAttr) {
 
     var twoFingerModeEnabled: Boolean = false
-    var isHighSensitivity: Boolean = true
     
     var soundEnabled: Boolean = true
     var soundVolume: Int = 50
@@ -23,7 +22,6 @@ class TwoFingerButton @JvmOverloads constructor(
 
     var onActionClick: (() -> Unit)? = null
 
-    private var actionTriggered = false
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     private val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
 
@@ -33,47 +31,39 @@ class TwoFingerButton @JvmOverloads constructor(
         minHeight = 0
         minimumWidth = 0
         minimumHeight = 0
+        
+        // Klik normal (1 sentuhan) langsung tembak aksinya
+        setOnClickListener {
+            triggerFeedback()
+            onActionClick?.invoke()
+        }
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        // Jika Mode 2 Sentuhan (CSR) AKTIF
         if (twoFingerModeEnabled) {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    actionTriggered = false
-                    return true
+                    return true // Tahan, jangan biarkan klik normal terjadi
                 }
                 MotionEvent.ACTION_POINTER_DOWN -> {
-                    if (event.pointerCount == 2 && !actionTriggered) {
-                        actionTriggered = true
-                        triggerAction()
+                    if (event.pointerCount == 2) {
+                        performClick() // Pemicu klik (jalankan aksi)
                     }
                     return true
                 }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> return true
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    return true
+                }
             }
             return true
         }
 
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                if (isHighSensitivity) {
-                    triggerAction()
-                }
-                return true
-            }
-            MotionEvent.ACTION_UP -> {
-                if (!isHighSensitivity && !actionTriggered) {
-                    triggerAction()
-                }
-                return true
-            }
-            MotionEvent.ACTION_CANCEL -> return true
-        }
+        // Jika Mode Normal (1 sentuhan), biarkan sistem Android yang mengurus klik
         return super.onTouchEvent(event)
     }
 
-    private fun triggerAction() {
-        // 1. Coba mainkan Suara (Dibungkus try-catch agar tidak crash)
+    private fun triggerFeedback() {
         try {
             if (soundEnabled && audioManager != null) {
                 val vol = soundVolume / 100f
@@ -81,7 +71,6 @@ class TwoFingerButton @JvmOverloads constructor(
             }
         } catch (_: Exception) {}
 
-        // 2. Coba mainkan Getaran (Dibungkus try-catch agar tidak crash)
         try {
             if (vibrateEnabled && vibrator != null && vibrator.hasVibrator()) {
                 if (Build.VERSION.SDK_INT >= 26) {
@@ -92,13 +81,5 @@ class TwoFingerButton @JvmOverloads constructor(
                 }
             }
         } catch (_: Exception) {}
-
-        // 3. EKSEKUSI KETIKAN (Ini yang paling penting, harus selalu jalan)
-        onActionClick?.invoke()
-    }
-
-    override fun performClick(): Boolean {
-        super.performClick()
-        return true
     }
 }
