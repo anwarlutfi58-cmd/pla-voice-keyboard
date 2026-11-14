@@ -20,8 +20,6 @@
     <string name="btn_record">Mulai Bicara</string>
     <string name="btn_stop">Hentikan Bicara</string>
     <string name="btn_emoji_back">↩ Kembali</string>
-    
-    <!-- Teks Aksesibilitas untuk Tombol -->
     <string name="cd_shift">Geser huruf besar</string>
     <string name="cd_backspace_char">Hapus satu karakter</string>
     <string name="cd_backspace_word">Hapus satu kata</string>
@@ -41,9 +39,7 @@
     <string name="status_password">Kolom sandi — input suara dinonaktifkan</string>
     <string name="status_error">Gagal: %1$s</string>
 
-    <!-- Pengaturan -->
     <string name="settings_title">Pengaturan Aplikasi</string>
-    
     <string name="cat_tampilan">Tampilan</string>
     <string name="settings_theme_color">Warna Tombol Keyboard</string>
     <string name="settings_height">Tinggi Keyboard</string>
@@ -64,9 +60,6 @@
 
     <string name="cat_aksesibilitas">Aksesibilitas</string>
     <string name="settings_two_finger">Mode 2 Sentuhan (Wajib 2 Jari)</string>
-    <string name="settings_sensitivity">Sensitivitas Ketukan</string>
-    <string name="sens_high">Sangat Cepat (Seperti Gboard)</string>
-    <string name="sens_normal">Normal (Aman untuk jari besar)</string>
     <string name="settings_delete_mode">Aksi Tombol Hapus (⌫)</string>
     <string name="delete_mode_char">Per karakter</string>
     <string name="delete_mode_word">Per kata</string>
@@ -78,7 +71,6 @@
     <string name="settings_translate">Terjemahan otomatis</string>
     <string name="settings_target_lang">Bahasa tujuan terjemahan</string>
 
-    <!-- Setup -->
     <string name="main_title">PLA Voice Keyboard</string>
     <string name="step_1_title">Langkah 1: Aktifkan Keyboard</string>
     <string name="step_1_desc">Buka pengaturan sistem dan pilih PLA Voice Keyboard.</string>
