@@ -16,7 +16,6 @@ class TwoFingerButton @JvmOverloads constructor(
     var twoFingerModeEnabled: Boolean = false
     var isHighSensitivity: Boolean = true
     
-    // Pengaturan Suara & Getar
     var soundEnabled: Boolean = true
     var soundVolume: Int = 50
     var vibrateEnabled: Boolean = true
@@ -25,11 +24,11 @@ class TwoFingerButton @JvmOverloads constructor(
     var onActionClick: (() -> Unit)? = null
 
     private var actionTriggered = false
-    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-    private val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    private val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
 
     init {
-        isSoundEffectsEnabled = false // Kita atur suara manual
+        isSoundEffectsEnabled = false 
         minWidth = 0
         minHeight = 0
         minimumWidth = 0
@@ -74,23 +73,27 @@ class TwoFingerButton @JvmOverloads constructor(
     }
 
     private fun triggerAction() {
-        // 1. Mainkan Suara
-        if (soundEnabled) {
-            val vol = soundVolume / 100f
-            audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK, vol)
-        }
-
-        // 2. Mainkan Getaran
-        if (vibrateEnabled && vibrator.hasVibrator()) {
-            if (Build.VERSION.SDK_INT >= 26) {
-                vibrator.vibrate(VibrationEffect.createOneShot(vibrateDuration.toLong(), VibrationEffect.DEFAULT_AMPLITUDE))
-            } else {
-                @Suppress("DEPRECATION")
-                vibrator.vibrate(vibrateDuration.toLong())
+        // 1. Coba mainkan Suara (Dibungkus try-catch agar tidak crash)
+        try {
+            if (soundEnabled && audioManager != null) {
+                val vol = soundVolume / 100f
+                audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK, vol)
             }
-        }
+        } catch (_: Exception) {}
 
-        // 3. Jalankan Aksi
+        // 2. Coba mainkan Getaran (Dibungkus try-catch agar tidak crash)
+        try {
+            if (vibrateEnabled && vibrator != null && vibrator.hasVibrator()) {
+                if (Build.VERSION.SDK_INT >= 26) {
+                    vibrator.vibrate(VibrationEffect.createOneShot(vibrateDuration.toLong(), VibrationEffect.DEFAULT_AMPLITUDE))
+                } else {
+                    @Suppress("DEPRECATION")
+                    vibrator.vibrate(vibrateDuration.toLong())
+                }
+            }
+        } catch (_: Exception) {}
+
+        // 3. EKSEKUSI KETIKAN (Ini yang paling penting, harus selalu jalan)
         onActionClick?.invoke()
     }
 
