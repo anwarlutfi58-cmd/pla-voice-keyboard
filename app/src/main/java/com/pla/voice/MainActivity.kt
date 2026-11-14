@@ -9,8 +9,6 @@ import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.ArrayAdapter
 import android.widget.SeekBar
-import android.widget.Spinner
-import android.widget.Switch
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -56,7 +54,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupPreferences() {
-        // --- KARTU 1: TAMPILAN ---
         val colorOptions = listOf("Abu Gelap", "Abu Terang", "Biru", "Hijau", "Merah", "Ungu", "Oranye")
         val colorIds = listOf(R.color.palette_1, R.color.palette_2, R.color.palette_3, R.color.palette_4, R.color.palette_5, R.color.palette_6, R.color.palette_7)
         b.spKeyColor.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, colorOptions)
@@ -66,16 +63,16 @@ class MainActivity : AppCompatActivity() {
             override fun onNothingSelected(p0: android.widget.AdapterView<*>?) {}
         }
 
-        b.btnHeightSmall.setOnClickListener { prefs.keyboardHeightDp = 320; sendRefreshBroadcast() }
-        b.btnHeightMedium.setOnClickListener { prefs.keyboardHeightDp = 380; sendRefreshBroadcast() }
-        b.btnHeightLarge.setOnClickListener { prefs.keyboardHeightDp = 460; sendRefreshBroadcast() }
+        // TINGGI KEYBOARD DIPERBESAR
+        b.btnHeightSmall.setOnClickListener { prefs.keyboardHeightDp = 340; sendRefreshBroadcast() }
+        b.btnHeightMedium.setOnClickListener { prefs.keyboardHeightDp = 440; sendRefreshBroadcast() }
+        b.btnHeightLarge.setOnClickListener { prefs.keyboardHeightDp = 540; sendRefreshBroadcast() }
 
         b.swNumberRow.isChecked = prefs.showNumberRow; b.swNumberRow.setOnCheckedChangeListener { _, v -> prefs.showNumberRow = v; sendRefreshBroadcast() }
         b.swShowTabBar.isChecked = prefs.showTabBar; b.swShowTabBar.setOnCheckedChangeListener { _, v -> prefs.showTabBar = v; sendRefreshBroadcast() }
         b.swShowEnter.isChecked = prefs.showEnterBtn; b.swShowEnter.setOnCheckedChangeListener { _, v -> prefs.showEnterBtn = v; sendRefreshBroadcast() }
         b.swShowCommaDot.isChecked = prefs.showCommaDot; b.swShowCommaDot.setOnCheckedChangeListener { _, v -> prefs.showCommaDot = v; sendRefreshBroadcast() }
 
-        // --- KARTU 2: SUARA & GETAR ---
         b.swSound.isChecked = prefs.soundEnabled; b.swSound.setOnCheckedChangeListener { _, v -> prefs.soundEnabled = v; sendRefreshBroadcast() }
         b.sbSoundVolume.progress = prefs.soundVolume
         b.sbSoundVolume.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -94,7 +91,6 @@ class MainActivity : AppCompatActivity() {
             override fun onNothingSelected(p0: android.widget.AdapterView<*>?) {}
         }
 
-        // --- KARTU 3: AKSESIBILITAS ---
         b.swTwoFingerMode.isChecked = prefs.twoFingerMode; b.swTwoFingerMode.setOnCheckedChangeListener { _, v -> prefs.twoFingerMode = v; sendRefreshBroadcast() }
         
         val sensOptions = listOf(getString(R.string.sens_high), getString(R.string.sens_normal))
@@ -113,7 +109,6 @@ class MainActivity : AppCompatActivity() {
             override fun onNothingSelected(p0: android.widget.AdapterView<*>?) {}
         }
 
-        // --- KARTU 4: CERDAS ---
         b.swAutoEmoji.isChecked = prefs.autoEmoji; b.swAutoEmoji.setOnCheckedChangeListener { _, v -> prefs.autoEmoji = v }
         b.swAutoPunct.isChecked = prefs.autoPunct; b.swAutoPunct.setOnCheckedChangeListener { _, v -> prefs.autoPunct = v }
         b.swTranslate.isChecked = prefs.translate; b.swTranslate.setOnCheckedChangeListener { _, v -> prefs.translate = v }
