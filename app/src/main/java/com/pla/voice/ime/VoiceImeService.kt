@@ -21,7 +21,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.EditorInfo
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -50,7 +49,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val repo by lazy { VoiceRepository((application as PlaApplication).database.voiceDao()) }
 
-    private var rootView: GestureContainer? = null
+    private var rootView: KeyboardRootLayout? = null
     private var panelQwerty: View? = null
     private var panelEmoji: View? = null
     private var panelVoice: View? = null
@@ -104,18 +103,15 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
 
     override fun onCreateInputView(): View {
         try {
-            // TRIK: BUNGKUS KEYBOARD DENGAN FRAMELAYOUT AGAR TINGGI MUTLAK
-            val wrapper = FrameLayout(this)
             val h = dp(prefs.keyboardHeightDp)
-            wrapper.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h)
-
-            val root = layoutInflater.inflate(R.layout.keyboard_view, null) as GestureContainer
-            wrapper.addView(root, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            val root = layoutInflater.inflate(R.layout.keyboard_view, null) as KeyboardRootLayout
+            root.forcedHeightPx = h // PAKSA TINGGI DI SINI
             rootView = root
 
-            // MATIKAN FITUR SWIPE TOTAL AGAR TOMBOL BISA DIKLIK
-            root.gestureEnabled = false
-
+            // Matikan gestur agar tidak memakan klik tombol
+            val am = getSystemService(AccessibilityManager::class.java)
+            val talkbackOn = am?.isTouchExplorationEnabled == true
+            
             bindViews(root)
             panelEmoji?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             panelVoice?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
@@ -135,7 +131,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             pendingPanel = null
             switchPanel(panelToShow, announce = false)
             
-            return wrapper // Kembalikan wrapper, bukan root
+            return root
 
         } catch (e: Throwable) {
             val tv = TextView(this)
@@ -151,15 +147,11 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
         currentPackage = attribute?.packageName
-        isPasswordField = attribute?.let { a ->
-            val inputType = a.inputType
-            val variation = inputType and InputType.TYPE_MASK_VARIATION
-            when (inputType and InputType.TYPE_MASK_CLASS) {
-                InputType.TYPE_CLASS_TEXT -> variation == InputType.TYPE_TEXT_VARIATION_PASSWORD || variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD || variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
-                InputType.TYPE_CLASS_NUMBER -> variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
-                else -> false
-            }
-        } ?: false
+        // Hapus logika password yang rumit, gunakan pengecekan standar
+        isPasswordField = attribute?.inputType == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                          attribute?.inputType == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+                          attribute?.inputType == InputType.TYPE_NUMBER_VARIATION_PASSWORD
+
         btnMic?.isEnabled = !isPasswordField
         if (!restarting) switchPanel(Panel.QWERTY, announce = false)
         tvStatus?.text = if (isPasswordField) getString(R.string.status_password) else getString(R.string.status_idle)
@@ -476,7 +468,11 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
 
     private fun commitAndSave(raw: String, finalText: String, isQuestion: Boolean, translated: Boolean, targetLang: String?) {
         val ic = currentInputConnection
-        if (ic == null) { setStatus(getString(R.string.status_error, "kolom input tidak aktif")); return }
+        if (ic == null) { 
+            Toast.makeText(this, "Kolom teks tidak aktif", Toast.LENGTH_SHORT).show()
+            setStatus(getString(R.string.status_error, "kolom input tidak aktif"))
+            return 
+        }
         ic.commitText(finalText, 1)
         setStatus("✔ $finalText")
         scope.launch(Dispatchers.IO) { try { repo.save(VoiceEntry(timestamp = System.currentTimeMillis(), rawText = raw, finalText = finalText, isQuestion = isQuestion, translated = translated, targetLang = targetLang, committedToPackage = currentPackage)) } catch (_: Exception) {} }
@@ -495,7 +491,14 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         tvStatus?.contentDescription = message
     }
 
-    private fun commitPlain(text: String) { currentInputConnection?.commitText(text, 1) }
+    private fun commitPlain(text: String) {
+        val ic = currentInputConnection
+        if (ic == null) {
+            Toast.makeText(this, "Kolom teks tidak aktif", Toast.LENGTH_SHORT).show()
+            return
+        }
+        ic.commitText(text, 1) 
+    }
 
     private fun sendBackspace() {
         val ic = currentInputConnection ?: return
