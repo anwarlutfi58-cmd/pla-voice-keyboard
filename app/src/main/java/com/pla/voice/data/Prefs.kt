@@ -18,11 +18,11 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putInt("key_color", v).apply()
         
     var keyboardHeightDp: Int
-        get() = sp.getInt("kb_h_dp", 420)
-        set(v) = sp.edit().putInt("kb_h_dp", v.coerceIn(300, 600)).apply() // Maksimal 600dp
+        get() = sp.getInt("kb_h_dp", 480) // Default diperbesar
+        set(v) = sp.edit().putInt("kb_h_dp", v.coerceIn(350, 650)).apply()
 
     var textSizeSp: Int
-        get() = sp.getInt("text_size", 18) // Huruf default lebih besar sedikit
+        get() = sp.getInt("text_size", 18)
         set(v) = sp.edit().putInt("text_size", v).apply()
 
     var showNumberRow: Boolean
@@ -60,10 +60,6 @@ class Prefs(context: Context) {
     var twoFingerMode: Boolean
         get() = sp.getBoolean("two_finger_mode", false)
         set(v) = sp.edit().putBoolean("two_finger_mode", v).apply()
-
-    var isHighSensitivity: Boolean
-        get() = sp.getBoolean("high_sensitivity", true)
-        set(v) = sp.edit().putBoolean("high_sensitivity", v).apply()
 
     var deleteMode: String
         get() = sp.getString("delete_mode", "char") ?: "char"
