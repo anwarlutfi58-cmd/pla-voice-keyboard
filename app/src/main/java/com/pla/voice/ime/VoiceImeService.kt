@@ -21,6 +21,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.EditorInfo
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -103,15 +104,17 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
 
     override fun onCreateInputView(): View {
         try {
+            // TRIK: BUNGKUS KEYBOARD DENGAN FRAMELAYOUT AGAR TINGGI MUTLAK
+            val wrapper = FrameLayout(this)
             val h = dp(prefs.keyboardHeightDp)
+            wrapper.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h)
+
             val root = layoutInflater.inflate(R.layout.keyboard_view, null) as GestureContainer
-            root.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h)
+            wrapper.addView(root, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             rootView = root
 
-            val am = getSystemService(AccessibilityManager::class.java)
-            val talkbackOn = am?.isTouchExplorationEnabled == true
-            root.gestureEnabled = if (prefs.twoFingerMode) false else !talkbackOn
-            root.onSwipe = { dir -> handleSwipe(dir) }
+            // MATIKAN FITUR SWIPE TOTAL AGAR TOMBOL BISA DIKLIK
+            root.gestureEnabled = false
 
             bindViews(root)
             panelEmoji?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
@@ -131,7 +134,8 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             val panelToShow = pendingPanel ?: Panel.QWERTY
             pendingPanel = null
             switchPanel(panelToShow, announce = false)
-            return root
+            
+            return wrapper // Kembalikan wrapper, bukan root
 
         } catch (e: Throwable) {
             val tv = TextView(this)
@@ -235,15 +239,6 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
 
     private fun highlightTab(btn: TwoFingerButton?, active: Boolean) {
         btn?.setBackgroundColor(ContextCompat.getColor(this, if (active) R.color.bg_tab_active else R.color.bg_tab_inactive))
-    }
-
-    private fun handleSwipe(dir: GestureContainer.Direction) {
-        val next = when (dir) {
-            GestureContainer.Direction.LEFT, GestureContainer.Direction.RIGHT -> when (currentPanel) { Panel.QWERTY -> Panel.EMOJI; Panel.EMOJI -> Panel.QWERTY; else -> currentPanel }
-            GestureContainer.Direction.UP -> Panel.VOICE
-            GestureContainer.Direction.DOWN -> Panel.SETTINGS
-        }
-        if (next != currentPanel) switchPanel(next)
     }
 
     private fun buildQwerty() {
