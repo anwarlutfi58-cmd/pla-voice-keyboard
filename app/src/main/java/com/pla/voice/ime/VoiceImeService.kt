@@ -88,9 +88,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
                 try {
                     pendingPanel = currentPanel
                     setInputView(onCreateInputView())
-                } catch (e: Exception) {
-                    // Abaikan error refresh, agar keyboard lama tetap tampil
-                }
+                } catch (e: Exception) {}
             }
         }
     }
@@ -136,7 +134,6 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             return root
 
         } catch (e: Throwable) {
-            // JIKA TERJADI ERROR, TAMPILKAN DI KEYBOARD (Bukan menghilang)
             val tv = TextView(this)
             tv.text = "KEYBOARD ERROR:\n${e.message}\n\n${e.stackTraceToString()}"
             tv.setTextColor(Color.RED)
@@ -205,7 +202,6 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
 
     private fun setupButtonProperties(btn: TwoFingerButton) {
         btn.twoFingerModeEnabled = prefs.twoFingerMode
-        btn.isHighSensitivity = prefs.isHighSensitivity
         btn.soundEnabled = prefs.soundEnabled
         btn.soundVolume = prefs.soundVolume
         btn.vibrateEnabled = prefs.vibrate
