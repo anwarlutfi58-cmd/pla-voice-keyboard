@@ -63,10 +63,10 @@ class MainActivity : AppCompatActivity() {
             override fun onNothingSelected(p0: android.widget.AdapterView<*>?) {}
         }
 
-        // TINGGI KEYBOARD DIPERBESAR
-        b.btnHeightSmall.setOnClickListener { prefs.keyboardHeightDp = 340; sendRefreshBroadcast() }
-        b.btnHeightMedium.setOnClickListener { prefs.keyboardHeightDp = 440; sendRefreshBroadcast() }
-        b.btnHeightLarge.setOnClickListener { prefs.keyboardHeightDp = 540; sendRefreshBroadcast() }
+        // TINGGI KEYBOARD DIPERBESAR (400, 500, 600)
+        b.btnHeightSmall.setOnClickListener { prefs.keyboardHeightDp = 400; sendRefreshBroadcast() }
+        b.btnHeightMedium.setOnClickListener { prefs.keyboardHeightDp = 500; sendRefreshBroadcast() }
+        b.btnHeightLarge.setOnClickListener { prefs.keyboardHeightDp = 600; sendRefreshBroadcast() }
 
         b.swNumberRow.isChecked = prefs.showNumberRow; b.swNumberRow.setOnCheckedChangeListener { _, v -> prefs.showNumberRow = v; sendRefreshBroadcast() }
         b.swShowTabBar.isChecked = prefs.showTabBar; b.swShowTabBar.setOnCheckedChangeListener { _, v -> prefs.showTabBar = v; sendRefreshBroadcast() }
@@ -92,14 +92,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         b.swTwoFingerMode.isChecked = prefs.twoFingerMode; b.swTwoFingerMode.setOnCheckedChangeListener { _, v -> prefs.twoFingerMode = v; sendRefreshBroadcast() }
-        
-        val sensOptions = listOf(getString(R.string.sens_high), getString(R.string.sens_normal))
-        b.spSensitivity.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, sensOptions)
-        b.spSensitivity.setSelection(if (prefs.isHighSensitivity) 0 else 1)
-        b.spSensitivity.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(p0: android.widget.AdapterView<*>?, p1: View?, pos: Int, p2: Long) { prefs.isHighSensitivity = (pos == 0); sendRefreshBroadcast() }
-            override fun onNothingSelected(p0: android.widget.AdapterView<*>?) {}
-        }
 
         val delOptions = listOf(getString(R.string.delete_mode_char), getString(R.string.delete_mode_word), getString(R.string.delete_mode_paragraph))
         b.spDeleteMode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, delOptions)
