@@ -11,6 +11,7 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
+        <!-- TAB BAR -->
         <LinearLayout
             android:id="@+id/tabBar"
             android:layout_width="match_parent"
@@ -61,18 +62,20 @@
                 android:textSize="20sp"/>
         </LinearLayout>
 
+        <!-- AREA KONTEN (QWERTY, EMOJI, DLL) -->
         <FrameLayout
             android:id="@+id/contentArea"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1">
 
+            <!-- PANEL QWERTY -->
             <LinearLayout
                 android:id="@+id/panelQwerty"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:orientation="vertical"
-                android:padding="0dp">
+                android:padding="2dp">
 
                 <LinearLayout
                     android:id="@+id/qwertyContainer"
@@ -81,6 +84,7 @@
                     android:orientation="vertical"/>
             </LinearLayout>
 
+            <!-- PANEL EMOJI -->
             <FrameLayout
                 android:id="@+id/panelEmoji"
                 android:layout_width="match_parent"
@@ -103,7 +107,8 @@
 
                     <ScrollView
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent">
+                        android:layout_height="0dp"
+                        android:layout_weight="1">
 
                         <LinearLayout
                             android:id="@+id/emojiContainer"
@@ -115,6 +120,7 @@
                 </LinearLayout>
             </FrameLayout>
 
+            <!-- PANEL SUARA -->
             <include
                 android:id="@+id/panelVoice"
                 layout="@layout/panel_voice"
@@ -122,6 +128,7 @@
                 android:layout_height="match_parent"
                 android:visibility="gone"/>
 
+            <!-- PANEL PENGATURAN -->
             <include
                 android:id="@+id/panelSettings"
                 layout="@layout/panel_settings"
