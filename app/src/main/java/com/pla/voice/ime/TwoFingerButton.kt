@@ -14,7 +14,11 @@ class TwoFingerButton @JvmOverloads constructor(
 ) : AppCompatButton(context, attrs, defStyleAttr) {
 
     var twoFingerModeEnabled: Boolean = false
-    
+        set(value) {
+            field = value
+            isClickable = !value // Matikan klik normal jika mode 2 sentuhan nyala
+        }
+        
     var soundEnabled: Boolean = true
     var soundVolume: Int = 50
     var vibrateEnabled: Boolean = true
@@ -27,47 +31,30 @@ class TwoFingerButton @JvmOverloads constructor(
 
     init {
         isSoundEffectsEnabled = false 
-        minWidth = 0
-        minHeight = 0
-        minimumWidth = 0
-        minimumHeight = 0
         
-        // Klik normal (1 sentuhan) langsung tembak aksinya
+        // Klik normal (1 sentuhan)
         setOnClickListener {
-            triggerFeedback()
-            onActionClick?.invoke()
+            if (!twoFingerModeEnabled) {
+                triggerAction()
+            }
         }
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        // Jika Mode 2 Sentuhan (CSR) AKTIF
         if (twoFingerModeEnabled) {
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    return true // Tahan, jangan biarkan klik normal terjadi
-                }
-                MotionEvent.ACTION_POINTER_DOWN -> {
-                    if (event.pointerCount == 2) {
-                        performClick() // Pemicu klik (jalankan aksi)
-                    }
-                    return true
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    return true
-                }
+            if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN && event.pointerCount == 2) {
+                triggerAction()
+                return true
             }
-            return true
+            return true // Tahan semua sentuhan 1 jari
         }
-
-        // Jika Mode Normal (1 sentuhan), biarkan sistem Android yang mengurus klik
         return super.onTouchEvent(event)
     }
 
-    private fun triggerFeedback() {
+    private fun triggerAction() {
         try {
             if (soundEnabled && audioManager != null) {
-                val vol = soundVolume / 100f
-                audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK, vol)
+                audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK, soundVolume / 100f)
             }
         } catch (_: Exception) {}
 
@@ -81,5 +68,7 @@ class TwoFingerButton @JvmOverloads constructor(
                 }
             }
         } catch (_: Exception) {}
+
+        onActionClick?.invoke()
     }
 }
