@@ -13,17 +13,16 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("setup_complete", false)
         set(v) = sp.edit().putBoolean("setup_complete", v).apply()
 
-    // TAMPILAN
     var keyColorResId: Int
         get() = sp.getInt("key_color", R.color.palette_1)
         set(v) = sp.edit().putInt("key_color", v).apply()
         
     var keyboardHeightDp: Int
-        get() = sp.getInt("kb_h_dp", 380)
-        set(v) = sp.edit().putInt("kb_h_dp", v.coerceIn(280, 520)).apply()
+        get() = sp.getInt("kb_h_dp", 420)
+        set(v) = sp.edit().putInt("kb_h_dp", v.coerceIn(300, 600)).apply() // Maksimal 600dp
 
     var textSizeSp: Int
-        get() = sp.getInt("text_size", 16)
+        get() = sp.getInt("text_size", 18) // Huruf default lebih besar sedikit
         set(v) = sp.edit().putInt("text_size", v).apply()
 
     var showNumberRow: Boolean
@@ -42,12 +41,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("show_comma_dot", true)
         set(v) = sp.edit().putBoolean("show_comma_dot", v).apply()
 
-    // SUARA & GETAR
     var soundEnabled: Boolean
         get() = sp.getBoolean("sound_enabled", true)
         set(v) = sp.edit().putBoolean("sound_enabled", v).apply()
 
-    var soundVolume: Int // 0 - 100
+    var soundVolume: Int
         get() = sp.getInt("sound_volume", 50)
         set(v) = sp.edit().putInt("sound_volume", v.coerceIn(0, 100)).apply()
 
@@ -59,7 +57,6 @@ class Prefs(context: Context) {
         get() = sp.getInt("vibrate_duration", 15)
         set(v) = sp.edit().putInt("vibrate_duration", v).apply()
 
-    // AKSESIBILITAS
     var twoFingerMode: Boolean
         get() = sp.getBoolean("two_finger_mode", false)
         set(v) = sp.edit().putBoolean("two_finger_mode", v).apply()
@@ -72,7 +69,7 @@ class Prefs(context: Context) {
         get() = sp.getString("delete_mode", "char") ?: "char"
         set(v) = sp.edit().putString("delete_mode", v).apply()
 
-    var hideMicTab: Boolean // Disembunyikan secara default untuk mencegah auto-focus CSR
+    var hideMicTab: Boolean
         get() = sp.getBoolean("hide_mic_tab", false)
         set(v) = sp.edit().putBoolean("hide_mic_tab", v).apply()
         
@@ -80,7 +77,6 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("hide_emoji_tab", false)
         set(v) = sp.edit().putBoolean("hide_emoji_tab", v).apply()
 
-    // CERDAS
     var autoEmoji: Boolean
         get() = sp.getBoolean("auto_emoji", true)
         set(v) = sp.edit().putBoolean("auto_emoji", v).apply()
