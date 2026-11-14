@@ -7,6 +7,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.util.AttributeSet
 import android.view.MotionEvent
+import android.widget.Toast
 import androidx.appcompat.widget.AppCompatButton
 
 class TwoFingerButton @JvmOverloads constructor(
@@ -14,11 +15,6 @@ class TwoFingerButton @JvmOverloads constructor(
 ) : AppCompatButton(context, attrs, defStyleAttr) {
 
     var twoFingerModeEnabled: Boolean = false
-        set(value) {
-            field = value
-            isClickable = !value // Matikan klik normal jika mode 2 sentuhan nyala
-        }
-        
     var soundEnabled: Boolean = true
     var soundVolume: Int = 50
     var vibrateEnabled: Boolean = true
@@ -30,34 +26,31 @@ class TwoFingerButton @JvmOverloads constructor(
     private val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
 
     init {
-        isSoundEffectsEnabled = false 
+        isSoundEffectsEnabled = false
         
-        // Klik normal (1 sentuhan)
+        // PENGGUNAAN STANDAR ANDROID: Klik 1 jari
         setOnClickListener {
             if (!twoFingerModeEnabled) {
-                triggerAction()
+                eksekusiAksi()
             }
         }
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        // Jika mode 2 sentuhan dinyalakan
         if (twoFingerModeEnabled) {
             if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN && event.pointerCount == 2) {
-                triggerAction()
+                eksekusiAksi()
                 return true
             }
-            return true // Tahan semua sentuhan 1 jari
+            return true // Tahan sentuhan 1 jari agar tidak memicu klik
         }
+        // Jika mode 1 sentuhan, serahkan ke sistem standar Android
         return super.onTouchEvent(event)
     }
 
-    private fun triggerAction() {
-        try {
-            if (soundEnabled && audioManager != null) {
-                audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK, soundVolume / 100f)
-            }
-        } catch (_: Exception) {}
-
+    private fun eksekusiAksi() {
+        // Getar
         try {
             if (vibrateEnabled && vibrator != null && vibrator.hasVibrator()) {
                 if (Build.VERSION.SDK_INT >= 26) {
@@ -69,6 +62,14 @@ class TwoFingerButton @JvmOverloads constructor(
             }
         } catch (_: Exception) {}
 
+        // Suara
+        try {
+            if (soundEnabled && audioManager != null) {
+                audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK, soundVolume / 100f)
+            }
+        } catch (_: Exception) {}
+
+        // Jalankan perintah ketik
         onActionClick?.invoke()
     }
 }
