@@ -5,7 +5,6 @@
     android:layout_height="match_parent"
     android:background="@color/bg_dark">
 
-    <!-- HALAMAN SETUP -->
     <ScrollView
         android:id="@+id/viewSetup"
         android:layout_width="match_parent"
@@ -28,7 +27,6 @@
         </LinearLayout>
     </ScrollView>
 
-    <!-- HALAMAN PENGATURAN -->
     <androidx.core.widget.NestedScrollView
         android:id="@+id/viewSettings"
         android:layout_width="match_parent"
@@ -75,6 +73,10 @@
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/cat_suara_getar" android:textColor="@color/green_primary" android:textStyle="bold" android:textSize="14sp"/>
 
                     <Switch android:id="@+id/swSound" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_sound" android:textColor="@color/text_primary"/>
+
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_sound_style" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
+                    <Spinner android:id="@+id/spSoundStyle" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary" android:layout_marginBottom="8dp"/>
+
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_sound_volume" android:textColor="@color/text_secondary"/>
                     <SeekBar android:id="@+id/sbSoundVolume" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100" android:layout_marginBottom="8dp"/>
 
