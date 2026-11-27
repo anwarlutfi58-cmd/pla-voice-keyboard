@@ -67,7 +67,6 @@ object EmojiMapper {
         var result = input.trim()
         if (result.isEmpty()) return result
 
-        // Normalisasi: buang tanda hubung agar "terbahak-bahak" == "terbahak bahak"
         val normalized = result.lowercase().replace("-", " ")
         standalone[normalized]?.let { return it }
 
@@ -77,12 +76,16 @@ object EmojiMapper {
             result = re.replace(result, emoji)
         }
 
+        // PERBAIKAN: kata emosi di akhir diganti emoji TANPA menghapus
+        // tanda baca/spasi yang mengikutinya, dan hanya jika masih ada teks lain.
         val trailing = Regex("(\\S+)([\\s.,!?]*)$")
         val m = trailing.find(result)
         if (m != null) {
             val lastWord = m.groupValues[1].lowercase()
-            strongEmotions[lastWord]?.let { emoji ->
-                result = result.substring(0, m.range.first) + emoji
+            val emoji = strongEmotions[lastWord]
+            val prefix = result.substring(0, m.range.first)
+            if (emoji != null && prefix.isNotBlank()) {
+                result = prefix + emoji + m.groupValues[2]
             }
         }
         return result.trim()
