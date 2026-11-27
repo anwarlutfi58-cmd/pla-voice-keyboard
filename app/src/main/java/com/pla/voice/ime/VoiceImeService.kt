@@ -40,6 +40,7 @@ import com.pla.voice.smart.AutoCorrect
 import com.pla.voice.smart.SmartTextProcessor
 import com.pla.voice.smart.SymbolPages
 import com.pla.voice.smart.WordBank
+import com.pla.voice.sound.SoundEngine
 import com.pla.voice.translate.TranslationManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,7 +50,7 @@ import kotlinx.coroutines.launch
 
 class VoiceImeService : InputMethodService(), RecognitionListener {
 
-    private enum class Panel { QWERTY, EMOJI, VOICE, SETTINGS }
+    private enum class Panel { QWERTY, EMOJI, VOICE, SUGGEST, SETTINGS }
 
     private var symbolPage = 0
 
@@ -61,14 +62,14 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private var panelQwerty: View? = null
     private var panelEmoji: View? = null
     private var panelVoice: View? = null
+    private var panelSuggest: View? = null
     private var panelSettings: View? = null
     private var tabBar: View? = null
-    private var suggestionScroll: HorizontalScrollView? = null
-    private var suggestionRow: LinearLayout? = null
 
     private var tabQwerty: TwoFingerButton? = null
     private var tabEmoji: TwoFingerButton? = null
     private var tabVoice: TwoFingerButton? = null
+    private var tabSuggest: TwoFingerButton? = null
     private var tabSettings: TwoFingerButton? = null
 
     private var tvStatus: TextView? = null
@@ -84,7 +85,10 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private var emojiContainer: LinearLayout? = null
     private var emojiCategoryRow: LinearLayout? = null
     private var emojiScroll: ScrollView? = null
-    private var currentEmojiCat = -1 // -1 = sering dipakai
+    private var currentEmojiCat = -1
+
+    private var suggestContainer: LinearLayout? = null
+    private var tvSuggestInfo: TextView? = null
 
     private var recognizer: SpeechRecognizer? = null
     private var isRecording = false
@@ -92,11 +96,9 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private var currentPackage: String? = null
     private var currentPanel: Panel = Panel.QWERTY
     private var pendingPanel: Panel? = null
-    private var voiceSuggestions: List<String> = emptyList()
 
     private var audioFocusRequest: AudioFocusRequest? = null
 
-    // ===== TERJEMAHAN KETIKAN CERDAS =====
     private val mainHandler = Handler(Looper.getMainLooper())
     private var lastTypeTime = 0L
     private var isTranslatingTyping = false
@@ -117,6 +119,8 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         super.onCreate()
         prefs = Prefs(this)
         WordBank.init(this)
+        SoundEngine.init(this)
+        SoundEngine.loadStyle(this, prefs.soundStyle)
         val filter = IntentFilter("com.pla.voice.SETTINGS_CHANGED")
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(settingsReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         else registerReceiver(settingsReceiver, filter)
@@ -132,6 +136,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             bindViews(root)
             panelEmoji?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             panelVoice?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            panelSuggest?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             panelSettings?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
 
             btnMic?.contentDescription = getString(R.string.cd_record)
@@ -144,7 +149,6 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             setupVoicePanel()
             setupSettingsPanel()
             applyVisibilitySettings()
-            refreshSuggestions()
 
             val panelToShow = pendingPanel ?: Panel.QWERTY
             pendingPanel = null
@@ -181,7 +185,6 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         }
         if (!restarting) switchPanel(Panel.QWERTY, announce = false)
         tvStatus?.text = if (isPasswordField) getString(R.string.status_password) else getString(R.string.status_idle)
-        refreshSuggestions()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
@@ -199,6 +202,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         releaseRecognizer()
         abandonAudioFocus()
         TranslationManager.release()
+        SoundEngine.release()
         try { unregisterReceiver(settingsReceiver) } catch (_: Exception) {}
         super.onDestroy()
     }
@@ -207,13 +211,13 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         panelQwerty = root.findViewById(R.id.panelQwerty)
         panelEmoji = root.findViewById(R.id.panelEmoji)
         panelVoice = root.findViewById(R.id.panelVoice)
+        panelSuggest = root.findViewById(R.id.panelSuggest)
         panelSettings = root.findViewById(R.id.panelSettings)
         tabBar = root.findViewById(R.id.tabBar)
-        suggestionScroll = root.findViewById(R.id.suggestionScroll)
-        suggestionRow = root.findViewById(R.id.suggestionRow)
         tabQwerty = root.findViewById(R.id.tabQwerty)
         tabEmoji = root.findViewById(R.id.tabEmoji)
         tabVoice = root.findViewById(R.id.tabVoice)
+        tabSuggest = root.findViewById(R.id.tabSuggest)
         tabSettings = root.findViewById(R.id.tabSettings)
         tvStatus = root.findViewById(R.id.tvStatus)
         btnMic = root.findViewById(R.id.btnMic)
@@ -222,10 +226,12 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         emojiContainer = root.findViewById(R.id.emojiContainer)
         emojiCategoryRow = root.findViewById(R.id.emojiCategoryRow)
         emojiScroll = root.findViewById(R.id.emojiScroll)
+        suggestContainer = root.findViewById(R.id.suggestContainer)
+        tvSuggestInfo = root.findViewById(R.id.tvSuggestInfo)
 
         root.findViewById<TwoFingerButton>(R.id.btnEmojiBack)?.apply {
             setupButtonProperties(this)
-            requireDoubleTap = prefs.doubleTapTop
+            requireDoubleTap = true
             contentDescription = getString(R.string.cd_emoji_back)
             onActionClick = { switchPanel(Panel.QWERTY) }
         }
@@ -233,6 +239,12 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             setupButtonProperties(this)
             contentDescription = getString(R.string.cd_backspace_char)
             onActionClick = { sendBackspace() }
+        }
+        root.findViewById<TwoFingerButton>(R.id.btnSuggestBack)?.apply {
+            setupButtonProperties(this)
+            requireDoubleTap = true
+            contentDescription = getString(R.string.cd_emoji_back)
+            onActionClick = { switchPanel(Panel.QWERTY) }
         }
     }
 
@@ -245,13 +257,14 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     }
 
     private fun setupTabs() {
-        tabQwerty?.let { setupButtonProperties(it); it.requireDoubleTap = prefs.doubleTapTop; it.onActionClick = { switchPanel(Panel.QWERTY) } }
-        tabEmoji?.let { setupButtonProperties(it); it.requireDoubleTap = prefs.doubleTapTop; it.onActionClick = { switchPanel(Panel.EMOJI) } }
-        tabVoice?.let { setupButtonProperties(it); it.requireDoubleTap = prefs.doubleTapTop; it.onActionClick = { switchPanel(Panel.VOICE) } }
-        tabSettings?.let { setupButtonProperties(it); it.requireDoubleTap = prefs.doubleTapTop; it.onActionClick = { switchPanel(Panel.SETTINGS) } }
+        tabQwerty?.let { setupButtonProperties(it); it.requireDoubleTap = true; it.onActionClick = { switchPanel(Panel.QWERTY) } }
+        tabEmoji?.let { setupButtonProperties(it); it.requireDoubleTap = true; it.onActionClick = { switchPanel(Panel.EMOJI) } }
+        tabVoice?.let { setupButtonProperties(it); it.requireDoubleTap = true; it.onActionClick = { switchPanel(Panel.VOICE) } }
+        tabSuggest?.let { setupButtonProperties(it); it.requireDoubleTap = true; it.onActionClick = { openSuggestPanel() } }
+        tabSettings?.let { setupButtonProperties(it); it.requireDoubleTap = true; it.onActionClick = { switchPanel(Panel.SETTINGS) } }
     }
 
-    // ===== BARIS SARAN KATA =====
+    // ===== PANEL SARAN KATA =====
 
     private fun currentPrefix(): String {
         if (isPasswordField) return ""
@@ -260,45 +273,60 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         return m?.groupValues?.get(1) ?: ""
     }
 
-    private fun refreshSuggestions() {
-        val row = suggestionRow ?: return
-        row.removeAllViews()
-        val show = prefs.showSuggestions && currentPanel == Panel.QWERTY && !isPasswordField
-        suggestionScroll?.visibility = if (show) View.VISIBLE else View.GONE
-        if (!show) return
+    private fun openSuggestPanel() {
+        buildSuggestList()
+        switchPanel(Panel.SUGGEST)
+    }
+
+    private fun buildSuggestList() {
+        val container = suggestContainer ?: return
+        container.removeAllViews()
 
         val prefix = currentPrefix()
         val words = mutableListOf<String>()
+
         if (prefix.isNotEmpty()) {
-            words += WordBank.suggest(prefix, 15)
+            words += WordBank.suggest(prefix, 30)
+            tvSuggestInfo?.text = getString(R.string.suggest_prefix, prefix)
         } else {
-            words += voiceSuggestions
-            if (words.size < 6) {
-                words += listOf("aku","yang","dan","sudah","bisa","mau","tidak","terima kasih")
-            }
+            words += listOf("aku","yang","dan","sudah","bisa","mau","tidak","terima kasih",
+                "saya","kami","mereka","untuk","dengan","dari","akan","lagi","juga",
+                "ada","apa","siapa","kapan","kenapa","bagaimana","kalau","tapi",
+                "karena","jadi","atau","ini","itu","sangat","lebih","paling")
+            tvSuggestInfo?.text = getString(R.string.suggest_general)
         }
-        val distinct = words.distinct().take(20)
+
+        val distinct = words.distinct().take(40)
+
         if (distinct.isEmpty()) {
-            suggestionScroll?.visibility = View.GONE
+            val info = TextView(this).apply {
+                text = getString(R.string.suggest_empty)
+                setTextColor(ContextCompat.getColor(this@VoiceImeService, R.color.text_secondary))
+                textSize = 14f
+                setPadding(dp(12), dp(16), dp(12), dp(16))
+            }
+            container.addView(info)
             return
         }
-        for (w in distinct) {
-            val chip = TwoFingerButton(this).apply {
-                text = w
-                textSize = 15f
+
+        for (word in distinct) {
+            val btn = TwoFingerButton(this).apply {
+                text = word
+                textSize = 18f
                 isAllCaps = false
                 setTextColor(ContextCompat.getColor(this@VoiceImeService, R.color.text_primary))
-                setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, R.color.bg_key_alt))
-                setPadding(dp(14), 0, dp(14), 0)
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT).apply { setMargins(dp(3), dp(4), dp(3), dp(4)) }
-                contentDescription = "Saran kata $w"
+                setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, R.color.bg_key))
+                setPadding(dp(16), dp(12), dp(16), dp(12))
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    setMargins(dp(4), dp(2), dp(4), dp(2))
+                }
+                contentDescription = getString(R.string.cd_suggest_word, word)
                 setupButtonProperties(this)
-                requireDoubleTap = prefs.doubleTapTop
-                onActionClick = { applySuggestion(w) }
+                requireDoubleTap = true
+                onActionClick = { applySuggestion(word) }
             }
-            row.addView(chip)
+            container.addView(btn)
         }
-        suggestionScroll?.post { suggestionScroll?.fullScroll(View.FOCUS_LEFT) }
     }
 
     private fun applySuggestion(word: String) {
@@ -309,8 +337,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         ic.commitText("$out ", 1)
         scope.launch(Dispatchers.IO) { WordBank.learn(out) }
         rootView?.announceForAccessibility("$out disisipkan")
-        noteTyped()
-        refreshSuggestions()
+        switchPanel(Panel.QWERTY)
     }
 
     // ===== PANEL & TOMBOL =====
@@ -320,17 +347,23 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         panelQwerty?.visibility = if (panel == Panel.QWERTY) View.VISIBLE else View.GONE
         panelEmoji?.apply { visibility = if (panel == Panel.EMOJI) View.VISIBLE else View.GONE; importantForAccessibility = if (panel == Panel.EMOJI) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
         panelVoice?.apply { visibility = if (panel == Panel.VOICE) View.VISIBLE else View.GONE; importantForAccessibility = if (panel == Panel.VOICE) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
+        panelSuggest?.apply { visibility = if (panel == Panel.SUGGEST) View.VISIBLE else View.GONE; importantForAccessibility = if (panel == Panel.SUGGEST) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
         panelSettings?.apply { visibility = if (panel == Panel.SETTINGS) View.VISIBLE else View.GONE; importantForAccessibility = if (panel == Panel.SETTINGS) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
 
         highlightTab(tabQwerty, panel == Panel.QWERTY)
         highlightTab(tabEmoji, panel == Panel.EMOJI)
         highlightTab(tabVoice, panel == Panel.VOICE)
+        highlightTab(tabSuggest, panel == Panel.SUGGEST)
         highlightTab(tabSettings, panel == Panel.SETTINGS)
 
-        refreshSuggestions()
-
         if (announce) {
-            val announcement = when (panel) { Panel.QWERTY -> "Panel huruf"; Panel.EMOJI -> "Panel emoji"; Panel.VOICE -> "Panel suara"; Panel.SETTINGS -> "Panel pengaturan" }
+            val announcement = when (panel) {
+                Panel.QWERTY -> "Panel huruf"
+                Panel.EMOJI -> "Panel emoji"
+                Panel.VOICE -> "Panel suara"
+                Panel.SUGGEST -> "Panel saran kata"
+                Panel.SETTINGS -> "Panel pengaturan"
+            }
             rootView?.announceForAccessibility(announcement)
         }
     }
@@ -429,7 +462,6 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             commitPlain(label)
         }
         noteTyped()
-        refreshSuggestions()
     }
 
     private fun createBottomRow(): GestureContainer {
@@ -445,57 +477,42 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             buildQwerty()
             rootView?.announceForAccessibility(when (symbolPage) { 0 -> "Mode huruf"; 1 -> "Simbol umum"; 2 -> "Simbol komputer"; else -> "Simbol ekstra" })
         })
-        if (prefs.showCommaDot) row.addView(createButton(",", prefs.textSizeSp + 4f, 1f) { commitPlain(","); noteTyped(); refreshSuggestions() })
+        if (prefs.showCommaDot) row.addView(createButton(",", prefs.textSizeSp + 4f, 1f) { commitPlain(","); noteTyped() })
         val btnSpace = createButton(getString(R.string.btn_space), prefs.textSizeSp.toFloat() - 2, if (prefs.showCommaDot) 4.5f else 5.5f) { commitSpaceWithFix() }
         btnSpace.setOnLongClickListener { switchPanel(Panel.VOICE); true }
         row.addView(btnSpace)
-        if (prefs.showCommaDot) row.addView(createButton(".", prefs.textSizeSp + 4f, 1f) { commitPlain("."); maybeTranslateTyping(idle = false); refreshSuggestions() })
+        if (prefs.showCommaDot) row.addView(createButton(".", prefs.textSizeSp + 4f, 1f) { commitPlain("."); maybeTranslateTyping(idle = false) })
         if (prefs.showEnterBtn) row.addView(createButton(getString(R.string.btn_enter), prefs.textSizeSp + 2f, 1.5f) { performEnter() })
         return row
     }
 
     private fun commitSpaceWithFix() {
         val ic = currentInputConnection
-        if (ic == null) {
-            Toast.makeText(this, "Kolom teks tidak aktif", Toast.LENGTH_SHORT).show()
-            return
-        }
-        if (!prefs.spaceAutoFix || isPasswordField) {
-            ic.commitText(" ", 1)
-            noteTyped()
-            refreshSuggestions()
-            return
-        }
+        if (ic == null) { Toast.makeText(this, "Kolom teks tidak aktif", Toast.LENGTH_SHORT).show(); return }
+        if (!prefs.spaceAutoFix || isPasswordField) { ic.commitText(" ", 1); noteTyped(); return }
         try {
             val before = ic.getTextBeforeCursor(40, 0)?.toString() ?: ""
             val match = Regex("([A-Za-z]+)$").find(before)
             if (match != null) {
                 val word = match.groupValues[1]
-                scope.launch(Dispatchers.IO) { WordBank.learn(word) }
                 val fixed = AutoCorrect.fixWord(word)
                 if (fixed != null) {
                     ic.deleteSurroundingText(word.length, 0)
                     ic.commitText("$fixed ", 1)
                     rootView?.announceForAccessibility("$word dibetulkan menjadi $fixed")
                     noteTyped()
-                    refreshSuggestions()
                     return
                 }
             }
         } catch (_: Exception) {}
         ic.commitText(" ", 1)
         noteTyped()
-        refreshSuggestions()
     }
 
-    // ===== TERJEMAHAN KETIKAN CERDAS =====
-
-    // Dipanggil setiap kali pengguna mengetik sesuatu
     private fun noteTyped() {
         lastTypeTime = System.currentTimeMillis()
         if (!prefs.translateTyping || isPasswordField) return
         mainHandler.removeCallbacks(idleTranslateRunnable)
-        // Kalau berhenti mengetik 1,5 detik → terjemahkan otomatis
         mainHandler.postDelayed(idleTranslateRunnable, 1500)
     }
 
@@ -503,17 +520,14 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         prefs.translateTyping && !isPasswordField && !isTranslatingTyping &&
         prefs.sourceLang != prefs.targetLang && currentInputConnection != null
 
-    // Ambil kalimat/bagian terakhir yang belum diterjemahkan
     private fun pendingSegment(): Pair<String, Int>? {
         val ic = currentInputConnection ?: return null
         val before = try { ic.getTextBeforeCursor(300, 0)?.toString() ?: "" } catch (_: Exception) { return null }
         if (before.isBlank()) return null
-        // Potong pada batas kalimat sebelumnya (titik/!/?/baris baru diikuti spasi)
         val boundary = Regex("[.!?]\\s|\\n").findAll(before).lastOrNull()
         val start = boundary?.range?.last?.plus(1) ?: 0
         val segment = before.substring(start)
         if (segment.isBlank()) return null
-        // Harus ada minimal 2 huruf agar tidak menerjemahkan potongan tak berarti
         if (segment.count { it.isLetter() } < 2) return null
         return segment to segment.length
     }
@@ -524,10 +538,6 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         val trimmed = segment.trim()
         val endsSentence = trimmed.lastOrNull() in listOf('.', '!', '?')
         val wordCount = trimmed.split(Regex("\\s+")).count { it.isNotBlank() }
-
-        // Cerdas: terjemahkan kalau (a) kalimat sudah diakhiri tanda baca,
-        // (b) pengguna diam 1,5 detik dan sudah ada minimal 2 kata,
-        // (c) pengguna diam dan segmen cukup panjang (>= 6 karakter)
         val should = when {
             endsSentence -> true
             idle && wordCount >= 2 -> true
@@ -535,7 +545,6 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             else -> false
         }
         if (!should) return
-
         isTranslatingTyping = true
         mainHandler.removeCallbacks(idleTranslateRunnable)
         rootView?.announceForAccessibility("Menerjemahkan ketikan")
@@ -543,7 +552,6 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             try {
                 val result = TranslationManager.translate(trimmed, prefs.sourceLang, prefs.targetLang)
                 val ic = currentInputConnection
-                // Pastikan teks tidak berubah selama menerjemahkan
                 val nowBefore = try { ic?.getTextBeforeCursor(len, 0)?.toString() ?: "" } catch (_: Exception) { "" }
                 if (ic != null && result != null && result.isNotBlank() && nowBefore == segment) {
                     val trailing = if (segment.last().isWhitespace()) " " else ""
@@ -551,20 +559,13 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
                     ic.commitText(result.trim() + trailing, 1)
                     rootView?.announceForAccessibility("Ketikan diterjemahkan: ${result.trim()}")
                 }
-            } catch (_: Exception) {
-            } finally {
-                isTranslatingTyping = false
-            }
+            } catch (_: Exception) {} finally { isTranslatingTyping = false }
         }
     }
 
     private fun performEnter() {
         val ic = currentInputConnection
-        if (ic == null) {
-            Toast.makeText(this, "Kolom teks tidak aktif", Toast.LENGTH_SHORT).show()
-            return
-        }
-        // Sebelum kirim/baris baru: terjemahkan dulu sisa ketikan (sinkron singkat)
+        if (ic == null) { Toast.makeText(this, "Kolom teks tidak aktif", Toast.LENGTH_SHORT).show(); return }
         if (typingAllowed()) {
             val pending = pendingSegment()
             if (pending != null) {
@@ -596,18 +597,15 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         val multiline = info != null &&
                 ((info.inputType and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT) &&
                 ((info.inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0)
-
         if (!noEnterAction && !multiline &&
             (action == EditorInfo.IME_ACTION_GO || action == EditorInfo.IME_ACTION_SEARCH ||
              action == EditorInfo.IME_ACTION_SEND || action == EditorInfo.IME_ACTION_NEXT ||
-             action == EditorInfo.IME_ACTION_DONE)
-        ) {
+             action == EditorInfo.IME_ACTION_DONE)) {
             ic.performEditorAction(action)
         } else {
             ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
             ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
         }
-        refreshSuggestions()
     }
 
     private fun createButton(label: String, textSize: Float, weight: Float, action: () -> Unit): TwoFingerButton {
@@ -645,36 +643,29 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         tabEmoji?.visibility = if (prefs.hideEmojiTab) View.GONE else View.VISIBLE
     }
 
-    // ===== EMOJI ALA WHATSAPP =====
+    // ===== EMOJI =====
 
     private fun buildEmojiCategories() {
         val row = emojiCategoryRow ?: return
         row.removeAllViews()
-
-        // Tab "Sering dipakai"
         val recentTab = TwoFingerButton(this).apply {
-            text = "🕘"
-            textSize = 18f
+            text = "🕘"; textSize = 18f
             setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, if (currentEmojiCat == -1) R.color.bg_tab_active else R.color.bg_tab_inactive))
             setTextColor(ContextCompat.getColor(this@VoiceImeService, R.color.text_primary))
             layoutParams = LinearLayout.LayoutParams(dp(52), ViewGroup.LayoutParams.MATCH_PARENT).apply { setMargins(dp(2), dp(3), dp(2), dp(3)) }
             contentDescription = "Kategori sering dipakai"
-            setupButtonProperties(this)
-            requireDoubleTap = prefs.doubleTapTop
+            setupButtonProperties(this); requireDoubleTap = true
             onActionClick = { selectEmojiCategory(-1) }
         }
         row.addView(recentTab)
-
         EmojiRepository.categories.forEachIndexed { idx, cat ->
             val tab = TwoFingerButton(this).apply {
-                text = cat.icon
-                textSize = 18f
+                text = cat.icon; textSize = 18f
                 setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, if (currentEmojiCat == idx) R.color.bg_tab_active else R.color.bg_tab_inactive))
                 setTextColor(ContextCompat.getColor(this@VoiceImeService, R.color.text_primary))
                 layoutParams = LinearLayout.LayoutParams(dp(52), ViewGroup.LayoutParams.MATCH_PARENT).apply { setMargins(dp(2), dp(3), dp(2), dp(3)) }
                 contentDescription = "Kategori ${cat.name}"
-                setupButtonProperties(this)
-                requireDoubleTap = prefs.doubleTapTop
+                setupButtonProperties(this); requireDoubleTap = true
                 onActionClick = { selectEmojiCategory(idx) }
             }
             row.addView(tab)
@@ -693,83 +684,54 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private fun buildEmojiGrid(catIndex: Int) {
         val container = emojiContainer ?: return
         container.removeAllViews()
-
         if (catIndex == -1) {
             val recent = prefs.recentEmojis()
             if (recent.isEmpty()) {
                 val info = TextView(this).apply {
-                    text = "Belum ada emoji yang sering dipakai.\nPilih emoji dari kategori di atas, nanti muncul di sini."
-                    setTextColor(ContextCompat.getColor(this@VoiceImeService, R.color.text_secondary))
-                    textSize = 14f
-                    setPadding(dp(12), dp(16), dp(12), dp(16))
+                    text = "Belum ada emoji yang sering dipakai."; setTextColor(ContextCompat.getColor(this@VoiceImeService, R.color.text_secondary))
+                    textSize = 14f; setPadding(dp(12), dp(16), dp(12), dp(16))
                 }
                 container.addView(info)
-                // Tampilkan wajah sebagai awal
                 addEmojiSection(container, "Wajah & perasaan", EmojiRepository.faces)
-            } else {
-                addEmojiSection(container, "Sering dipakai", recent)
-            }
+            } else { addEmojiSection(container, "Sering dipakai", recent) }
             return
         }
-
-        val cat = EmojiRepository.categories[catIndex]
-        addEmojiSection(container, cat.name, cat.emojis)
+        addEmojiSection(container, EmojiRepository.categories[catIndex].name, EmojiRepository.categories[catIndex].emojis)
     }
 
     private fun addEmojiSection(parent: LinearLayout, title: String, emojis: List<String>) {
         val header = TextView(this).apply {
-            text = title
-            setTextColor(ContextCompat.getColor(this@VoiceImeService, R.color.green_primary))
-            textSize = 13f
-            setPadding(dp(8), dp(8), dp(8), dp(4))
-            contentDescription = "Kategori $title"
+            text = title; setTextColor(ContextCompat.getColor(this@VoiceImeService, R.color.green_primary))
+            textSize = 13f; setPadding(dp(8), dp(8), dp(8), dp(4)); contentDescription = "Kategori $title"
         }
         parent.addView(header)
-        val cols = 7
-        var i = 0
+        val cols = 7; var i = 0
         while (i < emojis.size) {
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52))
-            }
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)) }
             for (j in 0 until cols) {
                 if (i + j < emojis.size) {
                     val emoji = emojis[i + j]
                     val btn = TwoFingerButton(this).apply {
-                        text = emoji
-                        textSize = 22f
-                        isAllCaps = false
+                        text = emoji; textSize = 22f; isAllCaps = false
                         setTextColor(ContextCompat.getColor(this@VoiceImeService, R.color.text_primary))
                         setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, R.color.bg_panel))
                         layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { setMargins(dp(1), 0, dp(1), 0) }
                         contentDescription = EmojiRepository.describe(emoji)
-                        setupButtonProperties(this)
-                        requireDoubleTap = prefs.doubleTapTop
-                        onActionClick = {
-                            commitPlain(emoji)
-                            prefs.addRecentEmoji(emoji)
-                            rootView?.announceForAccessibility("${EmojiRepository.describe(emoji)} disisipkan")
-                        }
+                        setupButtonProperties(this); requireDoubleTap = true
+                        onActionClick = { commitPlain(emoji); prefs.addRecentEmoji(emoji); rootView?.announceForAccessibility("${EmojiRepository.describe(emoji)} disisipkan") }
                     }
                     row.addView(btn)
                 } else row.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
             }
-            parent.addView(row)
-            i += cols
+            parent.addView(row); i += cols
         }
     }
 
     // ===== SUARA =====
 
     private fun setupVoicePanel() {
-        btnMic?.apply {
-            setupButtonProperties(this)
-            onActionClick = { if (isPasswordField) setStatus(getString(R.string.status_password)) else if (isRecording) stopListeningManually() else startRecording() }
-        }
-        btnVoiceTranslate?.apply {
-            setupButtonProperties(this)
-            onActionClick = { prefs.translate = !prefs.translate; refreshVoiceTranslateBtn() }
-        }
+        btnMic?.apply { setupButtonProperties(this); onActionClick = { if (isPasswordField) setStatus(getString(R.string.status_password)) else if (isRecording) stopListeningManually() else startRecording() } }
+        btnVoiceTranslate?.apply { setupButtonProperties(this); onActionClick = { prefs.translate = !prefs.translate; refreshVoiceTranslateBtn() } }
         refreshVoiceTranslateBtn()
     }
 
@@ -783,8 +745,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private fun startRecording() {
         if (!hasMicPermission()) { setStatus(getString(R.string.status_permission)); Toast.makeText(this, getString(R.string.status_permission), Toast.LENGTH_LONG).show(); return }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) { setStatus(getString(R.string.status_error, "Pengenal suara tidak tersedia")); return }
-        requestAudioFocus()
-        releaseRecognizer()
+        requestAudioFocus(); releaseRecognizer()
         recognizer = SpeechRecognizer.createSpeechRecognizer(this).also { it.setRecognitionListener(this) }
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -792,26 +753,16 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
-            val (pause, complete) = when (prefs.micSensitivity) {
-                0 -> 2500L to 1500L
-                2 -> 600L to 300L
-                else -> 1200L to 800L
-            }
+            val (pause, complete) = when (prefs.micSensitivity) { 0 -> 2500L to 1500L; 2 -> 600L to 300L; else -> 1200L to 800L }
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1000L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, complete)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, pause)
         }
         try {
-            recognizer?.startListening(intent)
-            isRecording = true
-            btnMic?.text = getString(R.string.btn_stop)
-            btnMic?.contentDescription = getString(R.string.cd_stop)
+            recognizer?.startListening(intent); isRecording = true
+            btnMic?.text = getString(R.string.btn_stop); btnMic?.contentDescription = getString(R.string.cd_stop)
             setStatus(getString(R.string.status_listening))
-        } catch (e: Exception) {
-            setStatus(getString(R.string.status_error, e.message ?: "tidak diketahui"))
-            abandonAudioFocus()
-            releaseRecognizer()
-        }
+        } catch (e: Exception) { setStatus(getString(R.string.status_error, e.message ?: "tidak diketahui")); abandonAudioFocus(); releaseRecognizer() }
     }
 
     private fun stopListeningManually() { try { recognizer?.stopListening() } catch (_: Exception) {}; setStatus(getString(R.string.status_processing)) }
@@ -839,8 +790,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     override fun onEvent(eventType: Int, params: Bundle?) {}
 
     override fun onError(error: Int) {
-        isRecording = false
-        btnMic?.text = getString(R.string.btn_record); btnMic?.contentDescription = getString(R.string.cd_record)
+        isRecording = false; btnMic?.text = getString(R.string.btn_record); btnMic?.contentDescription = getString(R.string.cd_record)
         val msg = when (error) {
             SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> getString(R.string.status_no_speech)
             SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> getString(R.string.status_permission)
@@ -856,8 +806,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     }
 
     override fun onResults(results: Bundle?) {
-        isRecording = false
-        btnMic?.text = getString(R.string.btn_record); btnMic?.contentDescription = getString(R.string.cd_record)
+        isRecording = false; btnMic?.text = getString(R.string.btn_record); btnMic?.contentDescription = getString(R.string.cd_record)
         val raw = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
         releaseRecognizer()
         if (raw.isEmpty()) { setStatus(getString(R.string.status_no_speech)); abandonAudioFocus(); return }
@@ -867,8 +816,6 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private fun handleTranscription(raw: String) {
         scope.launch {
             val processed = SmartTextProcessor.process(raw, emojiEnabled = prefs.autoEmoji, punctEnabled = prefs.autoPunct)
-            voiceSuggestions = WordBank.fromVoice(processed.text)
-            scope.launch(Dispatchers.IO) { WordBank.learn(processed.text) }
             if (!prefs.translate) { commitAndSave(raw, processed.text, processed.isQuestion, false, null); abandonAudioFocus(); return@launch }
             setStatus(getString(R.string.status_translating))
             val translated = TranslationManager.translate(processed.text, prefs.sourceLang, prefs.targetLang)
@@ -880,14 +827,8 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
 
     private fun commitAndSave(raw: String, finalText: String, isQuestion: Boolean, translated: Boolean, targetLang: String?) {
         val ic = currentInputConnection
-        if (ic == null) {
-            Toast.makeText(this, "Kolom teks tidak aktif", Toast.LENGTH_SHORT).show()
-            setStatus(getString(R.string.status_error, "kolom input tidak aktif"))
-            return
-        }
-        ic.commitText(finalText, 1)
-        setStatus("✔ $finalText")
-        refreshSuggestions()
+        if (ic == null) { Toast.makeText(this, "Kolom teks tidak aktif", Toast.LENGTH_SHORT).show(); setStatus(getString(R.string.status_error, "kolom input tidak aktif")); return }
+        ic.commitText(finalText, 1); setStatus("✔ $finalText")
         scope.launch(Dispatchers.IO) { try { repo.save(VoiceEntry(timestamp = System.currentTimeMillis(), rawText = raw, finalText = finalText, isQuestion = isQuestion, translated = translated, targetLang = targetLang, committedToPackage = currentPackage)) } catch (_: Exception) {} }
     }
 
@@ -898,18 +839,11 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         }
     }
 
-    private fun setStatus(message: String) {
-        if (currentPanel != Panel.VOICE) return
-        tvStatus?.text = message
-        tvStatus?.contentDescription = message
-    }
+    private fun setStatus(message: String) { if (currentPanel != Panel.VOICE) return; tvStatus?.text = message; tvStatus?.contentDescription = message }
 
     private fun commitPlain(text: String) {
         val ic = currentInputConnection
-        if (ic == null) {
-            Toast.makeText(this, "Kolom teks tidak aktif", Toast.LENGTH_SHORT).show()
-            return
-        }
+        if (ic == null) { Toast.makeText(this, "Kolom teks tidak aktif", Toast.LENGTH_SHORT).show(); return }
         ic.commitText(text, 1)
     }
 
@@ -917,28 +851,20 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         val ic = currentInputConnection ?: return
         mainHandler.removeCallbacks(idleTranslateRunnable)
         val selected = ic.getSelectedText(0)
-        if (!selected.isNullOrEmpty()) { ic.commitText("", 1); refreshSuggestions(); return }
+        if (!selected.isNullOrEmpty()) { ic.commitText("", 1); return }
         when (prefs.deleteMode) {
             "word" -> {
-                val before = ic.getTextBeforeCursor(200, 0)?.toString() ?: ""
-                if (before.isEmpty()) { ic.deleteSurroundingText(1, 0); refreshSuggestions(); return }
-                var i = before.length
-                while (i > 0 && before[i - 1].isWhitespace()) i--
-                while (i > 0 && !before[i - 1].isWhitespace() && before[i - 1] !in ".,!?;:()[]{}\"'") i--
-                val toDelete = before.length - i
-                ic.deleteSurroundingText(toDelete.coerceAtLeast(1), 0)
+                val before = ic.getTextBeforeCursor(200, 0)?.toString() ?: ""; if (before.isEmpty()) { ic.deleteSurroundingText(1, 0); return }
+                var i = before.length; while (i > 0 && before[i - 1].isWhitespace()) i--; while (i > 0 && !before[i - 1].isWhitespace() && before[i - 1] !in ".,!?;:()[]{}\"'") i--
+                ic.deleteSurroundingText((before.length - i).coerceAtLeast(1), 0)
             }
             "paragraph" -> {
-                val before = ic.getTextBeforeCursor(2000, 0)?.toString() ?: ""
-                if (before.isEmpty()) { ic.deleteSurroundingText(1, 0); refreshSuggestions(); return }
-                val body = before.trimEnd('\n')
-                val lastNewline = body.lastIndexOf('\n')
-                val toDelete = body.length - (lastNewline + 1)
-                ic.deleteSurroundingText(toDelete.coerceAtLeast(1), 0)
+                val before = ic.getTextBeforeCursor(2000, 0)?.toString() ?: ""; if (before.isEmpty()) { ic.deleteSurroundingText(1, 0); return }
+                val body = before.trimEnd('\n'); val lastNewline = body.lastIndexOf('\n')
+                ic.deleteSurroundingText((body.length - (lastNewline + 1)).coerceAtLeast(1), 0)
             }
             else -> ic.deleteSurroundingText(1, 0)
         }
-        refreshSuggestions()
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
