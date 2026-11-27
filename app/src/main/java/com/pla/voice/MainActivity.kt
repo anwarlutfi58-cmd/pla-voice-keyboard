@@ -113,7 +113,6 @@ class MainActivity : AppCompatActivity() {
         b.swTwoFingerMode.isChecked = prefs.twoFingerMode
         b.swTwoFingerMode.setOnCheckedChangeListener { _, v -> prefs.twoFingerMode = v; sendRefreshBroadcast() }
 
-        // BARU: sensitivitas sentuhan tombol
         val touchOptions = listOf(getString(R.string.touch_sens_slow), getString(R.string.touch_sens_normal), getString(R.string.touch_sens_fast))
         b.spTouchSensitivity.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, touchOptions)
         b.spTouchSensitivity.setSelection(prefs.touchSensitivity.coerceIn(0, 2))
@@ -145,9 +144,12 @@ class MainActivity : AppCompatActivity() {
         b.swTranslate.isChecked = prefs.translate
         b.swTranslate.setOnCheckedChangeListener { _, v -> prefs.translate = v }
 
-        // BARU: saklar spasi membetulkan kata
         b.swSpaceFix.isChecked = prefs.spaceAutoFix
         b.swSpaceFix.setOnCheckedChangeListener { _, v -> prefs.spaceAutoFix = v; sendRefreshBroadcast() }
+
+        // BARU: terjemahkan ketikan (cerdas otomatis)
+        b.swTranslateTyping.isChecked = prefs.translateTyping
+        b.swTranslateTyping.setOnCheckedChangeListener { _, v -> prefs.translateTyping = v; sendRefreshBroadcast() }
 
         val langs = TranslationManager.languages
         val labels = langs.map { "${it.second} (${it.first})" }
