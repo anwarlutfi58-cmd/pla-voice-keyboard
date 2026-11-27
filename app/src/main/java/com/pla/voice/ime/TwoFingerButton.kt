@@ -19,22 +19,27 @@ class TwoFingerButton @JvmOverloads constructor(
     var vibrateEnabled: Boolean = true
     var vibrateDuration: Int = 15
 
+    // BARU: 0 = ketuk biasa, 1 = ketik saat jari mendarat, 2 = mode 1 + geser antar tombol
+    var touchSensitivity: Int = 1
+
     var onActionClick: (() -> Unit)? = null
 
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     private val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
 
-    // PERBAIKAN: cegah aksi dobel saat jari kedua mendarat bergantian
     private var lastTwoFingerActionTime = 0L
+    private var firedOnDown = false
 
     init {
         isSoundEffectsEnabled = false
         setOnClickListener {
-            if (!twoFingerModeEnabled) eksekusiAksi()
+            // Kalau sudah diketik saat ACTION_DOWN, jangan dobel saat klik standar
+            if (!twoFingerModeEnabled && !firedOnDown) eksekusiAksi()
         }
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        // Mode wajib 2 jari (untuk kebutuhan khusus, bukan TalkBack)
         if (twoFingerModeEnabled) {
             if (!isEnabled) return true
             if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN && event.pointerCount == 2) {
@@ -44,13 +49,50 @@ class TwoFingerButton @JvmOverloads constructor(
                     eksekusiAksi()
                 }
             }
-            return true // tahan sentuhan 1 jari agar tidak memicu klik
+            return true
         }
+
+        // BARU: mode cepat — huruf masuk begitu jari menyentuh tombol
+        if (touchSensitivity >= 1 && isEnabled) {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    firedOnDown = true
+                    isPressed = true
+                    eksekusiAksi()
+                    return true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val inside = event.x >= 0 && event.x <= width && event.y >= 0 && event.y <= height
+                    if (!inside) {
+                        isPressed = false
+                        // Mode super cepat: serahkan ke induk agar tombol lain bisa langsung diketik
+                        if (touchSensitivity >= 2) {
+                            (parent as? GestureContainer)?.dispatchSlide(event, this)
+                        }
+                    }
+                    return true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    isPressed = false
+                    firedOnDown = false
+                    return true
+                }
+            }
+        }
+
+        // Mode biasa ATAU TalkBack aktif (ACTION_CLICK dari pembaca layar) → klik standar
         return super.onTouchEvent(event)
     }
 
+    // Dipanggil induk saat jari menggeser masuk ke tombol ini (mode super cepat)
+    fun fireFromSlide() {
+        if (!isEnabled || twoFingerModeEnabled) return
+        firedOnDown = true
+        isPressed = true
+        eksekusiAksi()
+    }
+
     private fun eksekusiAksi() {
-        // PERBAIKAN: tombol nonaktif tidak boleh getar/suara/aksi
         if (!isEnabled) return
 
         try {
