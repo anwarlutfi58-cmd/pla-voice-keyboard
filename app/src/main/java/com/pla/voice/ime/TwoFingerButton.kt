@@ -22,7 +22,7 @@ class TwoFingerButton @JvmOverloads constructor(
     // 0 = ketuk biasa, 1 = ketik saat disentuh, 2 = sentuh + geser
     var touchSensitivity: Int = 1
 
-    // BARU: wajib ketuk DUA KALI cepat (untuk saran kata, emoji, tab atas)
+    // Wajib ketuk dua kali cepat (untuk saran kata, emoji, tab atas)
     var requireDoubleTap: Boolean = false
 
     var onActionClick: (() -> Unit)? = null
@@ -33,6 +33,10 @@ class TwoFingerButton @JvmOverloads constructor(
 
     private var firedOnDown = false
     private var lastTapTime = 0L
+
+    // Cache getar & suara agar tidak alokasi ulang tiap ketukan
+    private var cachedVibrationEffect: VibrationEffect? = null
+    private var cachedVibDuration = -1
 
     private fun talkBackActive(): Boolean = accManager?.isTouchExplorationEnabled == true
 
@@ -47,7 +51,6 @@ class TwoFingerButton @JvmOverloads constructor(
                     eksekusiAksi()
                 } else {
                     lastTapTime = now
-                    // Umpan balik: getar pendek + umumkan agar tahu harus ketuk sekali lagi
                     getarPendek()
                     announceForAccessibility(context.getString(com.pla.voice.R.string.cd_doubletap_hint))
                 }
@@ -58,7 +61,6 @@ class TwoFingerButton @JvmOverloads constructor(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        // Tombol ketuk-dua-kali selalu lewat klik standar (kompatibel TalkBack)
         if (requireDoubleTap) return super.onTouchEvent(event)
 
         if (touchSensitivity >= 1 && isEnabled && !talkBackActive()) {
@@ -100,10 +102,10 @@ class TwoFingerButton @JvmOverloads constructor(
         try {
             if (vibrator != null && vibrator.hasVibrator()) {
                 if (Build.VERSION.SDK_INT >= 26) {
-                    vibrator.vibrate(VibrationEffect.createOneShot(10, VibrationEffect.DEFAULT_AMPLITUDE))
+                    vibrator.vibrate(VibrationEffect.createOneShot(8, VibrationEffect.DEFAULT_AMPLITUDE))
                 } else {
                     @Suppress("DEPRECATION")
-                    vibrator.vibrate(10)
+                    vibrator.vibrate(8)
                 }
             }
         } catch (_: Exception) {}
@@ -112,10 +114,15 @@ class TwoFingerButton @JvmOverloads constructor(
     private fun eksekusiAksi() {
         if (!isEnabled) return
 
+        // Getar: reuse object VibrationEffect agar tidak GC tiap ketukan
         try {
             if (vibrateEnabled && vibrator != null && vibrator.hasVibrator()) {
                 if (Build.VERSION.SDK_INT >= 26) {
-                    vibrator.vibrate(VibrationEffect.createOneShot(vibrateDuration.toLong(), VibrationEffect.DEFAULT_AMPLITUDE))
+                    if (cachedVibDuration != vibrateDuration) {
+                        cachedVibrationEffect = VibrationEffect.createOneShot(vibrateDuration.toLong(), VibrationEffect.DEFAULT_AMPLITUDE)
+                        cachedVibDuration = vibrateDuration
+                    }
+                    cachedVibrationEffect?.let { vibrator.vibrate(it) }
                 } else {
                     @Suppress("DEPRECATION")
                     vibrator.vibrate(vibrateDuration.toLong())
@@ -123,8 +130,9 @@ class TwoFingerButton @JvmOverloads constructor(
             }
         } catch (_: Exception) {}
 
+        // Suara: playSoundEffect sudah ringan, tapi skip kalau volume 0
         try {
-            if (soundEnabled && audioManager != null) {
+            if (soundEnabled && soundVolume > 0 && audioManager != null) {
                 audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK, soundVolume / 100f)
             }
         } catch (_: Exception) {}
