@@ -52,6 +52,7 @@
 
     <string name="cat_suara_getar">Suara &amp; Getaran</string>
     <string name="settings_sound">Suara Ketukan</string>
+    <string name="settings_sound_style">Jenis Suara Ketukan</string>
     <string name="settings_sound_volume">Volume Suara Ketukan</string>
     <string name="settings_vibrate">Getaran Ketukan</string>
     <string name="settings_vibrate_duration">Durasi Getaran</string>
