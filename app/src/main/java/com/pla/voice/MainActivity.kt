@@ -55,7 +55,6 @@ class MainActivity : AppCompatActivity() {
         refreshHeightButtons()
     }
 
-    // Tombol tinggi yang aktif diberi warna hijau, seperti pilihan Gboard
     private fun refreshHeightButtons() {
         val active = ContextCompat.getColor(this, R.color.green_primary)
         val normal = ContextCompat.getColor(this, R.color.bg_key)
@@ -78,7 +77,6 @@ class MainActivity : AppCompatActivity() {
             override fun onNothingSelected(p0: AdapterView<*>?) {}
         }
 
-        // PERUBAHAN: preset tinggi ala Gboard (kecil/sedang/besar)
         b.btnHeightSmall.setOnClickListener { prefs.heightPreset = "small"; refreshHeightButtons(); sendRefreshBroadcast() }
         b.btnHeightMedium.setOnClickListener { prefs.heightPreset = "medium"; refreshHeightButtons(); sendRefreshBroadcast() }
         b.btnHeightLarge.setOnClickListener { prefs.heightPreset = "large"; refreshHeightButtons(); sendRefreshBroadcast() }
@@ -115,6 +113,15 @@ class MainActivity : AppCompatActivity() {
         b.swTwoFingerMode.isChecked = prefs.twoFingerMode
         b.swTwoFingerMode.setOnCheckedChangeListener { _, v -> prefs.twoFingerMode = v; sendRefreshBroadcast() }
 
+        // BARU: sensitivitas sentuhan tombol
+        val touchOptions = listOf(getString(R.string.touch_sens_slow), getString(R.string.touch_sens_normal), getString(R.string.touch_sens_fast))
+        b.spTouchSensitivity.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, touchOptions)
+        b.spTouchSensitivity.setSelection(prefs.touchSensitivity.coerceIn(0, 2))
+        b.spTouchSensitivity.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p2: Long) { prefs.touchSensitivity = pos; sendRefreshBroadcast() }
+            override fun onNothingSelected(p0: AdapterView<*>?) {}
+        }
+
         val sensOptions = listOf("Rendah (tahan jeda)", "Sedang (standar)", "Tinggi (cepat putus)")
         b.spSensitivity.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, sensOptions)
         b.spSensitivity.setSelection(prefs.micSensitivity.coerceIn(0, 2))
@@ -137,6 +144,10 @@ class MainActivity : AppCompatActivity() {
         b.swAutoPunct.setOnCheckedChangeListener { _, v -> prefs.autoPunct = v }
         b.swTranslate.isChecked = prefs.translate
         b.swTranslate.setOnCheckedChangeListener { _, v -> prefs.translate = v }
+
+        // BARU: saklar spasi membetulkan kata
+        b.swSpaceFix.isChecked = prefs.spaceAutoFix
+        b.swSpaceFix.setOnCheckedChangeListener { _, v -> prefs.spaceAutoFix = v; sendRefreshBroadcast() }
 
         val langs = TranslationManager.languages
         val labels = langs.map { "${it.second} (${it.first})" }
