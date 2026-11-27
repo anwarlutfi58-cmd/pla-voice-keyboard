@@ -7,7 +7,6 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.util.AttributeSet
 import android.view.MotionEvent
-import android.widget.Toast
 import androidx.appcompat.widget.AppCompatButton
 
 class TwoFingerButton @JvmOverloads constructor(
@@ -25,32 +24,35 @@ class TwoFingerButton @JvmOverloads constructor(
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     private val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
 
+    // PERBAIKAN: cegah aksi dobel saat jari kedua mendarat bergantian
+    private var lastTwoFingerActionTime = 0L
+
     init {
         isSoundEffectsEnabled = false
-        
-        // PENGGUNAAN STANDAR ANDROID: Klik 1 jari
         setOnClickListener {
-            if (!twoFingerModeEnabled) {
-                eksekusiAksi()
-            }
+            if (!twoFingerModeEnabled) eksekusiAksi()
         }
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        // Jika mode 2 sentuhan dinyalakan
         if (twoFingerModeEnabled) {
+            if (!isEnabled) return true
             if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN && event.pointerCount == 2) {
-                eksekusiAksi()
-                return true
+                val now = System.currentTimeMillis()
+                if (now - lastTwoFingerActionTime > 400) {
+                    lastTwoFingerActionTime = now
+                    eksekusiAksi()
+                }
             }
-            return true // Tahan sentuhan 1 jari agar tidak memicu klik
+            return true // tahan sentuhan 1 jari agar tidak memicu klik
         }
-        // Jika mode 1 sentuhan, serahkan ke sistem standar Android
         return super.onTouchEvent(event)
     }
 
     private fun eksekusiAksi() {
-        // Getar
+        // PERBAIKAN: tombol nonaktif tidak boleh getar/suara/aksi
+        if (!isEnabled) return
+
         try {
             if (vibrateEnabled && vibrator != null && vibrator.hasVibrator()) {
                 if (Build.VERSION.SDK_INT >= 26) {
@@ -62,14 +64,12 @@ class TwoFingerButton @JvmOverloads constructor(
             }
         } catch (_: Exception) {}
 
-        // Suara
         try {
             if (soundEnabled && audioManager != null) {
                 audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK, soundVolume / 100f)
             }
         } catch (_: Exception) {}
 
-        // Jalankan perintah ketik
         onActionClick?.invoke()
     }
 }
