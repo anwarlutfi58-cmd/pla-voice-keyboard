@@ -32,6 +32,7 @@ import com.pla.voice.data.EmojiRepository
 import com.pla.voice.data.Prefs
 import com.pla.voice.data.VoiceEntry
 import com.pla.voice.data.VoiceRepository
+import com.pla.voice.smart.AutoCorrect
 import com.pla.voice.smart.SmartTextProcessor
 import com.pla.voice.translate.TranslationManager
 import kotlinx.coroutines.CoroutineScope
@@ -70,6 +71,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
 
     private val letterButtons = mutableListOf<TwoFingerButton>()
     private val backspaceButtons = mutableListOf<TwoFingerButton>()
+    private val slideRows = mutableListOf<GestureContainer>()
 
     private var emojiContainer: LinearLayout? = null
 
@@ -103,7 +105,6 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
 
     override fun onCreateInputView(): View {
         try {
-            // PERUBAHAN: tinggi mengikuti layar, setara Gboard
             val h = prefs.keyboardHeightPx()
             val root = layoutInflater.inflate(R.layout.keyboard_view, null) as KeyboardRootLayout
             root.forcedHeightPx = h
@@ -206,6 +207,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         btn.soundVolume = prefs.soundVolume
         btn.vibrateEnabled = prefs.vibrate
         btn.vibrateDuration = prefs.vibrateDurationMs
+        btn.touchSensitivity = prefs.touchSensitivity
     }
 
     private fun setupTabs() {
@@ -242,6 +244,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         container.removeAllViews()
         letterButtons.clear()
         backspaceButtons.clear()
+        slideRows.clear()
 
         numberRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -265,8 +268,14 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         refreshBackspaceDescription()
     }
 
-    private fun createKeyRow(labels: List<String>, sideSpacerWeight: Float = 0f): LinearLayout {
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f); setPadding(dp(2), dp(4), dp(2), dp(4)) }
+    private fun createKeyRow(labels: List<String>, sideSpacerWeight: Float = 0f): GestureContainer {
+        val row = GestureContainer(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+            setPadding(dp(2), dp(4), dp(2), dp(4))
+            slideEnabled = prefs.touchSensitivity >= 2
+        }
+        slideRows.add(row)
         if (sideSpacerWeight > 0f) row.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, sideSpacerWeight) })
         for (label in labels) {
             val btn = createButton(
@@ -292,16 +301,50 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         return row
     }
 
-    private fun createBottomRow(): LinearLayout {
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f); setPadding(dp(2), dp(4), dp(2), dp(4)) }
+    private fun createBottomRow(): GestureContainer {
+        val row = GestureContainer(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+            setPadding(dp(2), dp(4), dp(2), dp(4))
+            slideEnabled = false // spasi/enter tidak ikut mode geser
+        }
         row.addView(createButton(if (isSymbolMode) "ABC" else "?123", prefs.textSizeSp.toFloat() - 2, 1.5f) { isSymbolMode = !isSymbolMode; buildQwerty(); rootView?.announceForAccessibility(if (isSymbolMode) "Mode simbol" else "Mode huruf") })
         if (prefs.showCommaDot) row.addView(createButton(",", prefs.textSizeSp + 4f, 1f) { commitPlain(",") })
-        val btnSpace = createButton(getString(R.string.btn_space), prefs.textSizeSp.toFloat() - 2, if (prefs.showCommaDot) 4.5f else 5.5f) { commitPlain(" ") }
+        val btnSpace = createButton(getString(R.string.btn_space), prefs.textSizeSp.toFloat() - 2, if (prefs.showCommaDot) 4.5f else 5.5f) { commitSpaceWithFix() }
         btnSpace.setOnLongClickListener { switchPanel(Panel.VOICE); true }
         row.addView(btnSpace)
         if (prefs.showCommaDot) row.addView(createButton(".", prefs.textSizeSp + 4f, 1f) { commitPlain(".") })
         if (prefs.showEnterBtn) row.addView(createButton(getString(R.string.btn_enter), prefs.textSizeSp + 2f, 1.5f) { performEnter() })
         return row
+    }
+
+    // BARU: spasi membetulkan kata terakhir lalu menambah spasi
+    private fun commitSpaceWithFix() {
+        val ic = currentInputConnection
+        if (ic == null) {
+            Toast.makeText(this, "Kolom teks tidak aktif", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!prefs.spaceAutoFix || isPasswordField) {
+            ic.commitText(" ", 1)
+            return
+        }
+        try {
+            val before = ic.getTextBeforeCursor(40, 0)?.toString() ?: ""
+            // Ambil kata terakhir (tanpa spasi/tanda baca di ujung)
+            val match = Regex("([A-Za-z]+)$").find(before)
+            if (match != null) {
+                val word = match.groupValues[1]
+                val fixed = AutoCorrect.fixWord(word)
+                if (fixed != null) {
+                    ic.deleteSurroundingText(word.length, 0)
+                    ic.commitText("$fixed ", 1)
+                    rootView?.announceForAccessibility("$word dibetulkan menjadi $fixed")
+                    return
+                }
+            }
+        } catch (_: Exception) {}
+        ic.commitText(" ", 1)
     }
 
     private fun performEnter() {
@@ -424,9 +467,9 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
             val (pause, complete) = when (prefs.micSensitivity) {
-                0 -> 2500L to 1500L   // Rendah: tahan jeda lama
-                2 -> 600L to 300L     // Tinggi: cepat putus
-                else -> 1200L to 800L // Sedang
+                0 -> 2500L to 1500L
+                2 -> 600L to 300L
+                else -> 1200L to 800L
             }
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1000L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, complete)
