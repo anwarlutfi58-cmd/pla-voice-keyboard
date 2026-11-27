@@ -61,7 +61,7 @@
                 android:textSize="20sp"/>
         </LinearLayout>
 
-        <!-- BARIS SARAN KATA SENDIRI: bisa digeser, muat banyak -->
+        <!-- BARIS SARAN KATA -->
         <HorizontalScrollView
             android:id="@+id/suggestionScroll"
             android:layout_width="match_parent"
@@ -108,16 +108,53 @@
                     android:layout_height="match_parent"
                     android:orientation="vertical">
 
-                    <com.pla.voice.ime.TwoFingerButton
-                        android:id="@+id/btnEmojiBack"
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="48dp"
-                        android:layout_margin="4dp"
-                        android:backgroundTint="@color/bg_key_alt"
-                        android:text="@string/btn_emoji_back"
-                        android:textColor="@color/text_primary"/>
+                        android:orientation="horizontal">
+
+                        <com.pla.voice.ime.TwoFingerButton
+                            android:id="@+id/btnEmojiBack"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:layout_margin="4dp"
+                            android:backgroundTint="@color/bg_key_alt"
+                            android:text="@string/btn_emoji_back"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13sp"/>
+
+                        <com.pla.voice.ime.TwoFingerButton
+                            android:id="@+id/btnEmojiDelete"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:layout_margin="4dp"
+                            android:backgroundTint="@color/bg_key_alt"
+                            android:text="@string/btn_backspace"
+                            android:textColor="@color/text_primary"
+                            android:textSize="18sp"/>
+                    </LinearLayout>
+
+                    <!-- BARIS KATEGORI EMOJI ALA WHATSAPP -->
+                    <HorizontalScrollView
+                        android:id="@+id/emojiCatScroll"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:background="@color/bg_dark"
+                        android:scrollbars="none">
+
+                        <LinearLayout
+                            android:id="@+id/emojiCategoryRow"
+                            android:layout_width="wrap_content"
+                            android:layout_height="match_parent"
+                            android:orientation="horizontal"
+                            android:paddingStart="2dp"
+                            android:paddingEnd="2dp"/>
+                    </HorizontalScrollView>
 
                     <ScrollView
+                        android:id="@+id/emojiScroll"
                         android:layout_width="match_parent"
                         android:layout_height="0dp"
                         android:layout_weight="1">
