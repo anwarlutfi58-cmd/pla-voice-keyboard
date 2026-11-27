@@ -115,6 +115,7 @@
                     <Switch android:id="@+id/swAutoEmoji" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_auto_emoji" android:textColor="@color/text_primary"/>
                     <Switch android:id="@+id/swAutoPunct" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_auto_punct" android:textColor="@color/text_primary"/>
                     <Switch android:id="@+id/swTranslate" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_translate" android:textColor="@color/text_primary"/>
+                    <Switch android:id="@+id/swTranslateTyping" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_translate_typing" android:textColor="@color/text_primary"/>
 
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_target_lang" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
                     <Spinner android:id="@+id/spTargetLang" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary"/>
