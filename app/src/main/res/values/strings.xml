@@ -7,10 +7,12 @@
     <string name="tab_qwerty">ABC</string>
     <string name="tab_emoji">😊</string>
     <string name="tab_voice">Suara</string>
+    <string name="tab_suggest">💡</string>
     <string name="tab_settings">⚙</string>
     <string name="cd_tab_qwerty">Tab keyboard huruf</string>
     <string name="cd_tab_emoji">Tab emoji</string>
     <string name="cd_tab_voice">Tab rekam suara</string>
+    <string name="cd_tab_suggest">Tab saran kata</string>
     <string name="cd_tab_settings">Tab pengaturan</string>
     <string name="cd_doubletap_hint">Ketuk sekali lagi untuk memilih</string>
 
@@ -30,6 +32,11 @@
     <string name="cd_record">Mulai merekam suara</string>
     <string name="cd_stop">Hentikan rekaman</string>
     <string name="cd_emoji_back">Kembali ke keyboard huruf</string>
+
+    <string name="suggest_empty">Belum ada saran. Ketik beberapa huruf dulu, lalu buka panel ini.</string>
+    <string name="suggest_prefix">Saran untuk \"%1$s\":</string>
+    <string name="suggest_general">Saran kata umum:</string>
+    <string name="cd_suggest_word">Saran kata %1$s</string>
 
     <string name="status_idle">Siap merekam</string>
     <string name="status_listening">Mendengarkan…</string>
