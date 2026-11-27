@@ -17,9 +17,35 @@ class Prefs(context: Context) {
         get() = sp.getInt("key_color", R.color.palette_1)
         set(v) = sp.edit().putInt("key_color", v).apply()
 
-    var keyboardHeightDp: Int
-        get() = sp.getInt("kb_h_dp", 480)
-        set(v) = sp.edit().putInt("kb_h_dp", v.coerceIn(300, 700)).apply()
+    // PERUBAHAN: default "medium" = tinggi setara Gboard.
+    // Nilai lama (400/500/600) otomatis dianggap "medium".
+    var heightPreset: String
+        get() {
+            val saved = sp.getString("height_preset", null)
+            if (saved != null) return saved
+            return when (sp.getInt("kb_h_dp", 480)) {
+                in Int.MIN_VALUE..420 -> "small"
+                in 580..Int.MAX_VALUE -> "large"
+                else -> "medium"
+            }
+        }
+        set(v) = sp.edit().putString("height_preset", v).apply()
+
+    // Tinggi keyboard dihitung dari tinggi layar, meniru Gboard:
+    // sedang ~34% layar, kecil ~31%, besar ~39% (dibatasi 220-330dp)
+    fun keyboardHeightPx(): Int {
+        val dm = appContext.resources.displayMetrics
+        val screenH = dm.heightPixels
+        val ratio = when (heightPreset) {
+            "small" -> 0.31f
+            "large" -> 0.39f
+            else -> 0.34f
+        }
+        val px = (screenH * ratio).toInt()
+        val minPx = (220 * dm.density).toInt()
+        val maxPx = (330 * dm.density).toInt()
+        return px.coerceIn(minPx, maxPx)
+    }
 
     var textSizeSp: Int
         get() = sp.getInt("text_size", 18)
