@@ -33,14 +33,15 @@ class Prefs(context: Context) {
     fun keyboardHeightPx(): Int {
         val dm = appContext.resources.displayMetrics
         val screenH = dm.heightPixels
+        // Rasio lebih tinggi dari sebelumnya, dirancang untuk jari panjang
         val ratio = when (heightPreset) {
-            "small" -> 0.31f
-            "large" -> 0.39f
-            else -> 0.34f
+            "small" -> 0.38f
+            "large" -> 0.52f
+            else -> 0.45f   // Sedang = default, ~370dp di Galaxy A06
         }
-        val px = (screenH * ratio).toInt() + (40 * dm.density).toInt()
-        val minPx = (250 * dm.density).toInt()
-        val maxPx = (360 * dm.density).toInt()
+        val px = (screenH * ratio).toInt() + (44 * dm.density).toInt()
+        val minPx = (300 * dm.density).toInt()
+        val maxPx = (480 * dm.density).toInt()
         return px.coerceIn(minPx, maxPx)
     }
 
@@ -60,12 +61,10 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("double_tap_top", true)
         set(v) = sp.edit().putBoolean("double_tap_top", v).apply()
 
-    // BARU: terjemahkan ketikan otomatis (cerdas, tanpa perlu titik/enter)
     var translateTyping: Boolean
         get() = sp.getBoolean("translate_typing", false)
         set(v) = sp.edit().putBoolean("translate_typing", v).apply()
 
-    // BARU: emoji yang sering dipakai (ala WhatsApp)
     fun recentEmojis(): List<String> {
         return try {
             val arr = JSONArray(sp.getString("recent_emojis", "[]") ?: "[]")
