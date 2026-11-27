@@ -28,13 +28,13 @@
         </LinearLayout>
     </ScrollView>
 
-    <!-- HALAMAN PENGATURAN (GOOGLE KEYBOARD STYLE) -->
+    <!-- HALAMAN PENGATURAN -->
     <androidx.core.widget.NestedScrollView
         android:id="@+id/viewSettings"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:visibility="gone">
-        
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -49,7 +49,7 @@
                 app:cardBackgroundColor="@color/bg_panel" app:cardCornerRadius="12dp" app:cardElevation="0dp">
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/cat_tampilan" android:textColor="@color/green_primary" android:textStyle="bold" android:textSize="14sp"/>
-                    
+
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_theme_color" android:textColor="@color/text_secondary" android:layout_marginTop="12dp"/>
                     <Spinner android:id="@+id/spKeyColor" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary" android:layout_marginBottom="8dp"/>
 
@@ -73,7 +73,7 @@
                 app:cardBackgroundColor="@color/bg_panel" app:cardCornerRadius="12dp" app:cardElevation="0dp">
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/cat_suara_getar" android:textColor="@color/green_primary" android:textStyle="bold" android:textSize="14sp"/>
-                    
+
                     <Switch android:id="@+id/swSound" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_sound" android:textColor="@color/text_primary"/>
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_sound_volume" android:textColor="@color/text_secondary"/>
                     <SeekBar android:id="@+id/sbSoundVolume" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100" android:layout_marginBottom="8dp"/>
@@ -90,9 +90,12 @@
                 app:cardBackgroundColor="@color/bg_panel" app:cardCornerRadius="12dp" app:cardElevation="0dp">
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/cat_aksesibilitas" android:textColor="@color/green_primary" android:textStyle="bold" android:textSize="14sp"/>
-                    
+
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_touch_sensitivity" android:textColor="@color/text_secondary" android:layout_marginTop="12dp"/>
+                    <Spinner android:id="@+id/spTouchSensitivity" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary" android:layout_marginBottom="8dp"/>
+
                     <Switch android:id="@+id/swTwoFingerMode" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_two_finger" android:textColor="@color/text_primary"/>
-                    
+
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_sensitivity" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
                     <Spinner android:id="@+id/spSensitivity" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary" android:layout_marginBottom="8dp"/>
 
@@ -107,11 +110,12 @@
                 app:cardBackgroundColor="@color/bg_panel" app:cardCornerRadius="12dp" app:cardElevation="0dp">
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/cat_cerdas" android:textColor="@color/green_primary" android:textStyle="bold" android:textSize="14sp"/>
-                    
+
+                    <Switch android:id="@+id/swSpaceFix" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_space_fix" android:textColor="@color/text_primary"/>
                     <Switch android:id="@+id/swAutoEmoji" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_auto_emoji" android:textColor="@color/text_primary"/>
                     <Switch android:id="@+id/swAutoPunct" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_auto_punct" android:textColor="@color/text_primary"/>
                     <Switch android:id="@+id/swTranslate" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_translate" android:textColor="@color/text_primary"/>
-                    
+
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_target_lang" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
                     <Spinner android:id="@+id/spTargetLang" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary"/>
                 </LinearLayout>
