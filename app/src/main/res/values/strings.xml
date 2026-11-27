@@ -20,7 +20,7 @@
     <string name="btn_enter">↵</string>
     <string name="btn_record">Mulai Bicara</string>
     <string name="btn_stop">Hentikan Bicara</string>
-    <string name="btn_emoji_back">↩ Kembali</string>
+    <string name="btn_emoji_back">↩ ABC</string>
     <string name="cd_shift">Geser huruf besar</string>
     <string name="cd_backspace_char">Hapus satu karakter</string>
     <string name="cd_backspace_word">Hapus satu kata</string>
@@ -74,7 +74,8 @@
     <string name="cat_cerdas">Cerdas &amp; Terjemahan</string>
     <string name="settings_auto_emoji">Emoji otomatis dari ucapan</string>
     <string name="settings_auto_punct">Tanda baca otomatis</string>
-    <string name="settings_translate">Terjemahan otomatis</string>
+    <string name="settings_translate">Terjemahan otomatis (suara)</string>
+    <string name="settings_translate_typing">Terjemahkan ketikan (otomatis saat jeda)</string>
     <string name="settings_target_lang">Bahasa tujuan terjemahan</string>
     <string name="settings_space_fix">Spasi membetulkan kata otomatis</string>
 
