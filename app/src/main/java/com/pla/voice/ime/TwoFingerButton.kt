@@ -9,6 +9,7 @@ import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityManager
 import androidx.appcompat.widget.AppCompatButton
+import com.pla.voice.sound.SoundEngine
 
 class TwoFingerButton @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
@@ -19,10 +20,7 @@ class TwoFingerButton @JvmOverloads constructor(
     var vibrateEnabled: Boolean = true
     var vibrateDuration: Int = 15
 
-    // 0 = ketuk biasa, 1 = ketik saat disentuh, 2 = sentuh + geser
     var touchSensitivity: Int = 1
-
-    // Wajib ketuk dua kali cepat (untuk saran kata, emoji, tab atas)
     var requireDoubleTap: Boolean = false
 
     var onActionClick: (() -> Unit)? = null
@@ -34,7 +32,6 @@ class TwoFingerButton @JvmOverloads constructor(
     private var firedOnDown = false
     private var lastTapTime = 0L
 
-    // Cache getar & suara agar tidak alokasi ulang tiap ketukan
     private var cachedVibrationEffect: VibrationEffect? = null
     private var cachedVibDuration = -1
 
@@ -114,7 +111,6 @@ class TwoFingerButton @JvmOverloads constructor(
     private fun eksekusiAksi() {
         if (!isEnabled) return
 
-        // Getar: reuse object VibrationEffect agar tidak GC tiap ketukan
         try {
             if (vibrateEnabled && vibrator != null && vibrator.hasVibrator()) {
                 if (Build.VERSION.SDK_INT >= 26) {
@@ -130,10 +126,15 @@ class TwoFingerButton @JvmOverloads constructor(
             }
         } catch (_: Exception) {}
 
-        // Suara: playSoundEffect sudah ringan, tapi skip kalau volume 0
+        // BARU: pakai SoundEngine untuk suara custom, fallback ke AudioManager untuk default
         try {
-            if (soundEnabled && soundVolume > 0 && audioManager != null) {
-                audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK, soundVolume / 100f)
+            if (soundEnabled && soundVolume > 0) {
+                val vol = soundVolume / 100f
+                if (SoundEngine.isCustomStyle(SoundEngine.currentStyle)) {
+                    SoundEngine.play(vol)
+                } else {
+                    audioManager?.playSoundEffect(AudioManager.FX_KEY_CLICK, vol)
+                }
             }
         } catch (_: Exception) {}
 
