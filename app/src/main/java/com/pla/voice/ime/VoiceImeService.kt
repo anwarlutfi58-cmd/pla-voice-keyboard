@@ -21,6 +21,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -34,6 +35,8 @@ import com.pla.voice.data.VoiceEntry
 import com.pla.voice.data.VoiceRepository
 import com.pla.voice.smart.AutoCorrect
 import com.pla.voice.smart.SmartTextProcessor
+import com.pla.voice.smart.SymbolPages
+import com.pla.voice.smart.WordBank
 import com.pla.voice.translate.TranslationManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,7 +47,9 @@ import kotlinx.coroutines.launch
 class VoiceImeService : InputMethodService(), RecognitionListener {
 
     private enum class Panel { QWERTY, EMOJI, VOICE, SETTINGS }
-    private var isSymbolMode = false
+
+    // 0=huruf, 1=simbol umum, 2=simbol komputer, 3=simbol ekstra
+    private var symbolPage = 0
 
     private lateinit var prefs: Prefs
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -56,6 +61,8 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private var panelVoice: View? = null
     private var panelSettings: View? = null
     private var tabBar: View? = null
+    private var suggestionScroll: HorizontalScrollView? = null
+    private var suggestionRow: LinearLayout? = null
 
     private var tabQwerty: TwoFingerButton? = null
     private var tabEmoji: TwoFingerButton? = null
@@ -71,7 +78,6 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
 
     private val letterButtons = mutableListOf<TwoFingerButton>()
     private val backspaceButtons = mutableListOf<TwoFingerButton>()
-    private val slideRows = mutableListOf<GestureContainer>()
 
     private var emojiContainer: LinearLayout? = null
 
@@ -81,6 +87,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private var currentPackage: String? = null
     private var currentPanel: Panel = Panel.QWERTY
     private var pendingPanel: Panel? = null
+    private var voiceSuggestions: List<String> = emptyList()
 
     private var audioFocusRequest: AudioFocusRequest? = null
 
@@ -98,6 +105,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     override fun onCreate() {
         super.onCreate()
         prefs = Prefs(this)
+        WordBank.init(this)
         val filter = IntentFilter("com.pla.voice.SETTINGS_CHANGED")
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(settingsReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         else registerReceiver(settingsReceiver, filter)
@@ -124,6 +132,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             setupVoicePanel()
             setupSettingsPanel()
             applyVisibilitySettings()
+            refreshSuggestions()
 
             val panelToShow = pendingPanel ?: Panel.QWERTY
             pendingPanel = null
@@ -160,6 +169,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         }
         if (!restarting) switchPanel(Panel.QWERTY, announce = false)
         tvStatus?.text = if (isPasswordField) getString(R.string.status_password) else getString(R.string.status_idle)
+        refreshSuggestions()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
@@ -185,6 +195,8 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         panelVoice = root.findViewById(R.id.panelVoice)
         panelSettings = root.findViewById(R.id.panelSettings)
         tabBar = root.findViewById(R.id.tabBar)
+        suggestionScroll = root.findViewById(R.id.suggestionScroll)
+        suggestionRow = root.findViewById(R.id.suggestionRow)
         tabQwerty = root.findViewById(R.id.tabQwerty)
         tabEmoji = root.findViewById(R.id.tabEmoji)
         tabVoice = root.findViewById(R.id.tabVoice)
@@ -197,12 +209,12 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
 
         root.findViewById<TwoFingerButton>(R.id.btnEmojiBack)?.apply {
             setupButtonProperties(this)
+            requireDoubleTap = prefs.doubleTapTop
             onActionClick = { switchPanel(Panel.QWERTY) }
         }
     }
 
     private fun setupButtonProperties(btn: TwoFingerButton) {
-        btn.twoFingerModeEnabled = prefs.twoFingerMode
         btn.soundEnabled = prefs.soundEnabled
         btn.soundVolume = prefs.soundVolume
         btn.vibrateEnabled = prefs.vibrate
@@ -211,11 +223,76 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     }
 
     private fun setupTabs() {
-        tabQwerty?.let { setupButtonProperties(it); it.onActionClick = { switchPanel(Panel.QWERTY) } }
-        tabEmoji?.let { setupButtonProperties(it); it.onActionClick = { switchPanel(Panel.EMOJI) } }
-        tabVoice?.let { setupButtonProperties(it); it.onActionClick = { switchPanel(Panel.VOICE) } }
-        tabSettings?.let { setupButtonProperties(it); it.onActionClick = { switchPanel(Panel.SETTINGS) } }
+        tabQwerty?.let { setupButtonProperties(it); it.requireDoubleTap = prefs.doubleTapTop; it.onActionClick = { switchPanel(Panel.QWERTY) } }
+        tabEmoji?.let { setupButtonProperties(it); it.requireDoubleTap = prefs.doubleTapTop; it.onActionClick = { switchPanel(Panel.EMOJI) } }
+        tabVoice?.let { setupButtonProperties(it); it.requireDoubleTap = prefs.doubleTapTop; it.onActionClick = { switchPanel(Panel.VOICE) } }
+        tabSettings?.let { setupButtonProperties(it); it.requireDoubleTap = prefs.doubleTapTop; it.onActionClick = { switchPanel(Panel.SETTINGS) } }
     }
+
+    // ===== BARIS SARAN KATA =====
+
+    private fun currentPrefix(): String {
+        if (isPasswordField) return ""
+        val before = try { currentInputConnection?.getTextBeforeCursor(30, 0)?.toString() ?: "" } catch (_: Exception) { "" }
+        val m = Regex("([A-Za-z]+)$").find(before)
+        return m?.groupValues?.get(1) ?: ""
+    }
+
+    private fun refreshSuggestions() {
+        val row = suggestionRow ?: return
+        row.removeAllViews()
+        val show = prefs.showSuggestions && currentPanel == Panel.QWERTY && !isPasswordField
+        suggestionScroll?.visibility = if (show) View.VISIBLE else View.GONE
+        if (!show) return
+
+        val prefix = currentPrefix()
+        val words = mutableListOf<String>()
+        if (prefix.isNotEmpty()) {
+            words += WordBank.suggest(prefix, 15)
+        } else {
+            words += voiceSuggestions
+            if (words.size < 6) {
+                // Kata paling sering dipakai pengguna
+                words += WordBank.suggest("", 0) // kosong, diisi fallback di bawah
+                words += listOf("aku","yang","dan","sudah","bisa","mau","tidak","terima kasih")
+            }
+        }
+        val distinct = words.distinct().take(20)
+        if (distinct.isEmpty()) {
+            suggestionScroll?.visibility = View.GONE
+            return
+        }
+        for (w in distinct) {
+            val chip = TwoFingerButton(this).apply {
+                text = w
+                textSize = 15f
+                isAllCaps = false
+                setTextColor(ContextCompat.getColor(this@VoiceImeService, R.color.text_primary))
+                setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, R.color.bg_key_alt))
+                setPadding(dp(14), 0, dp(14), 0)
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT).apply { setMargins(dp(3), dp(4), dp(3), dp(4)) }
+                contentDescription = "Saran kata $w"
+                setupButtonProperties(this)
+                requireDoubleTap = prefs.doubleTapTop
+                onActionClick = { applySuggestion(w) }
+            }
+            row.addView(chip)
+        }
+        suggestionScroll?.post { suggestionScroll?.fullScroll(View.FOCUS_LEFT) }
+    }
+
+    private fun applySuggestion(word: String) {
+        val ic = currentInputConnection ?: return
+        val prefix = currentPrefix()
+        if (prefix.isNotEmpty()) ic.deleteSurroundingText(prefix.length, 0)
+        val out = if (prefs.uppercase) { prefs.uppercase = false; refreshLetterLabels(); word.replaceFirstChar { it.uppercase() } } else word
+        ic.commitText("$out ", 1)
+        scope.launch(Dispatchers.IO) { WordBank.learn(out) }
+        rootView?.announceForAccessibility("$out disisipkan")
+        refreshSuggestions()
+    }
+
+    // ===== PANEL & TOMBOL =====
 
     private fun switchPanel(panel: Panel, announce: Boolean = true) {
         currentPanel = panel
@@ -228,6 +305,8 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         highlightTab(tabEmoji, panel == Panel.EMOJI)
         highlightTab(tabVoice, panel == Panel.VOICE)
         highlightTab(tabSettings, panel == Panel.SETTINGS)
+
+        refreshSuggestions()
 
         if (announce) {
             val announcement = when (panel) { Panel.QWERTY -> "Panel huruf"; Panel.EMOJI -> "Panel emoji"; Panel.VOICE -> "Panel suara"; Panel.SETTINGS -> "Panel pengaturan" }
@@ -244,28 +323,53 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         container.removeAllViews()
         letterButtons.clear()
         backspaceButtons.clear()
-        slideRows.clear()
 
         numberRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-            visibility = if (prefs.showNumberRow && !isSymbolMode) View.VISIBLE else View.GONE
+            visibility = if (prefs.showNumberRow && symbolPage == 0) View.VISIBLE else View.GONE
         }
-        for (n in listOf("1","2","3","4","5","6","7","8","9","0")) numberRow?.addView(createButton(n, prefs.textSizeSp.toFloat(), 1f) { commitPlain(n) })
+        for (n in listOf("1","2","3","4","5","6","7","8","9","0")) numberRow?.addView(createButton(n, prefs.textSizeSp.toFloat(), 1f) { typeChar(n) })
         container.addView(numberRow)
 
-        if (!isSymbolMode) {
-            container.addView(createKeyRow(listOf("q","w","e","r","t","y","u","i","o","p")))
-            container.addView(createKeyRow(listOf("a","s","d","f","g","h","j","k","l"), 0.5f))
-            container.addView(createKeyRow(listOf("SHIFT","z","x","c","v","b","n","m","BACKSPACE")))
-        } else {
-            container.addView(createKeyRow(listOf("1","2","3","4","5","6","7","8","9","0")))
-            container.addView(createKeyRow(listOf("@","#","$","_","&","-","+","(",")","/")))
-            container.addView(createKeyRow(listOf("*","\"","'",":",";","!","?","%","BACKSPACE")))
+        when (symbolPage) {
+            0 -> {
+                container.addView(createKeyRow(listOf("q","w","e","r","t","y","u","i","o","p")))
+                container.addView(createKeyRow(listOf("a","s","d","f","g","h","j","k","l"), 0.5f))
+                container.addView(createKeyRow(listOf("SHIFT","z","x","c","v","b","n","m","BACKSPACE")))
+            }
+            1 -> {
+                for (r in SymbolPages.page1) container.addView(createKeyRow(r))
+                container.addView(createSymbolShiftRow())
+            }
+            2 -> {
+                for (r in SymbolPages.page2) container.addView(createKeyRow(r))
+                container.addView(createSymbolShiftRow())
+            }
+            else -> {
+                for (r in SymbolPages.page3) container.addView(createKeyRow(r))
+                container.addView(createSymbolShiftRow())
+            }
         }
         container.addView(createBottomRow())
         refreshLetterLabels()
         refreshBackspaceDescription()
+    }
+
+    // Baris shift+hapus untuk halaman simbol (huruf besar tetap tersedia)
+    private fun createSymbolShiftRow(): GestureContainer {
+        val row = GestureContainer(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+            setPadding(dp(2), dp(4), dp(2), dp(4))
+            slideEnabled = false
+        }
+        row.addView(createButton(getString(R.string.btn_shift), prefs.textSizeSp.toFloat(), 1.5f) { toggleShift() })
+        row.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 7f) })
+        val bs = createButton(getString(R.string.btn_backspace), prefs.textSizeSp.toFloat(), 1.5f) { sendBackspace() }
+        backspaceButtons.add(bs)
+        row.addView(bs)
+        return row
     }
 
     private fun createKeyRow(labels: List<String>, sideSpacerWeight: Float = 0f): GestureContainer {
@@ -273,9 +377,8 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
             setPadding(dp(2), dp(4), dp(2), dp(4))
-            slideEnabled = prefs.touchSensitivity >= 2
+            slideEnabled = prefs.touchSensitivity >= 2 && symbolPage == 0
         }
-        slideRows.add(row)
         if (sideSpacerWeight > 0f) row.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, sideSpacerWeight) })
         for (label in labels) {
             val btn = createButton(
@@ -285,20 +388,27 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
                     when (label) {
                         "SHIFT" -> toggleShift()
                         "BACKSPACE" -> sendBackspace()
-                        else -> {
-                            val text = if (prefs.uppercase && !isSymbolMode) label.uppercase() else label
-                            commitPlain(text)
-                            if (prefs.uppercase) { prefs.uppercase = false; refreshLetterLabels() }
-                        }
+                        else -> typeChar(label)
                     }
                 }
             )
             if (label == "BACKSPACE") backspaceButtons.add(btn)
-            else if (label != "SHIFT") letterButtons.add(btn)
+            else if (label != "SHIFT" && symbolPage == 0) letterButtons.add(btn)
             row.addView(btn)
         }
         if (sideSpacerWeight > 0f) row.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, sideSpacerWeight) })
         return row
+    }
+
+    private fun typeChar(label: String) {
+        if (symbolPage == 0) {
+            val text = if (prefs.uppercase) label.uppercase() else label
+            commitPlain(text)
+            if (prefs.uppercase) { prefs.uppercase = false; refreshLetterLabels() }
+        } else {
+            commitPlain(label)
+        }
+        refreshSuggestions()
     }
 
     private fun createBottomRow(): GestureContainer {
@@ -306,19 +416,24 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
             setPadding(dp(2), dp(4), dp(2), dp(4))
-            slideEnabled = false // spasi/enter tidak ikut mode geser
+            slideEnabled = false
         }
-        row.addView(createButton(if (isSymbolMode) "ABC" else "?123", prefs.textSizeSp.toFloat() - 2, 1.5f) { isSymbolMode = !isSymbolMode; buildQwerty(); rootView?.announceForAccessibility(if (isSymbolMode) "Mode simbol" else "Mode huruf") })
-        if (prefs.showCommaDot) row.addView(createButton(",", prefs.textSizeSp + 4f, 1f) { commitPlain(",") })
+        // Tombol kiri bawah: ABC → ?123 → =\< → halaman ekstra → kembali ABC
+        val modeLabel = when (symbolPage) { 0 -> "?123"; 1 -> "=\\<"; 2 -> "§±←"; else -> "ABC" }
+        row.addView(createButton(modeLabel, prefs.textSizeSp.toFloat() - 2, 1.5f) {
+            symbolPage = (symbolPage + 1) % 4
+            buildQwerty()
+            rootView?.announceForAccessibility(when (symbolPage) { 0 -> "Mode huruf"; 1 -> "Simbol umum"; 2 -> "Simbol komputer"; else -> "Simbol ekstra" })
+        })
+        if (prefs.showCommaDot) row.addView(createButton(",", prefs.textSizeSp + 4f, 1f) { commitPlain(","); refreshSuggestions() })
         val btnSpace = createButton(getString(R.string.btn_space), prefs.textSizeSp.toFloat() - 2, if (prefs.showCommaDot) 4.5f else 5.5f) { commitSpaceWithFix() }
         btnSpace.setOnLongClickListener { switchPanel(Panel.VOICE); true }
         row.addView(btnSpace)
-        if (prefs.showCommaDot) row.addView(createButton(".", prefs.textSizeSp + 4f, 1f) { commitPlain(".") })
+        if (prefs.showCommaDot) row.addView(createButton(".", prefs.textSizeSp + 4f, 1f) { commitPlain("."); refreshSuggestions() })
         if (prefs.showEnterBtn) row.addView(createButton(getString(R.string.btn_enter), prefs.textSizeSp + 2f, 1.5f) { performEnter() })
         return row
     }
 
-    // BARU: spasi membetulkan kata terakhir lalu menambah spasi
     private fun commitSpaceWithFix() {
         val ic = currentInputConnection
         if (ic == null) {
@@ -327,24 +442,27 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         }
         if (!prefs.spaceAutoFix || isPasswordField) {
             ic.commitText(" ", 1)
+            refreshSuggestions()
             return
         }
         try {
             val before = ic.getTextBeforeCursor(40, 0)?.toString() ?: ""
-            // Ambil kata terakhir (tanpa spasi/tanda baca di ujung)
             val match = Regex("([A-Za-z]+)$").find(before)
             if (match != null) {
                 val word = match.groupValues[1]
+                scope.launch(Dispatchers.IO) { WordBank.learn(word) }
                 val fixed = AutoCorrect.fixWord(word)
                 if (fixed != null) {
                     ic.deleteSurroundingText(word.length, 0)
                     ic.commitText("$fixed ", 1)
                     rootView?.announceForAccessibility("$word dibetulkan menjadi $fixed")
+                    refreshSuggestions()
                     return
                 }
             }
         } catch (_: Exception) {}
         ic.commitText(" ", 1)
+        refreshSuggestions()
     }
 
     private fun performEnter() {
@@ -371,6 +489,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
             ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
         }
+        refreshSuggestions()
     }
 
     private fun createButton(label: String, textSize: Float, weight: Float, action: () -> Unit): TwoFingerButton {
@@ -427,7 +546,9 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             for (j in 0 until cols) {
                 if (i + j < emojis.size) {
                     val emoji = emojis[i + j]
-                    row.addView(createButton(emoji, 22f, 1f) { commitPlain(emoji); rootView?.announceForAccessibility("$emoji disisipkan") })
+                    val btn = createButton(emoji, 22f, 1f) { commitPlain(emoji); rootView?.announceForAccessibility("$emoji disisipkan") }
+                    btn.requireDoubleTap = prefs.doubleTapTop
+                    row.addView(btn)
                 } else row.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
             }
             parent.addView(row)
@@ -541,6 +662,9 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private fun handleTranscription(raw: String) {
         scope.launch {
             val processed = SmartTextProcessor.process(raw, emojiEnabled = prefs.autoEmoji, punctEnabled = prefs.autoPunct)
+            // Kata dari suara disimpan jadi saran & kebiasaan
+            voiceSuggestions = WordBank.fromVoice(processed.text)
+            scope.launch(Dispatchers.IO) { WordBank.learn(processed.text) }
             if (!prefs.translate) { commitAndSave(raw, processed.text, processed.isQuestion, false, null); abandonAudioFocus(); return@launch }
             setStatus(getString(R.string.status_translating))
             val translated = TranslationManager.translate(processed.text, prefs.sourceLang, prefs.targetLang)
@@ -559,6 +683,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         }
         ic.commitText(finalText, 1)
         setStatus("✔ $finalText")
+        refreshSuggestions()
         scope.launch(Dispatchers.IO) { try { repo.save(VoiceEntry(timestamp = System.currentTimeMillis(), rawText = raw, finalText = finalText, isQuestion = isQuestion, translated = translated, targetLang = targetLang, committedToPackage = currentPackage)) } catch (_: Exception) {} }
     }
 
@@ -587,11 +712,11 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private fun sendBackspace() {
         val ic = currentInputConnection ?: return
         val selected = ic.getSelectedText(0)
-        if (!selected.isNullOrEmpty()) { ic.commitText("", 1); return }
+        if (!selected.isNullOrEmpty()) { ic.commitText("", 1); refreshSuggestions(); return }
         when (prefs.deleteMode) {
             "word" -> {
                 val before = ic.getTextBeforeCursor(200, 0)?.toString() ?: ""
-                if (before.isEmpty()) { ic.deleteSurroundingText(1, 0); return }
+                if (before.isEmpty()) { ic.deleteSurroundingText(1, 0); refreshSuggestions(); return }
                 var i = before.length
                 while (i > 0 && before[i - 1].isWhitespace()) i--
                 while (i > 0 && !before[i - 1].isWhitespace() && before[i - 1] !in ".,!?;:()[]{}\"'") i--
@@ -600,7 +725,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             }
             "paragraph" -> {
                 val before = ic.getTextBeforeCursor(2000, 0)?.toString() ?: ""
-                if (before.isEmpty()) { ic.deleteSurroundingText(1, 0); return }
+                if (before.isEmpty()) { ic.deleteSurroundingText(1, 0); refreshSuggestions(); return }
                 val body = before.trimEnd('\n')
                 val lastNewline = body.lastIndexOf('\n')
                 val toDelete = body.length - (lastNewline + 1)
@@ -608,6 +733,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             }
             else -> ic.deleteSurroundingText(1, 0)
         }
+        refreshSuggestions()
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
