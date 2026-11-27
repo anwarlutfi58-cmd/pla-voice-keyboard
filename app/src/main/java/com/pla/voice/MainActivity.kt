@@ -52,10 +52,19 @@ class MainActivity : AppCompatActivity() {
         b.viewSettings.visibility = if (isSetupDone) View.VISIBLE else View.GONE
         val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         b.tvMicStatus.text = getString(if (granted) R.string.step_2_granted else R.string.step_2_denied)
+        refreshHeightButtons()
+    }
+
+    // Tombol tinggi yang aktif diberi warna hijau, seperti pilihan Gboard
+    private fun refreshHeightButtons() {
+        val active = ContextCompat.getColor(this, R.color.green_primary)
+        val normal = ContextCompat.getColor(this, R.color.bg_key)
+        b.btnHeightSmall.setBackgroundColor(if (prefs.heightPreset == "small") active else normal)
+        b.btnHeightMedium.setBackgroundColor(if (prefs.heightPreset == "medium") active else normal)
+        b.btnHeightLarge.setBackgroundColor(if (prefs.heightPreset == "large") active else normal)
     }
 
     private fun sendRefreshBroadcast() {
-        // Set package agar broadcast hanya diterima aplikasi ini sendiri
         sendBroadcast(Intent("com.pla.voice.SETTINGS_CHANGED").setPackage(packageName))
     }
 
@@ -69,9 +78,10 @@ class MainActivity : AppCompatActivity() {
             override fun onNothingSelected(p0: AdapterView<*>?) {}
         }
 
-        b.btnHeightSmall.setOnClickListener { prefs.keyboardHeightDp = 400; sendRefreshBroadcast() }
-        b.btnHeightMedium.setOnClickListener { prefs.keyboardHeightDp = 500; sendRefreshBroadcast() }
-        b.btnHeightLarge.setOnClickListener { prefs.keyboardHeightDp = 600; sendRefreshBroadcast() }
+        // PERUBAHAN: preset tinggi ala Gboard (kecil/sedang/besar)
+        b.btnHeightSmall.setOnClickListener { prefs.heightPreset = "small"; refreshHeightButtons(); sendRefreshBroadcast() }
+        b.btnHeightMedium.setOnClickListener { prefs.heightPreset = "medium"; refreshHeightButtons(); sendRefreshBroadcast() }
+        b.btnHeightLarge.setOnClickListener { prefs.heightPreset = "large"; refreshHeightButtons(); sendRefreshBroadcast() }
 
         b.swNumberRow.isChecked = prefs.showNumberRow
         b.swNumberRow.setOnCheckedChangeListener { _, v -> prefs.showNumberRow = v; sendRefreshBroadcast() }
@@ -105,7 +115,6 @@ class MainActivity : AppCompatActivity() {
         b.swTwoFingerMode.isChecked = prefs.twoFingerMode
         b.swTwoFingerMode.setOnCheckedChangeListener { _, v -> prefs.twoFingerMode = v; sendRefreshBroadcast() }
 
-        // PERBAIKAN: spinner sensitivitas sekarang diisi & tersimpan
         val sensOptions = listOf("Rendah (tahan jeda)", "Sedang (standar)", "Tinggi (cepat putus)")
         b.spSensitivity.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, sensOptions)
         b.spSensitivity.setSelection(prefs.micSensitivity.coerceIn(0, 2))
