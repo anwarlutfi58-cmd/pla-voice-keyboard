@@ -65,12 +65,17 @@
     <string name="delete_mode_char">Per karakter</string>
     <string name="delete_mode_word">Per kata</string>
     <string name="delete_mode_paragraph">Per paragraf</string>
+    <string name="settings_touch_sensitivity">Sensitivitas Sentuhan Tombol</string>
+    <string name="touch_sens_slow">Biasa (ketuk penuh)</string>
+    <string name="touch_sens_normal">Cepat (langsung saat disentuh)</string>
+    <string name="touch_sens_fast">Super cepat (sentuh + geser)</string>
 
     <string name="cat_cerdas">Cerdas &amp; Terjemahan</string>
     <string name="settings_auto_emoji">Emoji otomatis dari ucapan</string>
     <string name="settings_auto_punct">Tanda baca otomatis</string>
     <string name="settings_translate">Terjemahan otomatis</string>
     <string name="settings_target_lang">Bahasa tujuan terjemahan</string>
+    <string name="settings_space_fix">Spasi membetulkan kata otomatis</string>
 
     <string name="main_title">PLA Voice Keyboard</string>
     <string name="step_1_title">Langkah 1: Aktifkan Keyboard</string>
