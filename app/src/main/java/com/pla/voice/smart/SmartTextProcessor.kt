@@ -43,7 +43,6 @@ object SmartTextProcessor {
 
         val lastChar = text.last()
         if (!lastChar.isLetterOrDigit()) return ProcessedText(text, isQuestion)
-        if (lastChar in ".,!?;:") return ProcessedText(text, isQuestion)
 
         val excited = firstWord in exclamationStarters ||
                 tailTags.any { lower.endsWith(" $it") || firstWord == it }
@@ -57,13 +56,14 @@ object SmartTextProcessor {
     }
 
     private fun isQuestion(lower: String, firstWord: String, lastWord: String): Boolean {
+        // Kata tanya di awal kalimat
         if (firstWord in questionWords) return true
+        // Akhiran khas pertanyaan
         if (lastWord in tailTags) return true
-        questionWords.forEach { qw ->
-            if (qw.contains(' ') && lower.startsWith("$qw ")) return true
-        }
-        return questionWords.any { qw ->
-            Regex("\\b${Regex.escape(qw)}\\b").containsMatchIn(lower)
-        }
+        // Frasa dua kata ("di mana", "ke mana", ...) di awal
+        if (questionWords.any { it.contains(' ') && lower.startsWith("$it ") }) return true
+        // PERBAIKAN: kata tanya di tengah TIDAK lagi otomatis dianggap pertanyaan
+        // (contoh: "saya mau makan apa" bukan pertanyaan)
+        return false
     }
 }
