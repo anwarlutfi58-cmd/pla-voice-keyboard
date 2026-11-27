@@ -37,22 +37,30 @@ class Prefs(context: Context) {
             "large" -> 0.39f
             else -> 0.34f
         }
-        val px = (screenH * ratio).toInt()
-        val minPx = (220 * dm.density).toInt()
-        val maxPx = (330 * dm.density).toInt()
+        // Sedikit lebih tinggi untuk memberi ruang baris saran kata
+        val px = (screenH * ratio).toInt() + (40 * dm.density).toInt()
+        val minPx = (250 * dm.density).toInt()
+        val maxPx = (360 * dm.density).toInt()
         return px.coerceIn(minPx, maxPx)
     }
 
-    // BARU: sensitivitas sentuhan tombol
-    // 0 = biasa (ketuk penuh), 1 = cepat (ketik saat disentuh), 2 = super cepat (geser pun ikut)
     var touchSensitivity: Int
         get() = sp.getInt("touch_sensitivity", 1)
         set(v) = sp.edit().putInt("touch_sensitivity", v.coerceIn(0, 2)).apply()
 
-    // BARU: spasi membetulkan kata otomatis
     var spaceAutoFix: Boolean
         get() = sp.getBoolean("space_autofix", true)
         set(v) = sp.edit().putBoolean("space_autofix", v).apply()
+
+    // BARU: baris saran kata
+    var showSuggestions: Boolean
+        get() = sp.getBoolean("show_suggestions", true)
+        set(v) = sp.edit().putBoolean("show_suggestions", v).apply()
+
+    // BARU: ketuk dua kali untuk tombol atas (saran, emoji, tab)
+    var doubleTapTop: Boolean
+        get() = sp.getBoolean("double_tap_top", true)
+        set(v) = sp.edit().putBoolean("double_tap_top", v).apply()
 
     var textSizeSp: Int
         get() = sp.getInt("text_size", 18)
@@ -90,9 +98,10 @@ class Prefs(context: Context) {
         get() = sp.getInt("vibrate_duration", 25)
         set(v) = sp.edit().putInt("vibrate_duration", v.coerceIn(5, 200)).apply()
 
+    // Mode 2 jari DINONAKTIFKAN permanen (diganti ketuk dua kali)
     var twoFingerMode: Boolean
-        get() = sp.getBoolean("two_finger_mode", false)
-        set(v) = sp.edit().putBoolean("two_finger_mode", v).apply()
+        get() = false
+        set(_) {}
 
     var micSensitivity: Int
         get() = sp.getInt("mic_sensitivity", 1)
