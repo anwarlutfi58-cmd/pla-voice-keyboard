@@ -15,6 +15,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.pla.voice.data.Prefs
 import com.pla.voice.databinding.ActivityMainBinding
+import com.pla.voice.sound.SoundEngine
 import com.pla.voice.translate.TranslationManager
 import com.pla.voice.ui.HistoryActivity
 
@@ -30,6 +31,10 @@ class MainActivity : AppCompatActivity() {
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
         prefs = Prefs(this)
+
+        // Inisialisasi SoundEngine & muat suara yang dipilih
+        SoundEngine.init(this)
+        SoundEngine.loadStyle(this, prefs.soundStyle)
 
         b.btnOpenImeSettings.setOnClickListener { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
         b.btnPickIme.setOnClickListener { getSystemService(InputMethodManager::class.java)?.showInputMethodPicker() }
@@ -99,6 +104,21 @@ class MainActivity : AppCompatActivity() {
             override fun onStopTrackingTouch(p0: SeekBar?) { sendRefreshBroadcast() }
         })
 
+        // BARU: dropdown pilih jenis suara
+        val soundLabels = SoundEngine.styles.map { it.label }
+        val soundIds = SoundEngine.styles.map { it.id }
+        b.spSoundStyle.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, soundLabels)
+        b.spSoundStyle.setSelection(soundIds.indexOf(prefs.soundStyle).coerceAtLeast(0))
+        b.spSoundStyle.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p2: Long) {
+                val id = soundIds[pos]
+                prefs.soundStyle = id
+                SoundEngine.loadStyle(this@MainActivity, id)
+                sendRefreshBroadcast()
+            }
+            override fun onNothingSelected(p0: AdapterView<*>?) {}
+        }
+
         b.swVibrate.isChecked = prefs.vibrate
         b.swVibrate.setOnCheckedChangeListener { _, v -> prefs.vibrate = v; sendRefreshBroadcast() }
         val vibOptions = listOf(getString(R.string.vib_short), getString(R.string.vib_medium), getString(R.string.vib_long))
@@ -147,7 +167,6 @@ class MainActivity : AppCompatActivity() {
         b.swSpaceFix.isChecked = prefs.spaceAutoFix
         b.swSpaceFix.setOnCheckedChangeListener { _, v -> prefs.spaceAutoFix = v; sendRefreshBroadcast() }
 
-        // BARU: terjemahkan ketikan (cerdas otomatis)
         b.swTranslateTyping.isChecked = prefs.translateTyping
         b.swTranslateTyping.setOnCheckedChangeListener { _, v -> prefs.translateTyping = v; sendRefreshBroadcast() }
 
