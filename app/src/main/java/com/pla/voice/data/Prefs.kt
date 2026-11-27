@@ -16,9 +16,9 @@ class Prefs(context: Context) {
     var keyColorResId: Int
         get() = sp.getInt("key_color", R.color.palette_1)
         set(v) = sp.edit().putInt("key_color", v).apply()
-        
+
     var keyboardHeightDp: Int
-        get() = sp.getInt("kb_h_dp", 480) // Default diperbesar
+        get() = sp.getInt("kb_h_dp", 480)
         set(v) = sp.edit().putInt("kb_h_dp", v.coerceIn(350, 650)).apply()
 
     var textSizeSp: Int
@@ -54,12 +54,17 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putBoolean("vibrate", v).apply()
 
     var vibrateDurationMs: Int
-        get() = sp.getInt("vibrate_duration", 15)
+        get() = sp.getInt("vibrate_duration", 25)
         set(v) = sp.edit().putInt("vibrate_duration", v).apply()
 
     var twoFingerMode: Boolean
         get() = sp.getBoolean("two_finger_mode", false)
         set(v) = sp.edit().putBoolean("two_finger_mode", v).apply()
+
+    // BARU: sensitivitas mikrofon 0=Rendah 1=Sedang 2=Tinggi
+    var micSensitivity: Int
+        get() = sp.getInt("mic_sensitivity", 1)
+        set(v) = sp.edit().putInt("mic_sensitivity", v.coerceIn(0, 2)).apply()
 
     var deleteMode: String
         get() = sp.getString("delete_mode", "char") ?: "char"
@@ -68,7 +73,7 @@ class Prefs(context: Context) {
     var hideMicTab: Boolean
         get() = sp.getBoolean("hide_mic_tab", false)
         set(v) = sp.edit().putBoolean("hide_mic_tab", v).apply()
-        
+
     var hideEmojiTab: Boolean
         get() = sp.getBoolean("hide_emoji_tab", false)
         set(v) = sp.edit().putBoolean("hide_emoji_tab", v).apply()
@@ -96,6 +101,6 @@ class Prefs(context: Context) {
     var uppercase: Boolean
         get() = sp.getBoolean("uppercase", false)
         set(v) = sp.edit().putBoolean("uppercase", v).apply()
-        
+
     fun getKeyColorInt(): Int = ContextCompat.getColor(appContext, keyColorResId)
 }
