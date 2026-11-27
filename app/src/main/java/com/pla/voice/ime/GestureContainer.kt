@@ -7,8 +7,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 
-// Wadah baris tombol yang meneruskan geseran jari ke tombol tetangga
-// saat mode "super cepat" aktif.
+// Wadah baris tombol yang meneruskan geseran jari ke tombol tetangga.
+// Dioptimalkan untuk HP RAM rendah: tanpa getLocationOnScreen rekursif,
+// hanya hitung koordinat relatif terhadap baris ini sendiri.
 class GestureContainer @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null
 ) : LinearLayout(context, attrs) {
@@ -17,20 +18,65 @@ class GestureContainer @JvmOverloads constructor(
     private var lastSlideTarget: TwoFingerButton? = null
     private var lastSlideTime = 0L
 
+    // Cache child buttons agar tidak traversal tiap frame geser
+    private var cachedButtons: List<TwoFingerButton> = emptyList()
+    private var cacheDirty = true
+
+    override fun onViewAdded(child: View?) {
+        super.onViewAdded(child)
+        cacheDirty = true
+    }
+
+    override fun onViewRemoved(child: View?) {
+        super.onViewRemoved(child)
+        cacheDirty = true
+    }
+
+    private fun ensureCache() {
+        if (!cacheDirty) return
+        val list = mutableListOf<TwoFingerButton>()
+        collectButtons(this, list)
+        cachedButtons = list
+        cacheDirty = false
+    }
+
+    private fun collectButtons(v: View, out: MutableList<TwoFingerButton>) {
+        if (v is TwoFingerButton && v.visibility == View.VISIBLE) {
+            out.add(v)
+            return
+        }
+        if (v is ViewGroup) {
+            for (i in 0 until v.childCount) {
+                collectButtons(v.getChildAt(i), out)
+            }
+        }
+    }
+
     fun dispatchSlide(event: MotionEvent, from: TwoFingerButton) {
         if (!slideEnabled) return
-        val root = rootView ?: return
-        val loc = IntArray(2)
-        root.getLocationOnScreen(loc)
-        // Perkiraan posisi jari di layar: posisi tombol asal + offset sentuhan
-        val fromLoc = IntArray(2)
-        from.getLocationOnScreen(fromLoc)
-        val x = fromLoc[0] + event.x
-        val y = fromLoc[1] + event.y
-        val target = findButtonAt(root, x, y)
+        ensureCache()
+
+        // Hitung posisi jari RELATIF terhadap baris ini (tanpa getLocationOnScreen)
+        // event.x/y sudah relatif terhadap 'from', jadi tambahkan posisi 'from' dalam baris
+        val x = from.left + event.x
+        val y = from.top + event.y
+
+        // Cari tombol target dari cache (O(n) tapi n <= 10, sangat cepat)
+        var target: TwoFingerButton? = null
+        for (btn in cachedButtons) {
+            if (btn !== from &&
+                x >= btn.left && x <= btn.right &&
+                y >= btn.top && y <= btn.bottom
+            ) {
+                target = btn
+                break
+            }
+        }
+
         if (target != null && target !== from) {
             val now = System.currentTimeMillis()
-            if (target !== lastSlideTarget || now - lastSlideTime > 250) {
+            // Kurangi debounce dari 250ms → 120ms agar geser terasa lebih responsif
+            if (target !== lastSlideTarget || now - lastSlideTime > 120) {
                 lastSlideTarget = target
                 lastSlideTime = now
                 target.fireFromSlide()
@@ -38,18 +84,9 @@ class GestureContainer @JvmOverloads constructor(
         }
     }
 
-    private fun findButtonAt(v: View, x: Float, y: Float): TwoFingerButton? {
-        val loc = IntArray(2)
-        v.getLocationOnScreen(loc)
-        val inside = x >= loc[0] && x <= loc[0] + v.width && y >= loc[1] && y <= loc[1] + v.height
-        if (!inside || v.visibility != View.VISIBLE) return null
-        if (v is TwoFingerButton) return v
-        if (v is ViewGroup) {
-            for (i in 0 until v.childCount) {
-                val hit = findButtonAt(v.getChildAt(i), x, y)
-                if (hit != null) return hit
-            }
-        }
-        return null
+    // Reset cache saat keyboard dibangun ulang
+    fun invalidateCache() {
+        cacheDirty = true
+        lastSlideTarget = null
     }
 }
