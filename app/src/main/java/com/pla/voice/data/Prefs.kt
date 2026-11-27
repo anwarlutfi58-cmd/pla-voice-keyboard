@@ -33,11 +33,10 @@ class Prefs(context: Context) {
     fun keyboardHeightPx(): Int {
         val dm = appContext.resources.displayMetrics
         val screenH = dm.heightPixels
-        // Rasio lebih tinggi dari sebelumnya, dirancang untuk jari panjang
         val ratio = when (heightPreset) {
             "small" -> 0.38f
             "large" -> 0.52f
-            else -> 0.45f   // Sedang = default, ~370dp di Galaxy A06
+            else -> 0.45f
         }
         val px = (screenH * ratio).toInt() + (44 * dm.density).toInt()
         val minPx = (300 * dm.density).toInt()
@@ -64,6 +63,11 @@ class Prefs(context: Context) {
     var translateTyping: Boolean
         get() = sp.getBoolean("translate_typing", false)
         set(v) = sp.edit().putBoolean("translate_typing", v).apply()
+
+    // BARU: pilihan jenis suara ketikan
+    var soundStyle: String
+        get() = sp.getString("sound_style", "default") ?: "default"
+        set(v) = sp.edit().putString("sound_style", v).apply()
 
     fun recentEmojis(): List<String> {
         return try {
