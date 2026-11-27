@@ -17,8 +17,6 @@ class Prefs(context: Context) {
         get() = sp.getInt("key_color", R.color.palette_1)
         set(v) = sp.edit().putInt("key_color", v).apply()
 
-    // PERUBAHAN: default "medium" = tinggi setara Gboard.
-    // Nilai lama (400/500/600) otomatis dianggap "medium".
     var heightPreset: String
         get() {
             val saved = sp.getString("height_preset", null)
@@ -31,8 +29,6 @@ class Prefs(context: Context) {
         }
         set(v) = sp.edit().putString("height_preset", v).apply()
 
-    // Tinggi keyboard dihitung dari tinggi layar, meniru Gboard:
-    // sedang ~34% layar, kecil ~31%, besar ~39% (dibatasi 220-330dp)
     fun keyboardHeightPx(): Int {
         val dm = appContext.resources.displayMetrics
         val screenH = dm.heightPixels
@@ -46,6 +42,17 @@ class Prefs(context: Context) {
         val maxPx = (330 * dm.density).toInt()
         return px.coerceIn(minPx, maxPx)
     }
+
+    // BARU: sensitivitas sentuhan tombol
+    // 0 = biasa (ketuk penuh), 1 = cepat (ketik saat disentuh), 2 = super cepat (geser pun ikut)
+    var touchSensitivity: Int
+        get() = sp.getInt("touch_sensitivity", 1)
+        set(v) = sp.edit().putInt("touch_sensitivity", v.coerceIn(0, 2)).apply()
+
+    // BARU: spasi membetulkan kata otomatis
+    var spaceAutoFix: Boolean
+        get() = sp.getBoolean("space_autofix", true)
+        set(v) = sp.edit().putBoolean("space_autofix", v).apply()
 
     var textSizeSp: Int
         get() = sp.getInt("text_size", 18)
@@ -87,7 +94,6 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("two_finger_mode", false)
         set(v) = sp.edit().putBoolean("two_finger_mode", v).apply()
 
-    // Sensitivitas mikrofon: 0=Rendah 1=Sedang 2=Tinggi
     var micSensitivity: Int
         get() = sp.getInt("mic_sensitivity", 1)
         set(v) = sp.edit().putInt("mic_sensitivity", v.coerceIn(0, 2)).apply()
