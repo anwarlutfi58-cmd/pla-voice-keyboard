@@ -103,7 +103,8 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
 
     override fun onCreateInputView(): View {
         try {
-            val h = dp(prefs.keyboardHeightDp)
+            // PERUBAHAN: tinggi mengikuti layar, setara Gboard
+            val h = prefs.keyboardHeightPx()
             val root = layoutInflater.inflate(R.layout.keyboard_view, null) as KeyboardRootLayout
             root.forcedHeightPx = h
             rootView = root
@@ -143,7 +144,6 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         super.onStartInput(attribute, restarting)
         currentPackage = attribute?.packageName
 
-        // PERBAIKAN: deteksi kolom sandi dengan cek bit variasi (bukan ==)
         val variation = (attribute?.inputType ?: 0) and InputType.TYPE_MASK_VARIATION
         isPasswordField = variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
                 variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
@@ -300,7 +300,6 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         btnSpace.setOnLongClickListener { switchPanel(Panel.VOICE); true }
         row.addView(btnSpace)
         if (prefs.showCommaDot) row.addView(createButton(".", prefs.textSizeSp + 4f, 1f) { commitPlain(".") })
-        // PERBAIKAN: Enter menjalankan aksi editor (Kirim/Cari/Selesai) bila ada
         if (prefs.showEnterBtn) row.addView(createButton(getString(R.string.btn_enter), prefs.textSizeSp + 2f, 1.5f) { performEnter() })
         return row
     }
@@ -424,7 +423,6 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
-            // PERBAIKAN: sensitivitas mikrofon sekarang benar-benar dipakai
             val (pause, complete) = when (prefs.micSensitivity) {
                 0 -> 2500L to 1500L   // Rendah: tahan jeda lama
                 2 -> 600L to 300L     // Tinggi: cepat putus
