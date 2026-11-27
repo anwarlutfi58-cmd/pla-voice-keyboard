@@ -19,11 +19,11 @@ class Prefs(context: Context) {
 
     var keyboardHeightDp: Int
         get() = sp.getInt("kb_h_dp", 480)
-        set(v) = sp.edit().putInt("kb_h_dp", v.coerceIn(350, 650)).apply()
+        set(v) = sp.edit().putInt("kb_h_dp", v.coerceIn(300, 700)).apply()
 
     var textSizeSp: Int
         get() = sp.getInt("text_size", 18)
-        set(v) = sp.edit().putInt("text_size", v).apply()
+        set(v) = sp.edit().putInt("text_size", v.coerceIn(12, 30)).apply()
 
     var showNumberRow: Boolean
         get() = sp.getBoolean("num_row", false)
@@ -55,13 +55,13 @@ class Prefs(context: Context) {
 
     var vibrateDurationMs: Int
         get() = sp.getInt("vibrate_duration", 25)
-        set(v) = sp.edit().putInt("vibrate_duration", v).apply()
+        set(v) = sp.edit().putInt("vibrate_duration", v.coerceIn(5, 200)).apply()
 
     var twoFingerMode: Boolean
         get() = sp.getBoolean("two_finger_mode", false)
         set(v) = sp.edit().putBoolean("two_finger_mode", v).apply()
 
-    // BARU: sensitivitas mikrofon 0=Rendah 1=Sedang 2=Tinggi
+    // Sensitivitas mikrofon: 0=Rendah 1=Sedang 2=Tinggi
     var micSensitivity: Int
         get() = sp.getInt("mic_sensitivity", 1)
         set(v) = sp.edit().putInt("mic_sensitivity", v.coerceIn(0, 2)).apply()
