@@ -3,6 +3,7 @@ package com.pla.voice.data
 import android.content.Context
 import androidx.core.content.ContextCompat
 import com.pla.voice.R
+import org.json.JSONArray
 
 class Prefs(context: Context) {
 
@@ -37,7 +38,6 @@ class Prefs(context: Context) {
             "large" -> 0.39f
             else -> 0.34f
         }
-        // Sedikit lebih tinggi untuk memberi ruang baris saran kata
         val px = (screenH * ratio).toInt() + (40 * dm.density).toInt()
         val minPx = (250 * dm.density).toInt()
         val maxPx = (360 * dm.density).toInt()
@@ -52,15 +52,35 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("space_autofix", true)
         set(v) = sp.edit().putBoolean("space_autofix", v).apply()
 
-    // BARU: baris saran kata
     var showSuggestions: Boolean
         get() = sp.getBoolean("show_suggestions", true)
         set(v) = sp.edit().putBoolean("show_suggestions", v).apply()
 
-    // BARU: ketuk dua kali untuk tombol atas (saran, emoji, tab)
     var doubleTapTop: Boolean
         get() = sp.getBoolean("double_tap_top", true)
         set(v) = sp.edit().putBoolean("double_tap_top", v).apply()
+
+    // BARU: terjemahkan ketikan otomatis (cerdas, tanpa perlu titik/enter)
+    var translateTyping: Boolean
+        get() = sp.getBoolean("translate_typing", false)
+        set(v) = sp.edit().putBoolean("translate_typing", v).apply()
+
+    // BARU: emoji yang sering dipakai (ala WhatsApp)
+    fun recentEmojis(): List<String> {
+        return try {
+            val arr = JSONArray(sp.getString("recent_emojis", "[]") ?: "[]")
+            (0 until arr.length()).map { arr.getString(it) }
+        } catch (_: Exception) { emptyList() }
+    }
+
+    fun addRecentEmoji(emoji: String) {
+        val list = recentEmojis().toMutableList()
+        list.remove(emoji)
+        list.add(0, emoji)
+        val arr = JSONArray()
+        list.take(24).forEach { arr.put(it) }
+        sp.edit().putString("recent_emojis", arr.toString()).apply()
+    }
 
     var textSizeSp: Int
         get() = sp.getInt("text_size", 18)
@@ -98,7 +118,6 @@ class Prefs(context: Context) {
         get() = sp.getInt("vibrate_duration", 25)
         set(v) = sp.edit().putInt("vibrate_duration", v.coerceIn(5, 200)).apply()
 
-    // Mode 2 jari DINONAKTIFKAN permanen (diganti ketuk dua kali)
     var twoFingerMode: Boolean
         get() = false
         set(_) {}
