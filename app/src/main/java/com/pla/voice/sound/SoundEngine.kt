@@ -23,7 +23,7 @@ object SoundEngine {
 
     private var soundPool: SoundPool? = null
     private var loadedId: Int = -1
-    private var currentStyle: String = ""
+    var currentStyle: String = ""
     private var initialized = false
 
     fun init(context: Context) {
@@ -45,7 +45,7 @@ object SoundEngine {
         currentStyle = styleId
 
         if (styleId == "default") {
-            loadedId = -2 // tanda pakai AudioManager bawaan
+            loadedId = -2
             return
         }
 
@@ -66,7 +66,7 @@ object SoundEngine {
 
     fun play(volume01: Float) {
         if (volume01 <= 0f) return
-        if (loadedId == -2) return // default handled by AudioManager in TwoFingerButton
+        if (loadedId == -2) return
         if (loadedId < 0) return
         soundPool?.play(loadedId, volume01, volume01, 1, 0, 1f)
     }
@@ -81,8 +81,6 @@ object SoundEngine {
         initialized = false
     }
 
-    // ===== GENERATOR SUARA PROSEDURAL =====
-
     private const val SR = 22050
 
     private fun generateSamples(style: String): ShortArray {
@@ -96,8 +94,8 @@ object SoundEngine {
             else -> genSoft()
         }
         val peak = floats.maxOfOrNull { abs(it) } ?: 1f
-        return floats.map { 
-            ((it / peak * 0.9f) * 32767f).toInt().coerceIn(-32768, 32767).toShort() 
+        return floats.map {
+            ((it / peak * 0.9f) * 32767f).toInt().coerceIn(-32768, 32767).toShort()
         }.toShortArray()
     }
 
