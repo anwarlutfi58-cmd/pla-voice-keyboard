@@ -12,6 +12,7 @@
     <string name="cd_tab_emoji">Tab emoji</string>
     <string name="cd_tab_voice">Tab rekam suara</string>
     <string name="cd_tab_settings">Tab pengaturan</string>
+    <string name="cd_doubletap_hint">Ketuk sekali lagi untuk memilih</string>
 
     <string name="btn_shift">⇧</string>
     <string name="btn_backspace">⌫</string>
@@ -44,56 +45,4 @@
     <string name="settings_theme_color">Warna Tombol Keyboard</string>
     <string name="settings_height">Tinggi Keyboard</string>
     <string name="settings_text_size">Ukuran Huruf</string>
-    <string name="settings_show_number">Tampilkan Baris Angka</string>
-    <string name="settings_show_tab_bar">Tampilkan Menu Tab Atas</string>
-    <string name="settings_show_enter">Tampilkan Tombol Enter</string>
-    <string name="settings_show_comma_dot">Tampilkan Tombol Koma &amp; Titik</string>
-
-    <string name="cat_suara_getar">Suara &amp; Getaran</string>
-    <string name="settings_sound">Suara Ketukan</string>
-    <string name="settings_sound_volume">Volume Suara Ketukan</string>
-    <string name="settings_vibrate">Getaran Ketukan</string>
-    <string name="settings_vibrate_duration">Durasi Getaran</string>
-    <string name="vib_short">Pendek (10ms)</string>
-    <string name="vib_medium">Sedang (25ms)</string>
-    <string name="vib_long">Panjang (50ms)</string>
-
-    <string name="cat_aksesibilitas">Aksesibilitas</string>
-    <string name="settings_two_finger">Mode 2 Sentuhan (Wajib 2 Jari)</string>
-    <string name="settings_sensitivity">Sensitivitas Mikrofon</string>
-    <string name="settings_delete_mode">Aksi Tombol Hapus (⌫)</string>
-    <string name="delete_mode_char">Per karakter</string>
-    <string name="delete_mode_word">Per kata</string>
-    <string name="delete_mode_paragraph">Per paragraf</string>
-    <string name="settings_touch_sensitivity">Sensitivitas Sentuhan Tombol</string>
-    <string name="touch_sens_slow">Biasa (ketuk penuh)</string>
-    <string name="touch_sens_normal">Cepat (langsung saat disentuh)</string>
-    <string name="touch_sens_fast">Super cepat (sentuh + geser)</string>
-
-    <string name="cat_cerdas">Cerdas &amp; Terjemahan</string>
-    <string name="settings_auto_emoji">Emoji otomatis dari ucapan</string>
-    <string name="settings_auto_punct">Tanda baca otomatis</string>
-    <string name="settings_translate">Terjemahan otomatis</string>
-    <string name="settings_target_lang">Bahasa tujuan terjemahan</string>
-    <string name="settings_space_fix">Spasi membetulkan kata otomatis</string>
-
-    <string name="main_title">PLA Voice Keyboard</string>
-    <string name="step_1_title">Langkah 1: Aktifkan Keyboard</string>
-    <string name="step_1_desc">Buka pengaturan sistem dan pilih PLA Voice Keyboard.</string>
-    <string name="step_1_btn">Buka Setelan Keyboard</string>
-    <string name="step_1_pick">Pilih Keyboard Aktif</string>
-    <string name="step_2_title">Langkah 2: Izin Mikrofon</string>
-    <string name="step_2_desc">Aplikasi butuh izin mikrofon agar fitur suara berfungsi.</string>
-    <string name="step_2_btn">Minta Izin Mikrofon</string>
-    <string name="step_2_granted">Izin mikrofon: Diberikan</string>
-    <string name="step_2_denied">Izin mikrofon: Belum Diberikan</string>
-    <string name="btn_finish_setup">Selesai &amp; Lanjut ke Pengaturan</string>
-    <string name="btn_back_setup">Kembali ke Panduan Awal</string>
-
-    <string name="open_history">Riwayat Rekaman</string>
-    <string name="history_title">Riwayat Rekaman</string>
-    <string name="history_empty">Belum ada riwayat.</string>
-    <string name="history_copied">Teks disalin ke clipboard</string>
-    <string name="history_question_badge">PERTANYAAN</string>
-    <string name="history_translated_badge">TERJEMAH</string>
-</resources>
+    <string name="settings_show_number">Tampilkan Baris
