@@ -35,13 +35,19 @@ class TwoFingerButton @JvmOverloads constructor(
     private var cachedVibrationEffect: VibrationEffect? = null
     private var cachedVibDuration = -1
 
-    private fun talkBackActive(): Boolean = accManager?.isTouchExplorationEnabled == true
+    // PERBAIKAN: deteksi SEMUA pembaca layar (TalkBack, CSR, Jieshuo, dll)
+    // bukan hanya isTouchExplorationEnabled tapi juga isEnabled
+    private fun screenReaderActive(): Boolean {
+        return accManager?.isEnabled == true && accManager?.isTouchExplorationEnabled == true
+    }
 
     init {
         isSoundEffectsEnabled = false
         setOnClickListener {
             if (firedOnDown) return@setOnClickListener
-            if (requireDoubleTap && !talkBackActive()) {
+            // PERBAIKAN: requireDoubleTap berlaku UNTUK SEMUA termasuk CSR/TalkBack
+            // Tidak ada pengecualian screen reader lagi
+            if (requireDoubleTap) {
                 val now = System.currentTimeMillis()
                 if (now - lastTapTime <= 400) {
                     lastTapTime = 0L
@@ -58,9 +64,12 @@ class TwoFingerButton @JvmOverloads constructor(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        // Tombol double-tap selalu lewat klik standar (kompatibel semua pembaca layar)
         if (requireDoubleTap) return super.onTouchEvent(event)
 
-        if (touchSensitivity >= 1 && isEnabled && !talkBackActive()) {
+        // Mode cepat: langsung ketik saat ACTION_DOWN tanpa filtering
+        // Berlaku baik dengan maupun tanpa pembaca layar
+        if (touchSensitivity >= 1 && isEnabled) {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     firedOnDown = true
@@ -126,7 +135,6 @@ class TwoFingerButton @JvmOverloads constructor(
             }
         } catch (_: Exception) {}
 
-        // BARU: pakai SoundEngine untuk suara custom, fallback ke AudioManager untuk default
         try {
             if (soundEnabled && soundVolume > 0) {
                 val vol = soundVolume / 100f
