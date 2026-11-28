@@ -25,6 +25,7 @@ object SoundEngine {
     private var loadedId: Int = -1
     var currentStyle: String = ""
     private var initialized = false
+    private var isReady = false
 
     fun init(context: Context) {
         if (initialized) return
@@ -36,16 +37,24 @@ object SoundEngine {
             .setMaxStreams(4)
             .setAudioAttributes(attrs)
             .build()
+        // PERBAIKAN: tandai siap hanya setelah load selesai
+        soundPool?.setOnLoadCompleteListener { _, sampleId, status ->
+            if (status == 0 && sampleId == loadedId) {
+                isReady = true
+            }
+        }
         initialized = true
     }
 
     fun loadStyle(context: Context, styleId: String) {
         if (!initialized) init(context)
-        if (styleId == currentStyle && loadedId != -1) return
+        if (styleId == currentStyle && (loadedId != -1 || styleId == "default")) return
         currentStyle = styleId
+        isReady = false
 
         if (styleId == "default") {
             loadedId = -2
+            isReady = true
             return
         }
 
@@ -61,13 +70,14 @@ object SoundEngine {
 
         soundPool?.let { pool ->
             loadedId = pool.load(file.absolutePath, 1)
+            // isReady akan di-set true oleh OnLoadCompleteListener
         }
     }
 
     fun play(volume01: Float) {
         if (volume01 <= 0f) return
         if (loadedId == -2) return
-        if (loadedId < 0) return
+        if (loadedId < 0 || !isReady) return
         soundPool?.play(loadedId, volume01, volume01, 1, 0, 1f)
     }
 
@@ -79,6 +89,7 @@ object SoundEngine {
         loadedId = -1
         currentStyle = ""
         initialized = false
+        isReady = false
     }
 
     private const val SR = 22050
