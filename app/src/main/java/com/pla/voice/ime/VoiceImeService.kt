@@ -144,6 +144,8 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         }
     }
 
+    // PERBAIKAN: symbolPage hanya reset saat keyboard BENAR-BENAR DITUTUP lalu dibuka lagi
+    // Bukan saat pindah kolom teks dalam aplikasi yang sama (restarting = true)
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
         currentPackage = attribute?.packageName
@@ -151,7 +153,11 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         isPasswordField = variation == InputType.TYPE_TEXT_VARIATION_PASSWORD || variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD || variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD || variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
         btnMic?.isEnabled = !isPasswordField
         if (isRecording && isPasswordField) { releaseRecognizer(); abandonAudioFocus(); isRecording = false; btnMic?.text = getString(R.string.btn_record) }
-        if (!restarting) switchPanel(Panel.QWERTY, announce = false)
+        // Hanya reset ke huruf kalau BUKAN restart (keyboard benar-benar baru dibuka)
+        if (!restarting) {
+            symbolPage = 0
+            switchPanel(Panel.QWERTY, announce = false)
+        }
         tvStatus?.text = if (isPasswordField) getString(R.string.status_password) else getString(R.string.status_idle)
     }
 
@@ -159,6 +165,8 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         super.onFinishInputView(finishingInput)
         mainHandler.removeCallbacks(idleTranslateRunnable); releaseRecognizer(); abandonAudioFocus()
         isRecording = false; btnMic?.text = getString(R.string.btn_record)
+        // Simpan posisi simbol saat ini agar tetap saat dibuka lagi dalam sesi yang sama
+        // Reset hanya terjadi di onStartInput(!restarting)
     }
 
     override fun onDestroy() {
@@ -280,9 +288,18 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         if (sideSpacerWeight > 0f) row.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, sideSpacerWeight) }); return row
     }
 
+    // PERBAIKAN: TIDAK auto-return ke ABC setelah ketik simbol
+    // Tetap di mode simbol sampai pengguna tekan tombol ABC sendiri
+    // atau keyboard ditutup lalu dibuka lagi (onStartInput !restarting)
     private fun typeChar(label: String) {
-        if (symbolPage == 0) { val text = if (prefs.uppercase) label.uppercase() else label; commitPlain(text); if (prefs.uppercase) { prefs.uppercase = false; refreshLetterLabels() } }
-        else { commitPlain(label); if (prefs.autoReturnAbc) { symbolPage = 0; buildQwerty(); rootView?.announceForAccessibility("Kembali ke mode huruf") } }
+        if (symbolPage == 0) {
+            val text = if (prefs.uppercase) label.uppercase() else label
+            commitPlain(text)
+            if (prefs.uppercase) { prefs.uppercase = false; refreshLetterLabels() }
+        } else {
+            commitPlain(label)
+            // Tidak lagi auto-return, tetap di halaman simbol yang sama
+        }
         noteTyped()
     }
 
