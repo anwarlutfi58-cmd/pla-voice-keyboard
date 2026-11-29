@@ -62,6 +62,7 @@
                     <Switch android:id="@+id/swShowTabBar" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_show_tab_bar" android:textColor="@color/text_primary"/>
                     <Switch android:id="@+id/swShowEnter" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_show_enter" android:textColor="@color/text_primary"/>
                     <Switch android:id="@+id/swShowCommaDot" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_show_comma_dot" android:textColor="@color/text_primary"/>
+                    <Switch android:id="@+id/swAutoReturnAbc" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_auto_return_abc" android:textColor="@color/text_primary"/>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -119,7 +120,10 @@
                     <Switch android:id="@+id/swTranslate" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_translate" android:textColor="@color/text_primary"/>
                     <Switch android:id="@+id/swTranslateTyping" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_translate_typing" android:textColor="@color/text_primary"/>
 
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_target_lang" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_source_lang" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
+                    <Spinner android:id="@+id/spSourceLang" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary" android:layout_marginBottom="8dp"/>
+
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_target_lang" android:textColor="@color/text_secondary"/>
                     <Spinner android:id="@+id/spTargetLang" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary"/>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
