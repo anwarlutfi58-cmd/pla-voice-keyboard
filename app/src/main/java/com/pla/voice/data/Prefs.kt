@@ -52,10 +52,6 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("space_autofix", true)
         set(v) = sp.edit().putBoolean("space_autofix", v).apply()
 
-    var showSuggestions: Boolean
-        get() = sp.getBoolean("show_suggestions", true)
-        set(v) = sp.edit().putBoolean("show_suggestions", v).apply()
-
     var doubleTapTop: Boolean
         get() = sp.getBoolean("double_tap_top", true)
         set(v) = sp.edit().putBoolean("double_tap_top", v).apply()
@@ -64,10 +60,14 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("translate_typing", false)
         set(v) = sp.edit().putBoolean("translate_typing", v).apply()
 
-    // BARU: pilihan jenis suara ketikan
     var soundStyle: String
         get() = sp.getString("sound_style", "default") ?: "default"
         set(v) = sp.edit().putString("sound_style", v).apply()
+
+    // BARU: auto-kembali ke ABC setelah ketik simbol
+    var autoReturnAbc: Boolean
+        get() = sp.getBoolean("auto_return_abc", true)
+        set(v) = sp.edit().putBoolean("auto_return_abc", v).apply()
 
     fun recentEmojis(): List<String> {
         return try {
