@@ -32,7 +32,6 @@ class MainActivity : AppCompatActivity() {
         setContentView(b.root)
         prefs = Prefs(this)
 
-        // Inisialisasi SoundEngine & muat suara yang dipilih
         SoundEngine.init(this)
         SoundEngine.loadStyle(this, prefs.soundStyle)
 
@@ -104,7 +103,6 @@ class MainActivity : AppCompatActivity() {
             override fun onStopTrackingTouch(p0: SeekBar?) { sendRefreshBroadcast() }
         })
 
-        // BARU: dropdown pilih jenis suara
         val soundLabels = SoundEngine.styles.map { it.label }
         val soundIds = SoundEngine.styles.map { it.id }
         b.spSoundStyle.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, soundLabels)
@@ -170,8 +168,21 @@ class MainActivity : AppCompatActivity() {
         b.swTranslateTyping.isChecked = prefs.translateTyping
         b.swTranslateTyping.setOnCheckedChangeListener { _, v -> prefs.translateTyping = v; sendRefreshBroadcast() }
 
+        // BARU: auto-kembali ke ABC setelah ketik simbol
+        b.swAutoReturnAbc.isChecked = prefs.autoReturnAbc
+        b.swAutoReturnAbc.setOnCheckedChangeListener { _, v -> prefs.autoReturnAbc = v; sendRefreshBroadcast() }
+
+        // BARU: pilihan bahasa sumber untuk terjemahan
         val langs = TranslationManager.languages
         val labels = langs.map { "${it.second} (${it.first})" }
+
+        b.spSourceLang.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
+        b.spSourceLang.setSelection(langs.indexOfFirst { it.first == prefs.sourceLang }.coerceAtLeast(0))
+        b.spSourceLang.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p2: Long) { prefs.sourceLang = langs[pos].first; sendRefreshBroadcast() }
+            override fun onNothingSelected(p0: AdapterView<*>?) {}
+        }
+
         b.spTargetLang.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
         b.spTargetLang.setSelection(langs.indexOfFirst { it.first == prefs.targetLang }.coerceAtLeast(0))
         b.spTargetLang.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
