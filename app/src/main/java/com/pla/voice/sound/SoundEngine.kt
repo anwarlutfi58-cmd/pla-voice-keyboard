@@ -37,7 +37,6 @@ object SoundEngine {
             .setMaxStreams(4)
             .setAudioAttributes(attrs)
             .build()
-        // PERBAIKAN: tandai siap hanya setelah load selesai
         soundPool?.setOnLoadCompleteListener { _, sampleId, status ->
             if (status == 0 && sampleId == loadedId) {
                 isReady = true
@@ -60,17 +59,16 @@ object SoundEngine {
 
         val dir = File(context.applicationContext.filesDir, "sounds")
         if (!dir.exists()) dir.mkdirs()
-        val file = File(dir, "$styleId.raw")
+        // PERBAIKAN: simpan sebagai WAV (dengan header), bukan RAW PCM
+        val file = File(dir, "$styleId.wav")
 
         if (!file.exists()) {
             val samples = generateSamples(styleId)
-            val bytes = samplesToRaw(samples)
-            FileOutputStream(file).use { it.write(bytes) }
+            writeWav(file, samples)
         }
 
         soundPool?.let { pool ->
             loadedId = pool.load(file.absolutePath, 1)
-            // isReady akan di-set true oleh OnLoadCompleteListener
         }
     }
 
@@ -94,6 +92,42 @@ object SoundEngine {
 
     private const val SR = 22050
 
+    // PERBAIKAN: tulis WAV lengkap dengan header agar SoundPool bisa baca
+    private fun writeWav(file: File, samples: ShortArray) {
+        val dataSize = samples.size * 2
+        val totalSize = 36 + dataSize
+        FileOutputStream(file).use { out ->
+            // RIFF header
+            out.write("RIFF".toByteArray())
+            out.write(intToLE(totalSize))
+            out.write("WAVE".toByteArray())
+            // fmt chunk
+            out.write("fmt ".toByteArray())
+            out.write(intToLE(16))           // chunk size
+            out.write(shortToLE(1))          // PCM format
+            out.write(shortToLE(1))          // mono
+            out.write(intToLE(SR))           // sample rate
+            out.write(intToLE(SR * 2))       // byte rate
+            out.write(shortToLE(2))          // block align
+            out.write(shortToLE(16))         // bits per sample
+            // data chunk
+            out.write("data".toByteArray())
+            out.write(intToLE(dataSize))
+            for (s in samples) {
+                out.write(shortToLE(s.toInt()))
+            }
+        }
+    }
+
+    private fun intToLE(v: Int): ByteArray = byteArrayOf(
+        (v and 0xFF).toByte(), ((v shr 8) and 0xFF).toByte(),
+        ((v shr 16) and 0xFF).toByte(), ((v shr 24) and 0xFF).toByte()
+    )
+
+    private fun shortToLE(v: Int): ByteArray = byteArrayOf(
+        (v and 0xFF).toByte(), ((v shr 8) and 0xFF).toByte()
+    )
+
     private fun generateSamples(style: String): ShortArray {
         val floats = when (style) {
             "mechanical" -> genMechanical()
@@ -108,16 +142,6 @@ object SoundEngine {
         return floats.map {
             ((it / peak * 0.9f) * 32767f).toInt().coerceIn(-32768, 32767).toShort()
         }.toShortArray()
-    }
-
-    private fun samplesToRaw(samples: ShortArray): ByteArray {
-        val buf = ByteArray(samples.size * 2)
-        for (i in samples.indices) {
-            val s = samples[i]
-            buf[i * 2] = (s.toInt() and 0xFF).toByte()
-            buf[i * 2 + 1] = ((s.toInt() shr 8) and 0xFF).toByte()
-        }
-        return buf
     }
 
     private fun genMechanical(): FloatArray {
