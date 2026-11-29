@@ -7,7 +7,6 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.util.AttributeSet
 import android.view.MotionEvent
-import android.view.accessibility.AccessibilityManager
 import androidx.appcompat.widget.AppCompatButton
 import com.pla.voice.sound.SoundEngine
 
@@ -25,7 +24,6 @@ class TwoFingerButton @JvmOverloads constructor(
 
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     private val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-    private val accManager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
 
     private var firedOnDown = false
     private var lastTapTime = 0L
@@ -34,9 +32,14 @@ class TwoFingerButton @JvmOverloads constructor(
 
     init {
         isSoundEffectsEnabled = false
-        // PERBAIKAN: hilangkan touch slop bawaan Android agar sentuhan ringan langsung terdeteksi
+        isHapticFeedbackEnabled = false
         isClickable = true
         isFocusable = false
+        isLongClickable = false
+        stateListAnimator = null
+        // PERBAIKAN: hilangkan background ripple yang menambah latency
+        background = null
+
         setOnClickListener {
             if (firedOnDown) return@setOnClickListener
             if (requireDoubleTap) {
@@ -47,11 +50,11 @@ class TwoFingerButton @JvmOverloads constructor(
         }
     }
 
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (requireDoubleTap) return super.onTouchEvent(event)
+    // PERBAIKAN UTAMA: intercept di dispatchTouchEvent (lebih awal dari onTouchEvent)
+    // Ini melewati SEMUA pemrosesan internal AppCompatButton
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (requireDoubleTap) return super.dispatchTouchEvent(event)
 
-        // PERBAIKAN: mode cepat berlaku UNIVERSAL, tanpa pengecualian screen reader
-        // Langsung proses ACTION_DOWN tanpa menunggu klik standar
         if (touchSensitivity >= 1 && isEnabled) {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -64,7 +67,9 @@ class TwoFingerButton @JvmOverloads constructor(
                     val inside = event.x >= 0 && event.x <= width && event.y >= 0 && event.y <= height
                     if (!inside) {
                         isPressed = false
-                        if (touchSensitivity >= 2) { (parent as? GestureContainer)?.dispatchSlide(event, this) }
+                        if (touchSensitivity >= 2) {
+                            (parent as? GestureContainer)?.dispatchSlide(event, this)
+                        }
                     }
                     return true
                 }
@@ -75,22 +80,48 @@ class TwoFingerButton @JvmOverloads constructor(
                 }
             }
         }
+        return super.dispatchTouchEvent(event)
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        // Untuk mode cepat, semua sudah ditangani di dispatchTouchEvent
+        if (touchSensitivity >= 1 && !requireDoubleTap && isEnabled) return true
         return super.onTouchEvent(event)
     }
 
     fun fireFromSlide() {
         if (!isEnabled || requireDoubleTap) return
-        firedOnDown = true; isPressed = true; eksekusiAksi()
+        firedOnDown = true
+        isPressed = true
+        eksekusiAksi()
     }
 
     private fun getarPendek() {
-        try { if (vibrator != null && vibrator.hasVibrator()) { if (Build.VERSION.SDK_INT >= 26) { vibrator.vibrate(VibrationEffect.createOneShot(8, VibrationEffect.DEFAULT_AMPLITUDE)) } else { @Suppress("DEPRECATION") vibrator.vibrate(8) } } } catch (_: Exception) {}
+        try {
+            if (vibrator != null && vibrator.hasVibrator()) {
+                if (Build.VERSION.SDK_INT >= 26) { vibrator.vibrate(VibrationEffect.createOneShot(8, VibrationEffect.DEFAULT_AMPLITUDE)) }
+                else { @Suppress("DEPRECATION") vibrator.vibrate(8) }
+            }
+        } catch (_: Exception) {}
     }
 
     private fun eksekusiAksi() {
         if (!isEnabled) return
-        try { if (vibrateEnabled && vibrator != null && vibrator.hasVibrator()) { if (Build.VERSION.SDK_INT >= 26) { if (cachedVibDuration != vibrateDuration) { cachedVibrationEffect = VibrationEffect.createOneShot(vibrateDuration.toLong(), VibrationEffect.DEFAULT_AMPLITUDE); cachedVibDuration = vibrateDuration }; cachedVibrationEffect?.let { vibrator.vibrate(it) } } else { @Suppress("DEPRECATION") vibrator.vibrate(vibrateDuration.toLong()) } } } catch (_: Exception) {}
-        try { if (soundEnabled && soundVolume > 0) { val vol = soundVolume / 100f; if (SoundEngine.isCustomStyle(SoundEngine.currentStyle)) { SoundEngine.play(vol) } else { audioManager?.playSoundEffect(AudioManager.FX_KEY_CLICK, vol) } } } catch (_: Exception) {}
+        try {
+            if (vibrateEnabled && vibrator != null && vibrator.hasVibrator()) {
+                if (Build.VERSION.SDK_INT >= 26) {
+                    if (cachedVibDuration != vibrateDuration) { cachedVibrationEffect = VibrationEffect.createOneShot(vibrateDuration.toLong(), VibrationEffect.DEFAULT_AMPLITUDE); cachedVibDuration = vibrateDuration }
+                    cachedVibrationEffect?.let { vibrator.vibrate(it) }
+                } else { @Suppress("DEPRECATION") vibrator.vibrate(vibrateDuration.toLong()) }
+            }
+        } catch (_: Exception) {}
+        try {
+            if (soundEnabled && soundVolume > 0) {
+                val vol = soundVolume / 100f
+                if (SoundEngine.isCustomStyle(SoundEngine.currentStyle)) { SoundEngine.play(vol) }
+                else { audioManager?.playSoundEffect(AudioManager.FX_KEY_CLICK, vol) }
+            }
+        } catch (_: Exception) {}
         onActionClick?.invoke()
     }
 }
