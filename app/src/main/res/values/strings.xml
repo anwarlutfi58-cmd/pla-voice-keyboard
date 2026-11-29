@@ -56,6 +56,7 @@
     <string name="settings_show_tab_bar">Tampilkan Menu Tab Atas</string>
     <string name="settings_show_enter">Tampilkan Tombol Enter</string>
     <string name="settings_show_comma_dot">Tampilkan Tombol Koma &amp; Titik</string>
+    <string name="settings_auto_return_abc">Otomatis kembali ke huruf setelah ketik simbol</string>
 
     <string name="cat_suara_getar">Suara &amp; Getaran</string>
     <string name="settings_sound">Suara Ketukan</string>
@@ -84,6 +85,7 @@
     <string name="settings_auto_punct">Tanda baca otomatis</string>
     <string name="settings_translate">Terjemahan otomatis (suara)</string>
     <string name="settings_translate_typing">Terjemahkan ketikan (otomatis saat jeda)</string>
+    <string name="settings_source_lang">Bahasa yang kamu ketik</string>
     <string name="settings_target_lang">Bahasa tujuan terjemahan</string>
     <string name="settings_space_fix">Spasi membetulkan kata otomatis</string>
 
