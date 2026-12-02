@@ -20,6 +20,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.text.InputType
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -58,6 +59,16 @@ import java.io.File
 class VoiceImeService : InputMethodService(), RecognitionListener {
 
     private enum class Panel { QWERTY, EMOJI, VOICE, SUGGEST, SETTINGS }
+
+    private companion object {
+        // RONDE 15: jumlah slot baris berbobot pada rangka panel di
+        // qwertyContainer — ditegakkan assemblePanel() untuk SEMUA
+        // panel selayar penuh (huruf, tanda baca 1, tanda baca 2,
+        // papan angka), supaya posisi baris bawah tidak bergantung
+        // pada hitungan tangan tiap cabang pembangunan panel.
+        const val PANEL_ROW_SLOTS = 5
+    }
+
     private var symbolPage = 0
     private lateinit var prefs: Prefs
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -296,6 +307,14 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         btnDelScopePara = root.findViewById(R.id.btnDelScopePara); btnDelScopeAll = root.findViewById(R.id.btnDelScopeAll)
         btnVoiceDelete = root.findViewById(R.id.btnVoiceDelete)
         qwertyContainer = root.findViewById(R.id.qwertyContainer); emojiContainer = root.findViewById(R.id.emojiContainer)
+        // RONDE 15 (perintah Lutfi): jangkar bawah lapis kedua untuk
+        // wadah panel — isi selalu menempel ke DASAR wadah. Gravity
+        // XML bawaan LinearLayout adalah TOP; dengan gravity BOTTOM,
+        // bila total isi suatu saat kurang dari tinggi wadah, celahnya
+        // terkumpul di ATAS dan baris bawah (berisi spasi) tidak ikut
+        // terangkat. Rangka berbobot assemblePanel() tetap penjamin
+        // utamanya; ini lapisan penegasnya.
+        qwertyContainer?.gravity = Gravity.BOTTOM
         emojiCategoryRow = root.findViewById(R.id.emojiCategoryRow); emojiScroll = root.findViewById(R.id.emojiScroll)
         suggestContainer = root.findViewById(R.id.suggestContainer); tvSuggestInfo = root.findViewById(R.id.tvSuggestInfo)
         btnModeEmoji = root.findViewById(R.id.btnModeEmoji)
@@ -532,52 +551,127 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
 
     private fun buildQwerty() {
         val container = qwertyContainer ?: return; container.removeAllViews(); letterButtons.clear(); backspaceButtons.clear()
-        // PERBAIKAN TINGGI: slot baris atas SELALU disediakan. Halaman huruf
-        // dan semua halaman simbol kini sama-sama 5 baris (slot atas + 3 baris
-        // isi + baris bawah), jadi tinggi tombol tidak berubah dan baris
-        // bawah tidak melonjak saat membuka tanda baca. Di halaman simbol,
-        // baris simbol pertama menempati slot atas sehingga numberRow GONE;
-        // di halaman huruf tanpa baris angka, slotnya INVISIBLE (dikosongkan,
-        // bukan dihilangkan).
+        // PERBAIKAN TINGGI (dipertahankan): slot baris atas selalu
+        // disediakan lewat numberRow. Di halaman huruf ia berisi baris
+        // angka (VISIBLE) atau dikosongkan (INVISIBLE — slotnya tetap
+        // ada, tidak dihilangkan); di halaman tanda baca dan papan
+        // angka ia GONE dan tempat slotnya diambil baris isi pertama.
+        // Penjangkaran baris bawahnya sendiri TIDAK lagi diserahkan ke
+        // hitungan tangan tiap cabang di bawah ini: semua panel —
+        // huruf, tanda baca, papan angka — dirakit oleh
+        // assemblePanel() yang menegakkan rangka yang sama (ronde 15).
         numberRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f); visibility = when { numericPadActive -> View.GONE; symbolPage != 0 -> View.GONE; prefs.showNumberRow -> View.VISIBLE; else -> View.INVISIBLE } }
         for (n in listOf("1","2","3","4","5","6","7","8","9","0")) numberRow?.addView(createButton(n, prefs.textSizeSp.toFloat(), 1f) { typeChar(n) })
         container.addView(numberRow)
-        // RONDE 14: papan angka-saja untuk kolom angka/PIN — 3 baris
-        // digit + baris ke-4 + baris bawah = 5 slot baris, sama
-        // seperti panel lain, jadi tinggi keyboard tidak berubah.
-        if (numericPadActive) {
-            buildNumberPad(container)
-            container.addView(createNumberPadBottomRow()); refreshLetterLabels(); refreshBackspaceDescription(); applyPerKeyColors()
-            return
-        }
-        when (symbolPage) {
-            0 -> { container.addView(createKeyRow(listOf("q","w","e","r","t","y","u","i","o","p"))); container.addView(createKeyRow(listOf("a","s","d","f","g","h","j","k","l"), 0.5f)); container.addView(createKeyRow(listOf("SHIFT","z","x","c","v","b","n","m","BACKSPACE"))) }
+        val contentRows = mutableListOf<View>()
+        val bottomRow: View = if (numericPadActive) {
+            // RONDE 14: papan angka-saja untuk kolom angka/PIN —
+            // 3 baris digit + baris ke-4, baris bawahnya khusus papan
+            // angka (pengalih tanda baca + enter lebar, tanpa spasi).
+            contentRows.addAll(buildNumberPadRows())
+            createNumberPadBottomRow()
+        } else when (symbolPage) {
+            0 -> {
+                contentRows.add(createKeyRow(listOf("q","w","e","r","t","y","u","i","o","p")))
+                contentRows.add(createKeyRow(listOf("a","s","d","f","g","h","j","k","l"), 0.5f))
+                contentRows.add(createKeyRow(listOf("SHIFT","z","x","c","v","b","n","m","BACKSPACE")))
+                createBottomRow()
+            }
             // RONDE 10: tiga mode — Huruf, Tanda Baca 1 (set lengkap
             // keyboard komputer), Tanda Baca 2 (sisanya). Baris ke-4
             // tiap halaman tanda baca dibangun createSymbolRow4:
             // posisi tombol SHIFT menjadi tombol pengalih halaman.
-            1 -> { for (r in SymbolPages.page1) container.addView(createKeyRow(r)); container.addView(createSymbolRow4(SymbolPages.page1Row4, toNextPage = true)) }
-            else -> { for (r in SymbolPages.page2) container.addView(createKeyRow(r)); container.addView(createSymbolRow4(SymbolPages.page2Row4, toNextPage = false)) }
+            1 -> {
+                for (r in SymbolPages.page1) contentRows.add(createKeyRow(r))
+                contentRows.add(createSymbolRow4(SymbolPages.page1Row4, toNextPage = true))
+                createBottomRow()
+            }
+            else -> {
+                for (r in SymbolPages.page2) contentRows.add(createKeyRow(r))
+                contentRows.add(createSymbolRow4(SymbolPages.page2Row4, toNextPage = false))
+                createBottomRow()
+            }
         }
-        container.addView(createBottomRow()); refreshLetterLabels(); refreshBackspaceDescription(); applyPerKeyColors()
+        assemblePanel(container, contentRows, bottomRow)
+        refreshLetterLabels(); refreshBackspaceDescription(); applyPerKeyColors()
+    }
+
+    /**
+     * RONDE 15 (perintah Lutfi): perakit rangka panel SATU-SATUNYA
+     * untuk semua panel selayar penuh di qwertyContainer — halaman
+     * huruf, Tanda Baca 1, Tanda Baca 2, dan papan angka.
+     *
+     * Latar masalahnya: sebelumnya tiap panel dirakit jalannya
+     * sendiri-sendiri, dan kesamaan posisi baris bawah antar panel
+     * hanya hasil hitungan tangan yang KEBETULAN sama di tiga tempat
+     * berbeda — halaman huruf mencapainya lewat slot baris angka
+     * (numberRow yang di-GONE/INVISIBLE-kan) + 3 baris isi + baris
+     * bawah; halaman tanda baca lewat 4 baris isi + baris bawah
+     * (blok isinya mulai satu slot lebih di atas daripada baris
+     * huruf); papan angka lewat jalur kembali-dini dengan baris
+     * bawahnya sendiri. Tidak ada satu pun yang MENJAMIN baris bawah
+     * tidak bisa bergeser: satu suntingan yang mengubah jumlah baris
+     * di satu cabang akan mengangkat/menurunkan baris spasi di panel
+     * itu saja, diam-diam — persis keluhan Lutfi bahwa di tanda baca
+     * "yang bawah" tidak duduk persis seperti di huruf.
+     *
+     * Aturan rangka yang kini ditegakkan di satu tempat ini:
+     * - total slot baris berbobot selalu tepat PANEL_ROW_SLOTS (5);
+     *   setiap slot tingginya 0 + bobot 1, jadi tinggi tiap baris dan
+     *   posisi piksel tiap slot identik di semua panel;
+     * - baris bawah (yang berisi spasi; di papan angka: enter lebar)
+     *   SELALU anak terakhir wadah — duduk di slot terbawah, menempel
+     *   ke dasar keyboard, di posisi piksel yang sama pada halaman
+     *   huruf, Tanda Baca 1, Tanda Baca 2, dan papan angka;
+     * - baris isi terbawah selalu tepat di atas baris bawah, tanpa
+     *   celah kosong di antaranya;
+     * - bila suatu panel menyediakan baris lebih sedikit dari
+     *   rangka, kekurangannya diisi slot kosong INVISIBLE di ATAS
+     *   (sesudah slot baris angka, sebelum baris isi pertama): sisa
+     *   ruang selalu terkumpul di atas, tidak pernah di bawah,
+     *   sehingga dua slot terbawah tidak bisa bergeser apa pun isi
+     *   panelnya.
+     *
+     * Slot kosong memakai View polos (bukan ViewGroup), jadi lewati
+     * begitu saja oleh applyPerKeyColors yang hanya mengolah baris
+     * berisi tombol. Lapisan penegas kedua: gravity wadah BOTTOM
+     * (diatur di bindViews) menempelkan isi ke dasar bila total isi
+     * suatu saat kurang dari tinggi wadah.
+     */
+    private fun assemblePanel(container: LinearLayout, contentRows: List<View>, bottomRow: View) {
+        val topSlot = if (numberRow?.visibility != View.GONE) 1 else 0
+        val missing = PANEL_ROW_SLOTS - (topSlot + contentRows.size + 1)
+        repeat(missing.coerceAtLeast(0)) {
+            container.addView(View(this).apply {
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+                visibility = View.INVISIBLE
+            })
+        }
+        for (row in contentRows) container.addView(row)
+        container.addView(bottomRow)
     }
 
     /**
      * RONDE 14: papan angka-saja untuk kolom angka/PIN. Susunan:
      * baris 1-2-3, 4-5-6, 7-8-9, lalu baris ke-4 berisi tombol ABC
      * (kembali ke huruf), angka 0, dan tombol hapus — pola papan
-     * angka telepon pada umumnya. Baris bawahnya dibangun terpisah
-     * (createNumberPadBottomRow): tombol pengalih ke tanda baca dan
-     * tombol enter/selesai yang lebar, selalu tampil (kolom PIN
-     * membutuhkan tombol selesai; spasi tidak ada di papan ini).
+     * angka telepon pada umumnya. Keempat barisnya DIKEMBALIKAN
+     * sebagai daftar, tidak lagi ditambahkan langsung ke wadah:
+     * perakitan ke qwertyContainer — beserta baris bawahnya dari
+     * createNumberPadBottomRow (tombol pengalih ke tanda baca dan
+     * tombol enter/selesai yang lebar, selalu tampil; kolom PIN
+     * membutuhkan tombol selesai, spasi tidak ada di papan ini) —
+     * dilakukan assemblePanel() di buildQwerty (ronde 15), supaya
+     * rangka papan angka dijamin sama dengan panel lain.
      * Semua tombol dibangun lewat createButton yang sama, jadi Mode
      * Ketuk Dua Kali (ronde 9), zona mati GestureContainer, dan efek
      * bunyi/getar fire-and-forget berlaku persis seperti tombol lain.
      */
-    private fun buildNumberPad(container: LinearLayout) {
-        container.addView(createNumberPadRow(listOf("1", "2", "3")))
-        container.addView(createNumberPadRow(listOf("4", "5", "6")))
-        container.addView(createNumberPadRow(listOf("7", "8", "9")))
+    private fun buildNumberPadRows(): List<View> {
+        val rows = mutableListOf<View>()
+        rows.add(createNumberPadRow(listOf("1", "2", "3")))
+        rows.add(createNumberPadRow(listOf("4", "5", "6")))
+        rows.add(createNumberPadRow(listOf("7", "8", "9")))
         val row4 = GestureContainer(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f); setPadding(dp(2), dp(4), dp(2), dp(4)); slideEnabled = false }
         val abcBtn = createButton("ABC", prefs.textSizeSp.toFloat() - 2, 1.3f) {
             numericPadActive = false
@@ -590,7 +684,8 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         row4.addView(createButton("0", prefs.textSizeSp.toFloat() + 4f, 1f) { typeChar("0") })
         val bs = createButton(getString(R.string.btn_backspace), prefs.textSizeSp.toFloat(), 1.3f) { sendBackspace() }
         bs.repeatOnHold = true; backspaceButtons.add(bs); row4.addView(bs)
-        container.addView(row4)
+        rows.add(row4)
+        return rows
     }
 
     private fun createNumberPadRow(digits: List<String>): GestureContainer {
