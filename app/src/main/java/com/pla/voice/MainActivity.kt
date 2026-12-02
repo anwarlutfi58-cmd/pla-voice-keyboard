@@ -67,7 +67,52 @@ class MainActivity : AppCompatActivity() {
 
         setupPreferences()
         setupBackgroundMenu()
+        setupTestButtons()
         refreshSetupUI()
+    }
+
+    /**
+     * Dua tombol uji mandiri (ronde 3). Keduanya memakai jalur yang
+     * PERSIS sama seperti keyboard dan membaca Prefs segar saat diklik
+     * (sumber kebenaran tunggal), lalu mengumumkan hasil/penyebab gagal
+     * lewat TalkBack — supaya pengguna bisa membuktikan jalur bunyi dan
+     * jalur terjemahan di luar IME dan melaporkan hasilnya dengan tepat.
+     */
+    private fun setupTestButtons() {
+        b.btnTestSound.setOnClickListener {
+            val p = Prefs(this)
+            when {
+                !p.soundEnabled -> announceTest(getString(R.string.test_sound_off))
+                p.soundVolume <= 0 -> announceTest(getString(R.string.test_sound_vol0))
+                else -> SoundEngine.playTest(this, p.soundStyle, p.soundVolume / 100f) { ok ->
+                    runOnUiThread {
+                        announceTest(getString(if (ok) R.string.test_sound_ok else R.string.test_sound_fail))
+                    }
+                }
+            }
+        }
+        b.btnTestTranslate.setOnClickListener {
+            val p = Prefs(this)
+            if (p.sourceLang == p.targetLang) {
+                announceTest(getString(R.string.test_translate_same))
+                return@setOnClickListener
+            }
+            lifecycleScope.launch {
+                val msg = when (val r = TranslationManager.translateDetailed("halo, apa kabar", p.sourceLang, p.targetLang)) {
+                    is TranslationManager.TranslateResult.Success -> getString(R.string.test_translate_ok, r.text.trim())
+                    is TranslationManager.TranslateResult.SameLanguage -> getString(R.string.test_translate_same)
+                    is TranslationManager.TranslateResult.HttpError -> getString(R.string.test_translate_http, r.code)
+                    is TranslationManager.TranslateResult.NetworkError -> getString(R.string.test_translate_network)
+                    is TranslationManager.TranslateResult.EmptyResponse -> getString(R.string.test_translate_empty)
+                }
+                announceTest(msg)
+            }
+        }
+    }
+
+    private fun announceTest(message: String) {
+        b.root.announceForAccessibility(message)
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     }
 
     private fun setupBackgroundMenu() {

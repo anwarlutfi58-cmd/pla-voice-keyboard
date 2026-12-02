@@ -86,6 +86,8 @@
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_sound_volume" android:textColor="@color/text_secondary"/>
                     <SeekBar android:id="@+id/sbSoundVolume" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100" android:layout_marginBottom="8dp"/>
 
+                    <Button android:id="@+id/btnTestSound" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="4dp" android:layout_marginBottom="8dp" android:backgroundTint="@color/bg_key" android:text="@string/btn_test_sound" android:textColor="@color/text_primary" android:contentDescription="@string/cd_test_sound"/>
+
                     <Switch android:id="@+id/swVibrate" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_vibrate" android:textColor="@color/text_primary"/>
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_vibrate_duration" android:textColor="@color/text_secondary"/>
                     <Spinner android:id="@+id/spVibrateDuration" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary"/>
@@ -131,6 +133,7 @@
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_target_lang" android:textColor="@color/text_secondary"/>
                     <Spinner android:id="@+id/spTargetLang" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary"/>
 
+                    <Button android:id="@+id/btnTestTranslate" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="12dp" android:backgroundTint="@color/bg_key" android:text="@string/btn_test_translate" android:textColor="@color/text_primary" android:contentDescription="@string/cd_test_translate"/>
                     <Button android:id="@+id/btnClearLearned" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="12dp" android:backgroundTint="@color/bg_key" android:text="@string/btn_clear_learned" android:textColor="@color/text_primary" android:contentDescription="@string/cd_clear_learned"/>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>

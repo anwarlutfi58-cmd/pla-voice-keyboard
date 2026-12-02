@@ -72,6 +72,12 @@
     <string name="settings_sound">Suara Ketukan</string>
     <string name="settings_sound_style">Jenis Suara Ketukan</string>
     <string name="settings_sound_volume">Volume Suara Ketukan</string>
+    <string name="btn_test_sound">Uji Bunyi Ketik</string>
+    <string name="cd_test_sound">Putar bunyi ketik gaya aktif lewat jalur yang sama seperti tombol keyboard, untuk menguji suara</string>
+    <string name="test_sound_ok">Bunyi ketik berhasil diputar</string>
+    <string name="test_sound_fail">Bunyi ketik gagal diputar</string>
+    <string name="test_sound_off">Saklar suara mati, bunyi ketik tidak akan keluar. Nyalakan saklar Suara Ketukan dulu</string>
+    <string name="test_sound_vol0">Volume bunyi ketik nol, naikkan volume suara ketukan dulu</string>
     <string name="settings_vibrate">Getaran Ketukan</string>
     <string name="settings_vibrate_duration">Durasi Getaran</string>
     <string name="vib_short">Pendek (10ms)</string>
@@ -98,6 +104,13 @@
     <string name="settings_source_lang">Bahasa yang kamu ketik</string>
     <string name="settings_target_lang">Bahasa tujuan terjemahan</string>
     <string name="settings_space_fix">Spasi membetulkan kata otomatis</string>
+    <string name="btn_test_translate">Uji Terjemahan</string>
+    <string name="cd_test_translate">Terjemahkan contoh halo apa kabar ke bahasa tujuan lewat jalur terjemahan yang sama, untuk menguji terjemahan</string>
+    <string name="test_translate_ok">Uji terjemahan berhasil: %1$s</string>
+    <string name="test_translate_same">Bahasa sumber dan bahasa tujuan sama, jadi terjemahan tidak jalan. Ubah bahasa tujuan dulu</string>
+    <string name="test_translate_http">Uji terjemahan gagal, server terjemahan menolak dengan kode %1$d</string>
+    <string name="test_translate_network">Uji terjemahan gagal, periksa koneksi internet</string>
+    <string name="test_translate_empty">Uji terjemahan gagal, hasil dari server kosong</string>
     <string name="btn_clear_learned">Hapus Kata Hasil Belajar</string>
     <string name="cd_clear_learned">Hapus semua kata hasil belajar keyboard</string>
     <string name="learned_cleared">Kata hasil belajar dihapus</string>

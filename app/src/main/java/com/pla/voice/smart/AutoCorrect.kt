@@ -127,26 +127,58 @@ object AutoCorrect {
 
     /**
      * Kandidat kata sah: nilai map singkatan (kata tunggal) + seluruh
-     * kamus WordBank. Hasilnya DI-CACHE dan hanya dibangun ulang bila
-     * WordBank berubah (dataVersion naik) — dulu HashSet ini dibangun
-     * dari nol pada setiap tekanan spasi di main thread, ikut membuat
-     * mengetik terasa lambat.
+     * kamus WordBank, DIINDEKS PER PANJANG KATA.
+     *
+     * PERBAIKAN DELAY RONDE 3: indeks ini dibangun di THREAD LATAR,
+     * bukan di main thread. Versi sebelumnya membangun ulang HashSet
+     * seluruh kamus (sampai ±4.300 entri) pada tekanan spasi pertama
+     * setelah dataVersion berubah — dan dataVersion berubah pada SETIAP
+     * kata yang selesai dipelajari, jadi hampir setiap spasi membayar
+     * pembangunan ulang itu. Sekarang fixTypo selalu membaca indeks
+     * terbit terakhir (boleh tertinggal satu versi sesaat; pembangunan
+     * ulang berjalan di latar dan diterbitkan secara atomik), dan
+     * pemindaian Damerau-Levenshtein hanya menyentuh ember panjang yang
+     * relevan (panjang kata ± maxDist), bukan seluruh kamus.
      */
     @Volatile
-    private var cachedCandidates: List<String> = emptyList()
+    private var candidateBuckets: Map<Int, List<String>> = emptyMap()
     @Volatile
     private var cachedVersion: Int = -1
+    @Volatile
+    private var rebuildScheduled = false
 
-    private fun dictionaryCandidates(): List<String> {
+    private val rebuildExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "autocorrect-candidates").apply { isDaemon = true }
+    }
+
+    private fun ensureCandidates() {
         val v = WordBank.dataVersion
-        if (v != cachedVersion) {
-            val out = HashSet<String>()
-            fixes.values.forEach { value -> if (!value.contains(' ') && !value.contains('-')) out.add(value) }
-            out.addAll(WordBank.dictionaryWords())
-            cachedCandidates = out.toList()
-            cachedVersion = v
+        if (v == cachedVersion || rebuildScheduled) return
+        rebuildScheduled = true
+        rebuildExecutor.execute {
+            try {
+                val out = HashSet<String>()
+                fixes.values.forEach { value -> if (!value.contains(' ') && !value.contains('-')) out.add(value) }
+                out.addAll(WordBank.dictionaryWords())
+                candidateBuckets = out.groupBy { it.length }
+                cachedVersion = v
+            } catch (_: Exception) {
+            } finally {
+                rebuildScheduled = false
+            }
         }
-        return cachedCandidates
+    }
+
+    /** Kandidat yang panjangnya dalam jangkauan koreksi kata sepanjang [length]. */
+    private fun candidatesFor(length: Int, maxDist: Int): List<String> {
+        ensureCandidates()
+        val buckets = candidateBuckets
+        if (buckets.isEmpty()) return emptyList()
+        val out = ArrayList<String>()
+        for (len in (length - maxDist)..(length + maxDist)) {
+            buckets[len]?.let { out.addAll(it) }
+        }
+        return out
     }
 
     /**
@@ -169,9 +201,11 @@ object AutoCorrect {
         var bestDist = Int.MAX_VALUE
         var bestScore = Int.MIN_VALUE
         var tie = false
-        for (cand in dictionaryCandidates()) {
+        // Hanya kandidat dari ember panjang yang relevan yang diperiksa;
+        // correctionPenalty/frequency kini bacaan bebas kunci (peta
+        // konkuren WordBank), jadi pemindaian ini murni hitungan ringan.
+        for (cand in candidatesFor(lower.length, maxDist)) {
             if (cand == lower) continue
-            if (kotlin.math.abs(cand.length - lower.length) > maxDist) continue
             if (WordBank.correctionPenalty(lower, cand) >= 2) continue
             val d = damerauLevenshtein(lower, cand, maxDist)
             if (d > maxDist) continue

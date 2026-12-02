@@ -49,6 +49,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 class VoiceImeService : InputMethodService(), RecognitionListener {
@@ -104,6 +105,12 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     // Generasi terjemahan: ketikan baru membatalkan hasil terjemahan lama.
     private var translateGeneration = 0
     private var bgImageView: ImageView? = null
+    // Semua tombol yang sudah diberi properti dari Prefs, agar propertinya
+    // (saklar/volume bunyi, getar, sensitivitas) bisa dibaca ULANG dari
+    // Prefs setiap keyboard dibuka — bukan hanya saat input view dibuat.
+    private val propButtons = mutableListOf<TwoFingerButton>()
+    // Pengumuman "bahasa sumber = tujuan" maksimal sekali per sesi masukan.
+    private var sameLangAnnounced = false
 
     private val settingsReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -130,6 +137,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             val root = layoutInflater.inflate(R.layout.keyboard_view, null) as KeyboardRootLayout
             root.forcedHeightPx = h
             rootView = root
+            propButtons.clear()
             bindViews(root)
             // Muat ulang gaya suara aktif tiap input view dibuat (termasuk
             // setelah pengaturan berubah), bukan hanya saat service dibuat.
@@ -165,6 +173,12 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     // Bukan saat pindah kolom teks dalam aplikasi yang sama (restarting = true)
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        // Segarkan properti semua tombol langsung dari Prefs (sumber
+        // kebenaran tunggal yang sama dengan yang ditulis layar
+        // pengaturan): saklar/volume/gaya bunyi yang diubah pengguna
+        // tidak mungkin basi di tombol.
+        propButtons.forEach { setupButtonProperties(it) }
+        if (!restarting) sameLangAnnounced = false
         currentPackage = attribute?.packageName
         val variation = (attribute?.inputType ?: 0) and InputType.TYPE_MASK_VARIATION
         isPasswordField = variation == InputType.TYPE_TEXT_VARIATION_PASSWORD || variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD || variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD || variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
@@ -263,6 +277,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         btn.soundEnabled = prefs.soundEnabled; btn.soundVolume = prefs.soundVolume
         btn.vibrateEnabled = prefs.vibrate; btn.vibrateDuration = prefs.vibrateDurationMs
         btn.touchSensitivity = prefs.touchSensitivity
+        if (btn !in propButtons) propButtons.add(btn)
     }
 
     private fun setupTabs() {
@@ -283,29 +298,47 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
 
     private fun buildSuggestList() {
         val container = suggestContainer ?: return; container.removeAllViews()
-        val prefix = currentPrefix(); val words = mutableListOf<String>()
-        if (prefix.isNotEmpty()) { words += WordBank.suggest(prefix, 30); tvSuggestInfo?.text = getString(R.string.suggest_prefix, prefix) }
-        else { words += listOf("aku","yang","dan","sudah","bisa","mau","tidak","terima kasih","saya","kami","mereka","untuk","dengan","dari","akan","lagi","juga","ada","apa","siapa","kapan","kenapa","bagaimana","kalau","tapi","karena","jadi","atau","ini","itu","sangat","lebih","paling"); tvSuggestInfo?.text = getString(R.string.suggest_general) }
-        val distinct = words.distinct().take(40)
-        if (distinct.isEmpty()) { container.addView(TextView(this).apply { text = getString(R.string.suggest_empty); setTextColor(ContextCompat.getColor(this@VoiceImeService, R.color.text_secondary)); textSize = 14f; setPadding(dp(12), dp(16), dp(12), dp(16)) }); return }
-        for (word in distinct) {
-            container.addView(TwoFingerButton(this).apply {
-                text = word; textSize = 18f; isAllCaps = false
-                setTextColor(ContextCompat.getColor(this@VoiceImeService, R.color.text_primary))
-                setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, R.color.bg_key))
-                setPadding(dp(16), dp(12), dp(16), dp(12))
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(4), dp(2), dp(4), dp(2)) }
-                contentDescription = getString(R.string.cd_suggest_word, word)
-                setupButtonProperties(this); requireDoubleTap = true; onActionClick = { applySuggestion(word) }
-            })
+        val prefix = currentPrefix()
+        if (prefix.isNotEmpty()) tvSuggestInfo?.text = getString(R.string.suggest_prefix, prefix)
+        else tvSuggestInfo?.text = getString(R.string.suggest_general)
+        // PERBAIKAN DELAY RONDE 3: perhitungan saran (pemindaian kamus
+        // WordBank) dipindah ke thread latar; panel tampil seketika dan
+        // daftar tombol dibangun kembali di main thread begitu hasil
+        // siap, bukan memblokir main thread saat panel dibuka.
+        scope.launch {
+            val words = withContext(Dispatchers.Default) {
+                if (prefix.isNotEmpty()) WordBank.suggest(prefix, 30)
+                else listOf("aku","yang","dan","sudah","bisa","mau","tidak","terima kasih","saya","kami","mereka","untuk","dengan","dari","akan","lagi","juga","ada","apa","siapa","kapan","kenapa","bagaimana","kalau","tapi","karena","jadi","atau","ini","itu","sangat","lebih","paling")
+            }
+            if (suggestContainer !== container) return@launch // panel sudah dibangun ulang
+            container.removeAllViews()
+            val distinct = words.distinct().take(40)
+            if (distinct.isEmpty()) { container.addView(TextView(this@VoiceImeService).apply { text = getString(R.string.suggest_empty); setTextColor(ContextCompat.getColor(this@VoiceImeService, R.color.text_secondary)); textSize = 14f; setPadding(dp(12), dp(16), dp(12), dp(16)) }); return@launch }
+            for (word in distinct) {
+                container.addView(TwoFingerButton(this@VoiceImeService).apply {
+                    text = word; textSize = 18f; isAllCaps = false
+                    setTextColor(ContextCompat.getColor(this@VoiceImeService, R.color.text_primary))
+                    setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, R.color.bg_key))
+                    setPadding(dp(16), dp(12), dp(16), dp(12))
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(4), dp(2), dp(4), dp(2)) }
+                    contentDescription = getString(R.string.cd_suggest_word, word)
+                    setupButtonProperties(this); requireDoubleTap = true; onActionClick = { applySuggestion(word) }
+                })
+            }
         }
     }
 
     private fun applySuggestion(word: String) {
         val ic = currentInputConnection ?: return; val prefix = currentPrefix()
-        if (prefix.isNotEmpty()) ic.deleteSurroundingText(prefix.length, 0)
         val out = if (prefs.uppercase) { prefs.uppercase = false; refreshLetterLabels(); word.replaceFirstChar { it.uppercase() } } else word
-        ic.commitText("$out ", 1); scope.launch(Dispatchers.IO) { WordBank.noteSuggestionPicked(out) }
+        // Batch edit: hapus + sisip dikirim sebagai satu paket ke editor
+        // (mengurangi panggilan IPC antar-proses pada jalur ketukan).
+        ic.beginBatchEdit()
+        try {
+            if (prefix.isNotEmpty()) ic.deleteSurroundingText(prefix.length, 0)
+            ic.commitText("$out ", 1)
+        } finally { ic.endBatchEdit() }
+        scope.launch(Dispatchers.IO) { WordBank.noteSuggestionPicked(out) }
         rootView?.announceForAccessibility("$out disisipkan"); switchPanel(Panel.QWERTY)
     }
 
@@ -460,8 +493,11 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
                         pendingCorrection = null
                         scope.launch(Dispatchers.IO) { WordBank.noteCorrectionAccepted(p.first, p.second) }
                     }
-                    ic.deleteSurroundingText(word.length, 0)
-                    ic.commitText("$fixed ", 1)
+                    ic.beginBatchEdit()
+                    try {
+                        ic.deleteSurroundingText(word.length, 0)
+                        ic.commitText("$fixed ", 1)
+                    } finally { ic.endBatchEdit() }
                     rootView?.announceForAccessibility("$word dibetulkan menjadi $fixed")
                     pendingCorrection = word.lowercase() to fixed.lowercase()
                     deletedCorrection = null
@@ -500,6 +536,20 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
 
     /** Pemicu terjemahan ketikan dari tombol spasi. */
     private fun triggerTypingTranslate() {
+        if (!typingTranslateEnabled() || isPasswordField) return
+        // Penyebab diam yang terbukti dari kode: typingAllowed() menuntut
+        // bahasa sumber != tujuan, dan TranslationManager mengembalikan
+        // null bila keduanya sama — tanpa pengumuman apa pun, pengguna
+        // hanya melihat "tidak terjadi apa-apa". Sekarang penyebab ini
+        // diumumkan dengan kata sendiri (maksimal sekali per sesi
+        // masukan, hanya bila memang ada segmen yang bisa diterjemahkan).
+        if (prefs.sourceLang == prefs.targetLang) {
+            if (!sameLangAnnounced && pendingSegment() != null) {
+                sameLangAnnounced = true
+                rootView?.announceForAccessibility("Bahasa sumber dan bahasa tujuan sama, jadi terjemahan tidak jalan. Ubah bahasa tujuan di pengaturan aplikasi.")
+            }
+            return
+        }
         if (!typingAllowed()) return
         maybeTranslateTyping(idle = false, fromSpace = true, explicit = true)
     }
@@ -515,7 +565,55 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         val should = when { endsSentence -> true; fromSpace && wordCount >= 2 -> true; fromSpace && wordCount == 1 && trimmed.length >= 3 && isFieldStart -> true; idle && wordCount >= 2 -> true; idle && trimmed.length >= 6 -> true; else -> false }; if (!should) return
         isTranslatingTyping = true; mainHandler.removeCallbacks(idleTranslateRunnable); rootView?.announceForAccessibility("Menerjemahkan ketikan")
         val gen = ++translateGeneration
-        scope.launch { try { val result = TranslationManager.translate(trimmed, prefs.sourceLang, prefs.targetLang); if (gen != translateGeneration) return@launch; if (result.isNullOrBlank()) { if (explicit) rootView?.announceForAccessibility("Terjemahan gagal, periksa koneksi internet") ; return@launch }; val ic = currentInputConnection; val nowBefore = try { ic?.getTextBeforeCursor(len, 0)?.toString() ?: "" } catch (_: Exception) { "" }; if (ic != null && nowBefore == segment) { val trailing = if (segment.last().isWhitespace()) " " else ""; ic.deleteSurroundingText(len, 0); ic.commitText(result.trim() + trailing, 1); rootView?.announceForAccessibility("Ketikan diterjemahkan: ${result.trim()}") } } catch (_: Exception) { if (explicit) rootView?.announceForAccessibility("Terjemahan gagal, periksa koneksi internet") } finally { isTranslatingTyping = false } }
+        scope.launch {
+            try {
+                // Hasil TERPERINCI: setiap jenis gagal diumumkan dengan
+                // kata berbeda pada pemicu eksplisit (spasi), supaya
+                // pengguna tahu persis penyebabnya — versi lama hanya
+                // mengembalikan null yang sama untuk semuanya.
+                val detailed = try {
+                    TranslationManager.translateDetailed(trimmed, prefs.sourceLang, prefs.targetLang)
+                } catch (e: Exception) {
+                    TranslationManager.TranslateResult.NetworkError(e.message)
+                }
+                if (gen != translateGeneration) return@launch
+                when (detailed) {
+                    is TranslationManager.TranslateResult.Success -> {
+                        val result = detailed.text
+                        val ic = currentInputConnection
+                        val nowBefore = try { ic?.getTextBeforeCursor(len, 0)?.toString() ?: "" } catch (_: Exception) { "" }
+                        if (ic != null && nowBefore == segment) {
+                            val trailing = if (segment.last().isWhitespace()) " " else ""
+                            ic.beginBatchEdit()
+                            try {
+                                ic.deleteSurroundingText(len, 0)
+                                ic.commitText(result.trim() + trailing, 1)
+                            } finally { ic.endBatchEdit() }
+                            rootView?.announceForAccessibility("Ketikan diterjemahkan: ${result.trim()}")
+                        } else if (explicit) {
+                            // Dulu ketidakcocokan ini DIAM saja: pengguna
+                            // mendengar "Menerjemahkan ketikan" lalu tidak
+                            // ada kelanjutan apa pun.
+                            rootView?.announceForAccessibility("Teks sudah berubah, terjemahan dibatalkan")
+                        }
+                    }
+                    is TranslationManager.TranslateResult.SameLanguage -> {
+                        if (explicit) rootView?.announceForAccessibility("Bahasa sumber dan bahasa tujuan sama, jadi terjemahan tidak jalan. Ubah bahasa tujuan di pengaturan aplikasi.")
+                    }
+                    is TranslationManager.TranslateResult.HttpError -> {
+                        if (explicit) rootView?.announceForAccessibility("Terjemahan gagal, server terjemahan menolak dengan kode ${detailed.code}")
+                    }
+                    is TranslationManager.TranslateResult.NetworkError -> {
+                        if (explicit) rootView?.announceForAccessibility("Terjemahan gagal, periksa koneksi internet")
+                    }
+                    is TranslationManager.TranslateResult.EmptyResponse -> {
+                        if (explicit) rootView?.announceForAccessibility("Terjemahan gagal, hasil dari server kosong")
+                    }
+                }
+            } catch (_: Exception) {
+                if (explicit) rootView?.announceForAccessibility("Terjemahan gagal, periksa koneksi internet")
+            } finally { isTranslatingTyping = false }
+        }
     }
 
     private fun performEnter() {

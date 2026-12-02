@@ -18,16 +18,21 @@ object WordBank {
     private const val MAX_WORDS = 4000
 
     class WordStats(
-        var count: Int = 0,
-        var picked: Int = 0,
-        var accepted: Int = 0,
-        var rejected: Int = 0,
-        var lastUsed: Long = 0L,
-        var personal: Boolean = false
+        @Volatile var count: Int = 0,
+        @Volatile var picked: Int = 0,
+        @Volatile var accepted: Int = 0,
+        @Volatile var rejected: Int = 0,
+        @Volatile var lastUsed: Long = 0L,
+        @Volatile var personal: Boolean = false
     )
 
-    private var stats = HashMap<String, WordStats>()
-    private val pairRejections = HashMap<String, Int>()
+    // PERBAIKAN DELAY RONDE 3: peta KONKUREN. Bacaan di jalur panas
+    // (contains/frequency/correctionPenalty pada setiap tekanan spasi di
+    // main thread) tidak lagi mengambil kunci @Synchronized yang sama
+    // dengan penulis latar, jadi tidak pernah menunggu I/O atau
+    // pembangunan JSON. Penulisan majemuk tetap @Synchronized.
+    private var stats = java.util.concurrent.ConcurrentHashMap<String, WordStats>()
+    private val pairRejections = java.util.concurrent.ConcurrentHashMap<String, Int>()
     private var loaded = false
     private lateinit var file: java.io.File
 
@@ -42,17 +47,17 @@ object WordBank {
 
     // PERBAIKAN DELAY: penulisan wordbank.json tidak lagi dilakukan
     // seketika di dalam kunci @Synchronized pada setiap kata selesai.
-    // Dulu main thread (jalur spasi -> AutoCorrect.fixTypo -> contains/
-    // frequency/dictionaryWords) ikut menunggu I/O disk yang memegang
-    // kunci yang sama, sehingga mengetik terasa lambat. Sekarang snapshot
-    // JSON dibangun di memori, lalu ditulis oleh thread latar terjadwal
-    // (debounce 800 ms, banyak kata menyatu jadi satu penulisan).
+    // RONDE 3: snapshot-nya pun tidak lagi dibangun sebagai JSON di
+    // dalam kunci (dulu membangun JSONObject sampai 4.000 kata sambil
+    // memegang kunci, dan main thread yang membaca kamus ikut menunggu).
+    // Sekarang yang diambil di dalam kunci hanya SALINAN dangkal kedua
+    // peta (cepat); pembangunan JSON dan penulisan ke disk seluruhnya
+    // terjadi di thread latar terjadwal (debounce 800 ms, banyak kata
+    // menyatu jadi satu penulisan).
     private val saveExecutor = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, "wordbank-save").apply { isDaemon = true }
     }
     private var pendingSave: java.util.concurrent.ScheduledFuture<*>? = null
-    @Volatile
-    private var pendingSnapshot: String? = null
 
     // Kata dasar bahasa Indonesia supaya saran langsung berguna sejak awal
     private val baseWords = listOf(
@@ -210,29 +215,24 @@ object WordBank {
     }
 
     /** Berapa kali pasangan typo->koreksi ini ditolak pengguna. */
-    @Synchronized
     fun correctionPenalty(typo: String, fixed: String): Int =
         pairRejections["${typo.lowercase()}|${fixed.lowercase()}"] ?: 0
 
-    @Synchronized
     fun contains(word: String): Boolean = stats.containsKey(word.lowercase())
 
-    @Synchronized
     fun isPersonal(word: String): Boolean = stats[word.lowercase()]?.personal == true
 
     /** Skor kekuatan kata untuk memeringkat kandidat koreksi. */
-    @Synchronized
     fun frequency(word: String): Int =
         stats[word.lowercase()]?.let { it.count + it.picked * 2 + it.accepted } ?: 0
 
-    @Synchronized
     fun dictionaryWords(): Set<String> = HashSet(stats.keys)
 
     /** Katup pengaman: hapus semua kata hasil belajar, kembali ke kata dasar. */
     @Synchronized
     fun resetLearned() {
         if (!loaded) return
-        stats = HashMap()
+        stats = java.util.concurrent.ConcurrentHashMap()
         for (w in baseWords) stats[w.lowercase()] = WordStats(count = 1)
         pairRejections.clear()
         dataVersion++
@@ -247,47 +247,64 @@ object WordBank {
                     .thenByDescending { it.value.lastUsed }
             )
         val keepPersonal = personal.take((MAX_WORDS - baseSet.size).coerceAtLeast(0)).map { it.key }.toSet()
-        stats = HashMap(stats.filterKeys { it in baseSet || it in keepPersonal })
+        stats = java.util.concurrent.ConcurrentHashMap(stats.filterKeys { it in baseSet || it in keepPersonal })
     }
 
     /**
-     * Jadwalkan penyimpanan. Snapshot JSON dibangun di sini (di dalam
-     * kunci pemanggil, murni CPU di memori), tetapi penulisan ke disk
-     * dilakukan thread latar setelah jeda [delayMs] dan di luar kunci —
+     * Jadwalkan penyimpanan. Yang diambil saat ini hanya salinan dangkal
+     * kedua peta; pembangunan JSON dan penulisan ke disk dilakukan
+     * thread latar setelah jeda [delayMs], seluruhnya di luar kunci —
      * perubahan yang beruntun menyatu menjadi satu penulisan.
      */
     private fun save(delayMs: Long = 800) {
+        val statsCopy = HashMap(stats)
+        val pairsCopy = HashMap(pairRejections)
         try {
-            val words = JSONObject()
-            stats.forEach { (k, v) ->
-                words.put(k, JSONObject()
-                    .put("c", v.count).put("p", v.picked).put("a", v.accepted)
-                    .put("r", v.rejected).put("t", v.lastUsed).put("u", v.personal))
-            }
-            val pairs = JSONObject()
-            pairRejections.forEach { (k, v) -> pairs.put(k, v) }
-            val root = JSONObject().put("words", words).put("pairReject", pairs)
-            pendingSnapshot = root.toString()
             pendingSave?.cancel(false)
             pendingSave = saveExecutor.schedule({
-                val text = pendingSnapshot
-                if (text != null) {
-                    try { file.writeText(text) } catch (_: Exception) {}
-                }
+                try {
+                    val words = JSONObject()
+                    statsCopy.forEach { (k, v) ->
+                        words.put(k, JSONObject()
+                            .put("c", v.count).put("p", v.picked).put("a", v.accepted)
+                            .put("r", v.rejected).put("t", v.lastUsed).put("u", v.personal))
+                    }
+                    val pairs = JSONObject()
+                    pairsCopy.forEach { (k, v) -> pairs.put(k, v) }
+                    val root = JSONObject().put("words", words).put("pairReject", pairs)
+                    file.writeText(root.toString())
+                } catch (_: Exception) {}
             }, delayMs, java.util.concurrent.TimeUnit.MILLISECONDS)
         } catch (_: Exception) {}
     }
 
-    /** Saran berdasarkan awalan yang sedang diketik, diurutkan dari kebiasaan. */
-    @Synchronized
+    /**
+     * Saran berdasarkan awalan yang sedang diketik, diurutkan dari
+     * kebiasaan. Pemindaian dibatasi: hanya [limit] entri terbaik yang
+     * dipertahankan dalam tumpukan terbatas (tidak lagi mengurutkan
+     * seluruh entri yang cocok), dan tanpa kunci (peta konkuren).
+     */
     fun suggest(prefix: String, limit: Int = 15): List<String> {
         if (!loaded || prefix.length < 1) return emptyList()
         val p = prefix.lowercase()
-        return stats.entries
-            .filter { it.key.startsWith(p) && it.key != p }
-            .sortedWith(compareByDescending<Map.Entry<String, WordStats>> { scoreOf(it.value) }.thenBy { it.key.length })
-            .take(limit)
-            .map { it.key }
+        val lim = limit.coerceAtLeast(1)
+        val betterFirst = compareByDescending<Map.Entry<String, WordStats>> { scoreOf(it.value) }
+            .thenBy { it.key.length }
+            .thenBy { it.key }
+        val heap = java.util.PriorityQueue<Map.Entry<String, WordStats>>(lim, betterFirst.reversed())
+        for (e in stats.entries) {
+            if (!e.key.startsWith(p) || e.key == p) continue
+            if (heap.size < lim) {
+                heap.offer(e)
+            } else {
+                val worst = heap.peek()
+                if (worst != null && betterFirst.compare(e, worst) < 0) {
+                    heap.poll()
+                    heap.offer(e)
+                }
+            }
+        }
+        return heap.sortedWith(betterFirst).map { it.key }
     }
 
     /** Kata-kata terakhir dari hasil suara, untuk ditawarkan sebagai saran. */

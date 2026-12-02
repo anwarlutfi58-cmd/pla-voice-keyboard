@@ -178,10 +178,12 @@ class TwoFingerButton @JvmOverloads constructor(
         try {
             if (soundEnabled && soundVolume > 0) {
                 val vol = soundVolume / 100f
-                // Semua gaya kini punya contoh WAV bawaan (termasuk default).
-                // Bila SoundPool belum siap/gagal, jatuh ke bunyi sistem supaya
-                // tombol tidak pernah permanen diam.
-                if (!SoundEngine.play(vol)) {
+                // Semua gaya punya contoh WAV bawaan (termasuk default).
+                // SoundEngine.play kini memulihkan diri (muat ulang contoh
+                // + putar tertunda) dan hanya mengembalikan FAILED bila
+                // SoundPool benar-benar tidak ada — hanya saat itu tombol
+                // memakai fallback bunyi sistem.
+                if (SoundEngine.play(vol) == SoundEngine.PlayResult.FAILED) {
                     audioManager?.playSoundEffect(AudioManager.FX_KEY_CLICK, vol)
                 }
             }

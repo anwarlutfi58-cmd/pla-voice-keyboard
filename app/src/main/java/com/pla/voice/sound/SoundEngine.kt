@@ -5,34 +5,41 @@ import android.media.AudioAttributes
 import android.media.SoundPool
 import android.os.SystemClock
 import com.pla.voice.R
+import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Mesin bunyi ketik. Semua contoh suara kini berupa berkas WAV bawaan
- * di res/raw (satu berkas per gaya, nama berkas = ID gaya — kecuali gaya
+ * Mesin bunyi ketik. Semua contoh suara berupa berkas WAV bawaan di
+ * res/raw (satu berkas per gaya, nama berkas = ID gaya — kecuali gaya
  * "default" yang berkasnya klik_default.wav karena AAPT melarang nama
  * sumber daya "default" — durasi 1 detik).
- * Dulu gaya "default" tidak punya contoh sama sekali (loadedId = -2) dan
- * gaya lain disintesis saat runtime lalu diam bila gagal — itu sebabnya
- * bunyi ketik sering mati. Sekarang semua gaya, termasuk default, dimuat
- * dari R.raw lewat SoundPool.
  *
- * PERBAIKAN RONDE 2 (bunyi tetap tidak keluar di perangkat nyata):
- * 1. Stream diganti dari USAGE_ASSISTANCE_SONIFICATION (stream sistem —
- *    ikut mode dering/senyap dan volumenya sering kecil/diabaikan OEM)
- *    menjadi USAGE_MEDIA, sama seperti bunyi tombol Gboard: mengikuti
- *    volume media yang dikendalikan pengguna dan tetap bunyi saat mode
- *    getar/senyap selama volume media naik.
- * 2. SoundPool memuat secara async. Dulu play() sebelum contoh siap
- *    langsung gagal dan jatuh ke FX_KEY_CLICK yang digerbang setelan
- *    "suara sentuh" sistem (bila mati = diam total). Sekarang penekanan
- *    yang datang sebelum contoh siap DISIMPAN dan diputar begitu contoh
- *    selesai dimuat (bila masih segar), jadi tidak hilang percuma.
- * 3. SoundPool.load() mengembalikan 0 bila gagal. Dulu 0 disimpan
- *    sebagai loadedId dan dianggap "sudah termuat", sehingga tidak
- *    pernah dicoba lagi. Sekarang 0 diperlakukan sebagai gagal (-1)
- *    supaya pemuatan berikutnya (input view dibuat lagi) mencoba ulang.
- * 4. ID sumber daya kini dirujuk langsung lewat R.raw (terperiksa saat
- *    kompilasi), bukan getIdentifier yang bisa diam-diam mengembalikan 0.
+ * PERBAIKAN RONDE 3 (bunyi tetap tidak keluar di perangkat nyata walau
+ * saklar menyala). Kelemahan rantai lama yang terbukti dari kode:
+ * 1. Hanya SATU contoh (gaya aktif) yang dimuat; contoh lain dibuang
+ *    (unload) setiap ganti gaya. Bila pemuatan contoh aktif gagal di
+ *    perangkat (listener status != 0), loadedId menjadi -1 dan play()
+ *    mengembalikan false, sehingga tombol jatuh ke
+ *    AudioManager.playSoundEffect(FX_KEY_CLICK) — bunyi sistem yang
+ *    digerbang setelan "suara sentuh" HP. Bila setelan itu mati (umum
+ *    terjadi), hasilnya DIAM TOTAL dan tidak ada pemulihan apa pun:
+ *    pemuatan hanya dicoba lagi bila input view kebetulan dibuat ulang.
+ * 2. play() tidak memeriksa hasil streamId dan tidak punya pemulihan:
+ *    sekali contoh hilang, semua ketukan berikutnya diam.
+ *
+ * Rantai baru:
+ * - SoundPool dibuat SEKALI (init) dan menetap selama proses hidup;
+ *   tidak dibuat ulang per panel dan tidak dibongkar saat ganti gaya.
+ * - SEMUA gaya dimuat di muka saat init dan tidak pernah di-unload;
+ *   ganti gaya hanya mengganti contoh aktif.
+ * - play() memeriksa streamId. Bila contoh aktif belum siap, ketukan
+ *   disimpan dan diputar begitu contoh selesai dimuat. Bila contoh
+ *   gagal/hilang, play() MEMICU PEMUATAN ULANG dan menyimpan ketukan
+ *   itu (pemulihan nyata), bukan diam. Hasil play() berupa PlayResult
+ *   supaya pemanggil hanya memakai fallback bunyi sistem bila mesin
+ *   bunyi benar-benar tidak ada (pool null).
+ * - playTest() memakai jalur yang PERSIS sama (init -> contoh gaya
+ *   aktif -> play) untuk tombol "Uji Bunyi Ketik" di pengaturan, dengan
+ *   callback hasil akhir (berhasil/gagal) dari listener pemuatan.
  */
 object SoundEngine {
 
@@ -48,51 +55,89 @@ object SoundEngine {
         SoundStyle("bubble", "Gelembung 🫧")
     )
 
+    enum class PlayResult { PLAYED, QUEUED, FAILED }
+
     private var soundPool: SoundPool? = null
-    private var loadedId: Int = -1
-    private val readyIds = mutableSetOf<Int>()
+    private var appContext: Context? = null
+
+    // sampleId per gaya; -1 = belum/gagal dimuat.
+    private val sampleIds = ConcurrentHashMap<String, Int>()
+    private val readyStyles = ConcurrentHashMap.newKeySet<String>()
+    private val failedStyles = ConcurrentHashMap.newKeySet<String>()
+
+    @Volatile
     var currentStyle: String = ""
+        private set
+
+    @Volatile
     private var initialized = false
 
-    // Penekanan tombol yang datang saat contoh belum selesai dimuat:
-    // disimpan di sini dan diputar begitu contoh siap (bila masih segar).
+    // Ketukan yang datang saat contoh belum siap: disimpan (volume +
+    // waktu) dan diputar begitu contoh selesai dimuat, bila masih segar.
     @Volatile
     private var pendingVolume: Float = -1f
     @Volatile
     private var pendingAtMs: Long = 0L
 
+    // Callback satu kali untuk tombol uji bunyi di pengaturan.
+    @Volatile
+    private var testCallback: ((Boolean) -> Unit)? = null
+    @Volatile
+    private var testStyle: String? = null
+
+    @Synchronized
     fun init(context: Context) {
         if (initialized) return
+        appContext = context.applicationContext
         val attrs = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
         val pool = SoundPool.Builder()
-            .setMaxStreams(4)
+            .setMaxStreams(6)
             .setAudioAttributes(attrs)
             .build()
         soundPool = pool
         pool.setOnLoadCompleteListener { _, sampleId, status ->
-            if (status != 0 && sampleId == loadedId) {
-                // Contoh gagal dimuat: jangan macet — play() akan memakai
-                // fallback bunyi sistem dan pemuatan dicoba lagi nanti.
-                loadedId = -1
-                pendingVolume = -1f
-            }
-            if (status == 0) {
-                readyIds.add(sampleId)
-                // Putar penekanan yang menunggu contoh ini (maks 250 ms
-                // yang lalu) supaya ketukan pertama tidak hilang percuma.
-                val vol = pendingVolume
-                if (sampleId == loadedId && vol > 0f &&
-                    SystemClock.uptimeMillis() - pendingAtMs <= 250L
-                ) {
-                    pendingVolume = -1f
-                    try { pool.play(sampleId, vol, vol, 1, 0, 1f) } catch (_: Exception) {}
-                }
-            }
+            onSampleLoaded(sampleId, status)
         }
         initialized = true
+        // Muat SEMUA gaya di muka supaya contoh selalu siap dan ganti
+        // gaya tidak pernah membongkar contoh lain.
+        for (style in styles) loadSample(style.id)
+    }
+
+    private fun onSampleLoaded(sampleId: Int, status: Int) {
+        val styleId = sampleIds.entries.firstOrNull { it.value == sampleId }?.key ?: return
+        val pool = soundPool ?: return
+        if (status != 0) {
+            // Contoh gagal dimuat: tandai gagal. play() berikutnya akan
+            // memicu pemuatan ulang (pemulihan), bukan diam permanen.
+            sampleIds[styleId] = -1
+            failedStyles.add(styleId)
+            readyStyles.remove(styleId)
+            if (testStyle == styleId) {
+                testStyle = null
+                val cb = testCallback; testCallback = null
+                cb?.invoke(false)
+            }
+            return
+        }
+        failedStyles.remove(styleId)
+        readyStyles.add(styleId)
+        // Putar ketukan yang menunggu contoh gaya aktif ini.
+        if (styleId == currentStyle) {
+            val vol = pendingVolume
+            if (vol > 0f && SystemClock.uptimeMillis() - pendingAtMs <= 500L) {
+                pendingVolume = -1f
+                try { pool.play(sampleId, vol, vol, 1, 0, 1f) } catch (_: Exception) {}
+            }
+        }
+        if (testStyle == styleId) {
+            testStyle = null
+            val cb = testCallback; testCallback = null
+            cb?.invoke(true)
+        }
     }
 
     /**
@@ -113,62 +158,118 @@ object SoundEngine {
         else -> R.raw.klik_default
     }
 
+    /** Muat (atau muat ulang) contoh satu gaya. Mengembalikan sampleId > 0 bila permintaan muat diterima. */
+    private fun loadSample(styleId: String): Int {
+        val pool = soundPool ?: return -1
+        val ctx = appContext ?: return -1
+        val existing = sampleIds[styleId] ?: -1
+        if (existing > 0) return existing
+        val id = try {
+            pool.load(ctx, rawResId(styleId), 1)
+        } catch (_: Exception) { 0 }
+        // SoundPool.load() mengembalikan 0 bila GAGAL: perlakukan sebagai
+        // -1 (belum termuat) agar pemuatan bisa dicoba lagi, bukan macet.
+        sampleIds[styleId] = if (id != 0) id else -1
+        if (id == 0) failedStyles.add(styleId)
+        return sampleIds[styleId] ?: -1
+    }
+
+    /** Tetapkan gaya aktif. Contoh semua gaya sudah dimuat di muka, jadi ini hanya mengganti pilihan. */
     fun loadStyle(context: Context, styleId: String) {
         if (!initialized) init(context)
-        if (styleId == currentStyle && loadedId != -1) return
         currentStyle = styleId
-
-        val pool = soundPool ?: return
-        if (loadedId != -1) {
-            try { pool.unload(loadedId) } catch (_: Exception) {}
-            readyIds.remove(loadedId)
-            loadedId = -1
-        }
+        // Pastikan contoh gaya aktif benar-benar sedang dimuat (memulihkan
+        // diri bila pemuatan awal gagal).
+        if ((sampleIds[styleId] ?: -1) <= 0) loadSample(styleId)
         pendingVolume = -1f
-
-        // SoundPool.load() mengembalikan 0 bila GAGAL memuat. 0 bukan ID
-        // yang sah: perlakukan sebagai -1 agar pemuatan dicoba lagi pada
-        // kesempatan berikutnya, bukan macet dianggap sudah termuat.
-        val id = try {
-            pool.load(context.applicationContext, rawResId(styleId), 1)
-        } catch (_: Exception) { 0 }
-        loadedId = if (id != 0) id else -1
     }
 
     /**
-     * Putar bunyi gaya aktif. Mengembalikan:
-     * - true bila contoh diputar sekarang, ATAU contoh belum siap tetapi
-     *   penekanan ini disimpan untuk diputar begitu contoh siap (jadi
-     *   pemanggil TIDAK memakai fallback bunyi sistem — menghindari
-     *   bunyi ganda dan menghindari FX_KEY_CLICK yang bisa mati karena
-     *   setelan "suara sentuh" sistem);
-     * - false hanya bila SoundPool sendiri tidak ada/gagal total, supaya
-     *   pemanggil bisa memakai fallback bunyi sistem.
+     * Putar bunyi gaya aktif.
+     * - PLAYED: contoh diputar sekarang (streamId valid).
+     * - QUEUED: contoh belum siap/sedang dimuat ulang; ketukan disimpan
+     *   dan akan diputar begitu contoh siap. Pemanggil TIDAK memakai
+     *   fallback bunyi sistem (menghindari bunyi ganda dan FX_KEY_CLICK
+     *   yang bisa mati karena setelan "suara sentuh" sistem).
+     * - FAILED: SoundPool tidak ada sama sekali; pemanggil boleh memakai
+     *   fallback bunyi sistem.
      */
-    fun play(volume01: Float): Boolean {
-        if (volume01 <= 0f) return false
-        val pool = soundPool ?: return false
-        val id = loadedId
-        if (id == -1) return false
-        if (id !in readyIds) {
+    fun play(volume01: Float): PlayResult {
+        if (volume01 <= 0f) return PlayResult.FAILED
+        val pool = soundPool ?: return PlayResult.FAILED
+        val styleId = currentStyle.ifEmpty { "default" }
+        val id = sampleIds[styleId] ?: -1
+        if (id > 0 && styleId in readyStyles) {
+            val streamId = try { pool.play(id, volume01, volume01, 1, 0, 1f) } catch (_: Exception) { 0 }
+            if (streamId != 0) return PlayResult.PLAYED
+            // streamId 0 = putar ditolak: pulihkan dengan memuat ulang
+            // contoh dan menyimpan ketukan ini untuk diputar saat siap.
+            readyStyles.remove(styleId)
+            sampleIds[styleId] = -1
+            loadSample(styleId)
             pendingVolume = volume01
             pendingAtMs = SystemClock.uptimeMillis()
-            return true
+            return PlayResult.QUEUED
         }
-        return try {
-            pool.play(id, volume01, volume01, 1, 0, 1f) != 0
-        } catch (_: Exception) { false }
+        // Contoh belum siap atau pernah gagal: picu (ulang) pemuatan dan
+        // simpan ketukan ini — pemulihan nyata, bukan diam.
+        if (id <= 0) loadSample(styleId)
+        pendingVolume = volume01
+        pendingAtMs = SystemClock.uptimeMillis()
+        return PlayResult.QUEUED
+    }
+
+    /**
+     * Jalur uji untuk tombol "Uji Bunyi Ketik" di pengaturan: memakai
+     * rantai yang PERSIS sama seperti tombol keyboard (init -> contoh
+     * gaya aktif -> play). [onResult] dipanggil tepat satu kali:
+     * true bila bunyi benar-benar diputar (sekarang atau begitu contoh
+     * selesai dimuat), false bila jalur bunyi gagal total.
+     */
+    fun playTest(context: Context, styleId: String, volume01: Float, onResult: (Boolean) -> Unit) {
+        if (!initialized) init(context)
+        if (volume01 <= 0f) { onResult(false); return }
+        loadStyle(context, styleId)
+        when (play(volume01)) {
+            PlayResult.PLAYED -> onResult(true)
+            PlayResult.FAILED -> onResult(false)
+            PlayResult.QUEUED -> {
+                // Tunggu hasil pemuatan contoh gaya ini dari listener.
+                testStyle = styleId
+                testCallback = onResult
+                // Balapan: contoh bisa saja selesai dimuat di antara
+                // play() dan pendaftaran callback ini. Periksa ulang —
+                // bila sudah siap, putar sekarang dan laporkan berhasil.
+                if (styleId in readyStyles) {
+                    testStyle = null
+                    testCallback = null
+                    val vol = pendingVolume
+                    pendingVolume = -1f
+                    val id = sampleIds[styleId] ?: -1
+                    val pool = soundPool
+                    val ok = if (pool != null && id > 0) {
+                        try { pool.play(id, volume01, volume01, 1, 0, 1f) != 0 } catch (_: Exception) { false }
+                    } else vol > 0f // ketukan menunggu sudah diputar listener
+                    onResult(ok)
+                }
+            }
+        }
     }
 
     fun isCustomStyle(styleId: String): Boolean = styleId != "default"
 
+    @Synchronized
     fun release() {
-        soundPool?.release()
+        try { soundPool?.release() } catch (_: Exception) {}
         soundPool = null
-        loadedId = -1
-        readyIds.clear()
+        appContext = null
+        sampleIds.clear()
+        readyStyles.clear()
+        failedStyles.clear()
         currentStyle = ""
         pendingVolume = -1f
+        testCallback = null
+        testStyle = null
         initialized = false
     }
 }
