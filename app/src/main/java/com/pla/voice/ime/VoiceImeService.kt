@@ -366,6 +366,12 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         btn.soundEnabled = prefs.soundEnabled; btn.soundVolume = prefs.soundVolume
         btn.vibrateEnabled = prefs.vibrate; btn.vibrateDuration = prefs.vibrateDurationMs
         btn.touchSensitivity = prefs.touchSensitivity
+        // RONDE 9: Mode Ketuk Dua Kali dibaca dari Prefs yang sama untuk
+        // SEMUA tombol (huruf, angka, simbol, spasi, hapus, enter, tab,
+        // saran, emoji, mikrofon) — dan disegarkan di onStartInput lewat
+        // daftar propButtons, jadi perubahan saklar di pengaturan
+        // langsung berlaku tanpa membangun ulang service.
+        btn.doubleTapMode = prefs.doubleTapMode
         if (btn !in propButtons) propButtons.add(btn)
     }
 
