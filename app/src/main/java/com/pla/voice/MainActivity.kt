@@ -298,7 +298,7 @@ class MainActivity : AppCompatActivity() {
         // Terjemahan ketikan ikut aktif bila saklar utama "Terjemahan"
         // menyala (lihat VoiceImeService.typingTranslateEnabled), jadi
         // tampilan saklar ini menunjukkan keadaan yang sebenarnya.
-        b.swTranslateTyping.isChecked = prefs.translateTyping || prefs.translate
+        b.swTranslateTyping.isChecked = prefs.translateTyping
         b.swTranslateTyping.setOnCheckedChangeListener { _, v -> prefs.translateTyping = v; sendRefreshBroadcast() }
 
         // BARU: auto-kembali ke ABC setelah ketik simbol

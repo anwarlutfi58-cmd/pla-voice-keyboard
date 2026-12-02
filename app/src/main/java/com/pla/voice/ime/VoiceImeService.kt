@@ -109,8 +109,6 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     // (saklar/volume bunyi, getar, sensitivitas) bisa dibaca ULANG dari
     // Prefs setiap keyboard dibuka — bukan hanya saat input view dibuat.
     private val propButtons = mutableListOf<TwoFingerButton>()
-    // Pengumuman "bahasa sumber = tujuan" maksimal sekali per sesi masukan.
-    private var sameLangAnnounced = false
 
     private val settingsReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -178,7 +176,6 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         // pengaturan): saklar/volume/gaya bunyi yang diubah pengguna
         // tidak mungkin basi di tombol.
         propButtons.forEach { setupButtonProperties(it) }
-        if (!restarting) sameLangAnnounced = false
         currentPackage = attribute?.packageName
         val variation = (attribute?.inputType ?: 0) and InputType.TYPE_MASK_VARIATION
         isPasswordField = variation == InputType.TYPE_TEXT_VARIATION_PASSWORD || variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD || variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD || variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
@@ -516,13 +513,14 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     }
 
     /**
-     * PERBAIKAN RONDE 2: terjemahan ketikan kini aktif bila SALAH SATU
-     * saklar terjemahan menyala. Dulu hanya saklar terpisah
-     * "translateTyping" (bawaan mati) yang dihitung, jadi pengguna yang
-     * menyalakan saklar utama "Terjemahan" mengira terjemahan ketikan
-     * sudah aktif padahal tidak pernah jalan sama sekali.
+     * RONDE 4 (perintah Lutfi): terjemahan ketikan TIDAK lagi menyala
+     * secara bawaan dan TIDAK lagi ikut menyala dari saklar terjemahan
+     * suara. Ia hanya berjalan bila pengguna menyalakan sendiri saklar
+     * khususnya, "Terjemahkan ketikan" (translateTyping, bawaan mati),
+     * dan itupun sepenuhnya DIAM — tanpa pengumuman apa pun saat
+     * mengetik (lihat maybeTranslateTyping).
      */
-    private fun typingTranslateEnabled(): Boolean = prefs.translateTyping || prefs.translate
+    private fun typingTranslateEnabled(): Boolean = prefs.translateTyping
 
     private fun noteTyped() { lastTypeTime = System.currentTimeMillis(); translateGeneration++; if (!typingTranslateEnabled() || isPasswordField) return; mainHandler.removeCallbacks(idleTranslateRunnable); mainHandler.postDelayed(idleTranslateRunnable, 1500) }
     private fun typingAllowed(): Boolean = typingTranslateEnabled() && !isPasswordField && !isTranslatingTyping && prefs.sourceLang != prefs.targetLang && currentInputConnection != null
@@ -534,84 +532,62 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         if (segment.isBlank() || segment.count { it.isLetter() } < 2) return null; return Triple(segment, segment.length, boundary == null)
     }
 
-    /** Pemicu terjemahan ketikan dari tombol spasi. */
+    /**
+     * Pemicu terjemahan ketikan dari tombol spasi. RONDE 4: sepenuhnya
+     * diam — tidak ada pengumuman dalam keadaan apa pun; bila syarat
+     * tidak terpenuhi (saklar mati, bahasa sama, dsb.) tidak terjadi
+     * apa-apa, seperti perilaku sebelum ronde 3.
+     */
     private fun triggerTypingTranslate() {
-        if (!typingTranslateEnabled() || isPasswordField) return
-        // Penyebab diam yang terbukti dari kode: typingAllowed() menuntut
-        // bahasa sumber != tujuan, dan TranslationManager mengembalikan
-        // null bila keduanya sama — tanpa pengumuman apa pun, pengguna
-        // hanya melihat "tidak terjadi apa-apa". Sekarang penyebab ini
-        // diumumkan dengan kata sendiri (maksimal sekali per sesi
-        // masukan, hanya bila memang ada segmen yang bisa diterjemahkan).
-        if (prefs.sourceLang == prefs.targetLang) {
-            if (!sameLangAnnounced && pendingSegment() != null) {
-                sameLangAnnounced = true
-                rootView?.announceForAccessibility("Bahasa sumber dan bahasa tujuan sama, jadi terjemahan tidak jalan. Ubah bahasa tujuan di pengaturan aplikasi.")
-            }
-            return
-        }
         if (!typingAllowed()) return
-        maybeTranslateTyping(idle = false, fromSpace = true, explicit = true)
+        maybeTranslateTyping(idle = false, fromSpace = true)
     }
 
-    private fun maybeTranslateTyping(idle: Boolean, fromSpace: Boolean = false, explicit: Boolean = false) {
+    private fun maybeTranslateTyping(idle: Boolean, fromSpace: Boolean = false) {
         if (!typingAllowed()) return; val (segment, len, isFieldStart) = pendingSegment() ?: return; val trimmed = segment.trim()
         val endsSentence = trimmed.lastOrNull() in listOf('.', '!', '?'); val wordCount = trimmed.split(Regex("\\s+")).count { it.isNotBlank() }
         // Spasi memicu terjemahan untuk segmen berjalan (>= 2 kata), tidak
-        // menunggu jeda 1,5 detik. RONDE 2: dilonggarkan — satu kata pun
-        // (min. 3 huruf) diterjemahkan bila ia kata pertama di kolom teks,
-        // supaya uji singkat seperti mengetik "halo" lalu spasi langsung
-        // terlihat hasilnya, bukan diam saja.
+        // menunggu jeda 1,5 detik. Satu kata pun (min. 3 huruf)
+        // diterjemahkan bila ia kata pertama di kolom teks.
         val should = when { endsSentence -> true; fromSpace && wordCount >= 2 -> true; fromSpace && wordCount == 1 && trimmed.length >= 3 && isFieldStart -> true; idle && wordCount >= 2 -> true; idle && trimmed.length >= 6 -> true; else -> false }; if (!should) return
-        isTranslatingTyping = true; mainHandler.removeCallbacks(idleTranslateRunnable); rootView?.announceForAccessibility("Menerjemahkan ketikan")
+        // RONDE 4 (perintah Lutfi): jalur ini sepenuhnya DIAM. Tidak ada
+        // pengumuman "menerjemahkan", tidak ada pengumuman hasil, dan
+        // tidak ada pengumuman gagal dalam bentuk apa pun — pengumuman
+        // beruntun saat mengetik sangat mengganggu pengguna pembaca
+        // layar. Keberhasilan hanya mengganti teks secara diam-diam
+        // (perilaku sebelum ronde 3); kegagalan tidak melakukan apa-apa.
+        // Diagnosis penyebab gagal hanya tersedia lewat tombol "Uji
+        // Terjemahan" di pengaturan aplikasi, atas tindakan eksplisit
+        // pengguna sendiri.
+        isTranslatingTyping = true; mainHandler.removeCallbacks(idleTranslateRunnable)
         val gen = ++translateGeneration
         scope.launch {
             try {
-                // Hasil TERPERINCI: setiap jenis gagal diumumkan dengan
-                // kata berbeda pada pemicu eksplisit (spasi), supaya
-                // pengguna tahu persis penyebabnya — versi lama hanya
-                // mengembalikan null yang sama untuk semuanya.
                 val detailed = try {
                     TranslationManager.translateDetailed(trimmed, prefs.sourceLang, prefs.targetLang)
                 } catch (e: Exception) {
                     TranslationManager.TranslateResult.NetworkError(e.message)
                 }
                 if (gen != translateGeneration) return@launch
-                when (detailed) {
-                    is TranslationManager.TranslateResult.Success -> {
-                        val result = detailed.text
-                        val ic = currentInputConnection
-                        val nowBefore = try { ic?.getTextBeforeCursor(len, 0)?.toString() ?: "" } catch (_: Exception) { "" }
-                        if (ic != null && nowBefore == segment) {
-                            val trailing = if (segment.last().isWhitespace()) " " else ""
-                            ic.beginBatchEdit()
-                            try {
-                                ic.deleteSurroundingText(len, 0)
-                                ic.commitText(result.trim() + trailing, 1)
-                            } finally { ic.endBatchEdit() }
-                            rootView?.announceForAccessibility("Ketikan diterjemahkan: ${result.trim()}")
-                        } else if (explicit) {
-                            // Dulu ketidakcocokan ini DIAM saja: pengguna
-                            // mendengar "Menerjemahkan ketikan" lalu tidak
-                            // ada kelanjutan apa pun.
-                            rootView?.announceForAccessibility("Teks sudah berubah, terjemahan dibatalkan")
-                        }
+                if (detailed is TranslationManager.TranslateResult.Success) {
+                    val result = detailed.text
+                    val ic = currentInputConnection
+                    val nowBefore = try { ic?.getTextBeforeCursor(len, 0)?.toString() ?: "" } catch (_: Exception) { "" }
+                    if (ic != null && nowBefore == segment) {
+                        val trailing = if (segment.last().isWhitespace()) " " else ""
+                        ic.beginBatchEdit()
+                        try {
+                            ic.deleteSurroundingText(len, 0)
+                            ic.commitText(result.trim() + trailing, 1)
+                        } finally { ic.endBatchEdit() }
                     }
-                    is TranslationManager.TranslateResult.SameLanguage -> {
-                        if (explicit) rootView?.announceForAccessibility("Bahasa sumber dan bahasa tujuan sama, jadi terjemahan tidak jalan. Ubah bahasa tujuan di pengaturan aplikasi.")
-                    }
-                    is TranslationManager.TranslateResult.HttpError -> {
-                        if (explicit) rootView?.announceForAccessibility("Terjemahan gagal, server terjemahan menolak dengan kode ${detailed.code}")
-                    }
-                    is TranslationManager.TranslateResult.NetworkError -> {
-                        if (explicit) rootView?.announceForAccessibility("Terjemahan gagal, periksa koneksi internet")
-                    }
-                    is TranslationManager.TranslateResult.EmptyResponse -> {
-                        if (explicit) rootView?.announceForAccessibility("Terjemahan gagal, hasil dari server kosong")
-                    }
+                    // Teks sudah berubah: batalkan diam-diam, tanpa
+                    // pengumuman apa pun.
                 }
+                // Semua jenis gagal (bahasa sama, server menolak,
+                // jaringan, respons kosong): diam sepenuhnya.
             } catch (_: Exception) {
-                if (explicit) rootView?.announceForAccessibility("Terjemahan gagal, periksa koneksi internet")
+                // Diam sepenuhnya (ronde 4).
             } finally { isTranslatingTyping = false }
         }
     }
