@@ -215,17 +215,31 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
      * tombol tetap terbaca. Bila tidak ada foto / berkas rusak, latar
      * bawaan @color/bg_panel dari XML dipakai seperti sebelumnya.
      */
+    // Cache bitmap latar: decode JPEG hanya saat path berubah, bukan
+    // setiap onCreateInputView (decode di main thread ikut membebani
+    // saat keyboard dibuka / pengaturan berubah).
+    private var cachedBgPath: String? = null
+    private var cachedBgBitmap: android.graphics.Bitmap? = null
+
     private fun applyKeyboardBackground(root: KeyboardRootLayout) {
         bgImageView = null
         val path = prefs.keyboardBackgroundPath ?: return
         val file = File(path)
         if (!file.exists()) return
         try {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(path, bounds)
-            var sample = 1
-            while ((bounds.outWidth / sample) > 1440 || (bounds.outHeight / sample) > 1440) sample *= 2
-            val bmp = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return
+            val bmp: android.graphics.Bitmap
+            val cached = cachedBgBitmap
+            if (cached != null && cachedBgPath == path && !cached.isRecycled) {
+                bmp = cached
+            } else {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(path, bounds)
+                var sample = 1
+                while ((bounds.outWidth / sample) > 1440 || (bounds.outHeight / sample) > 1440) sample *= 2
+                bmp = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return
+                cachedBgPath = path
+                cachedBgBitmap = bmp
+            }
             val iv = ImageView(this).apply {
                 setImageBitmap(bmp)
                 scaleType = ImageView.ScaleType.CENTER_CROP
@@ -465,13 +479,23 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         if (!isPasswordField) triggerTypingTranslate()
     }
 
-    private fun noteTyped() { lastTypeTime = System.currentTimeMillis(); translateGeneration++; if (!prefs.translateTyping || isPasswordField) return; mainHandler.removeCallbacks(idleTranslateRunnable); mainHandler.postDelayed(idleTranslateRunnable, 1500) }
-    private fun typingAllowed(): Boolean = prefs.translateTyping && !isPasswordField && !isTranslatingTyping && prefs.sourceLang != prefs.targetLang && currentInputConnection != null
+    /**
+     * PERBAIKAN RONDE 2: terjemahan ketikan kini aktif bila SALAH SATU
+     * saklar terjemahan menyala. Dulu hanya saklar terpisah
+     * "translateTyping" (bawaan mati) yang dihitung, jadi pengguna yang
+     * menyalakan saklar utama "Terjemahan" mengira terjemahan ketikan
+     * sudah aktif padahal tidak pernah jalan sama sekali.
+     */
+    private fun typingTranslateEnabled(): Boolean = prefs.translateTyping || prefs.translate
 
-    private fun pendingSegment(): Pair<String, Int>? {
+    private fun noteTyped() { lastTypeTime = System.currentTimeMillis(); translateGeneration++; if (!typingTranslateEnabled() || isPasswordField) return; mainHandler.removeCallbacks(idleTranslateRunnable); mainHandler.postDelayed(idleTranslateRunnable, 1500) }
+    private fun typingAllowed(): Boolean = typingTranslateEnabled() && !isPasswordField && !isTranslatingTyping && prefs.sourceLang != prefs.targetLang && currentInputConnection != null
+
+    /** Segmen berjalan: (teks segmen, panjangnya, true bila segmen = seluruh isi kolom dari awal). */
+    private fun pendingSegment(): Triple<String, Int, Boolean>? {
         val ic = currentInputConnection ?: return null; val before = try { ic.getTextBeforeCursor(300, 0)?.toString() ?: "" } catch (_: Exception) { return null }; if (before.isBlank()) return null
         val boundary = Regex("[.!?]\\s|\\n").findAll(before).lastOrNull(); val start = boundary?.range?.last?.plus(1) ?: 0; val segment = before.substring(start)
-        if (segment.isBlank() || segment.count { it.isLetter() } < 2) return null; return segment to segment.length
+        if (segment.isBlank() || segment.count { it.isLetter() } < 2) return null; return Triple(segment, segment.length, boundary == null)
     }
 
     /** Pemicu terjemahan ketikan dari tombol spasi. */
@@ -481,14 +505,17 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     }
 
     private fun maybeTranslateTyping(idle: Boolean, fromSpace: Boolean = false, explicit: Boolean = false) {
-        if (!typingAllowed()) return; val (segment, len) = pendingSegment() ?: return; val trimmed = segment.trim()
+        if (!typingAllowed()) return; val (segment, len, isFieldStart) = pendingSegment() ?: return; val trimmed = segment.trim()
         val endsSentence = trimmed.lastOrNull() in listOf('.', '!', '?'); val wordCount = trimmed.split(Regex("\\s+")).count { it.isNotBlank() }
-        // Spasi kini memicu terjemahan untuk segmen berjalan (>= 2 kata),
-        // tidak menunggu jeda 1,5 detik seperti sebelumnya.
-        val should = when { endsSentence -> true; fromSpace && wordCount >= 2 -> true; idle && wordCount >= 2 -> true; idle && trimmed.length >= 6 -> true; else -> false }; if (!should) return
+        // Spasi memicu terjemahan untuk segmen berjalan (>= 2 kata), tidak
+        // menunggu jeda 1,5 detik. RONDE 2: dilonggarkan — satu kata pun
+        // (min. 3 huruf) diterjemahkan bila ia kata pertama di kolom teks,
+        // supaya uji singkat seperti mengetik "halo" lalu spasi langsung
+        // terlihat hasilnya, bukan diam saja.
+        val should = when { endsSentence -> true; fromSpace && wordCount >= 2 -> true; fromSpace && wordCount == 1 && trimmed.length >= 3 && isFieldStart -> true; idle && wordCount >= 2 -> true; idle && trimmed.length >= 6 -> true; else -> false }; if (!should) return
         isTranslatingTyping = true; mainHandler.removeCallbacks(idleTranslateRunnable); rootView?.announceForAccessibility("Menerjemahkan ketikan")
         val gen = ++translateGeneration
-        scope.launch { try { val result = TranslationManager.translate(trimmed, prefs.sourceLang, prefs.targetLang); if (gen != translateGeneration) return@launch; val ic = currentInputConnection; val nowBefore = try { ic?.getTextBeforeCursor(len, 0)?.toString() ?: "" } catch (_: Exception) { "" }; if (ic != null && nowBefore == segment) { if (result != null && result.isNotBlank()) { val trailing = if (segment.last().isWhitespace()) " " else ""; ic.deleteSurroundingText(len, 0); ic.commitText(result.trim() + trailing, 1); rootView?.announceForAccessibility("Ketikan diterjemahkan: ${result.trim()}") } else if (explicit) { rootView?.announceForAccessibility("Terjemahan gagal, periksa koneksi internet") } } } catch (_: Exception) {} finally { isTranslatingTyping = false } }
+        scope.launch { try { val result = TranslationManager.translate(trimmed, prefs.sourceLang, prefs.targetLang); if (gen != translateGeneration) return@launch; if (result.isNullOrBlank()) { if (explicit) rootView?.announceForAccessibility("Terjemahan gagal, periksa koneksi internet") ; return@launch }; val ic = currentInputConnection; val nowBefore = try { ic?.getTextBeforeCursor(len, 0)?.toString() ?: "" } catch (_: Exception) { "" }; if (ic != null && nowBefore == segment) { val trailing = if (segment.last().isWhitespace()) " " else ""; ic.deleteSurroundingText(len, 0); ic.commitText(result.trim() + trailing, 1); rootView?.announceForAccessibility("Ketikan diterjemahkan: ${result.trim()}") } } catch (_: Exception) { if (explicit) rootView?.announceForAccessibility("Terjemahan gagal, periksa koneksi internet") } finally { isTranslatingTyping = false } }
     }
 
     private fun performEnter() {

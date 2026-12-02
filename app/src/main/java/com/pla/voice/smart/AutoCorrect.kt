@@ -125,12 +125,28 @@ object AutoCorrect {
         return if (word.first().isUpperCase()) fixed.replaceFirstChar { it.uppercase() } else fixed
     }
 
-    /** Kandidat kata sah: nilai map singkatan (kata tunggal) + seluruh kamus WordBank. */
-    private fun dictionaryCandidates(): Set<String> {
-        val out = HashSet<String>()
-        fixes.values.forEach { v -> if (!v.contains(' ') && !v.contains('-')) out.add(v) }
-        out.addAll(WordBank.dictionaryWords())
-        return out
+    /**
+     * Kandidat kata sah: nilai map singkatan (kata tunggal) + seluruh
+     * kamus WordBank. Hasilnya DI-CACHE dan hanya dibangun ulang bila
+     * WordBank berubah (dataVersion naik) — dulu HashSet ini dibangun
+     * dari nol pada setiap tekanan spasi di main thread, ikut membuat
+     * mengetik terasa lambat.
+     */
+    @Volatile
+    private var cachedCandidates: List<String> = emptyList()
+    @Volatile
+    private var cachedVersion: Int = -1
+
+    private fun dictionaryCandidates(): List<String> {
+        val v = WordBank.dataVersion
+        if (v != cachedVersion) {
+            val out = HashSet<String>()
+            fixes.values.forEach { value -> if (!value.contains(' ') && !value.contains('-')) out.add(value) }
+            out.addAll(WordBank.dictionaryWords())
+            cachedCandidates = out.toList()
+            cachedVersion = v
+        }
+        return cachedCandidates
     }
 
     /**

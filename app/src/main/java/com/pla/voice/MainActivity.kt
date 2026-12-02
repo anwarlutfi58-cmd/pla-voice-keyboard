@@ -250,7 +250,10 @@ class MainActivity : AppCompatActivity() {
         b.swSpaceFix.isChecked = prefs.spaceAutoFix
         b.swSpaceFix.setOnCheckedChangeListener { _, v -> prefs.spaceAutoFix = v; sendRefreshBroadcast() }
 
-        b.swTranslateTyping.isChecked = prefs.translateTyping
+        // Terjemahan ketikan ikut aktif bila saklar utama "Terjemahan"
+        // menyala (lihat VoiceImeService.typingTranslateEnabled), jadi
+        // tampilan saklar ini menunjukkan keadaan yang sebenarnya.
+        b.swTranslateTyping.isChecked = prefs.translateTyping || prefs.translate
         b.swTranslateTyping.setOnCheckedChangeListener { _, v -> prefs.translateTyping = v; sendRefreshBroadcast() }
 
         // BARU: auto-kembali ke ABC setelah ketik simbol

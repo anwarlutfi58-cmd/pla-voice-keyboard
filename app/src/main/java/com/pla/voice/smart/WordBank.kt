@@ -31,6 +31,29 @@ object WordBank {
     private var loaded = false
     private lateinit var file: java.io.File
 
+    /**
+     * Versi data: naik setiap kali isi kamus berubah. Dipakai AutoCorrect
+     * untuk menyimpan cache kandidat koreksi (dulu daftar kandidat dibangun
+     * ulang dari nol pada SETIAP tekanan spasi di main thread).
+     */
+    @Volatile
+    var dataVersion: Int = 0
+        private set
+
+    // PERBAIKAN DELAY: penulisan wordbank.json tidak lagi dilakukan
+    // seketika di dalam kunci @Synchronized pada setiap kata selesai.
+    // Dulu main thread (jalur spasi -> AutoCorrect.fixTypo -> contains/
+    // frequency/dictionaryWords) ikut menunggu I/O disk yang memegang
+    // kunci yang sama, sehingga mengetik terasa lambat. Sekarang snapshot
+    // JSON dibangun di memori, lalu ditulis oleh thread latar terjadwal
+    // (debounce 800 ms, banyak kata menyatu jadi satu penulisan).
+    private val saveExecutor = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "wordbank-save").apply { isDaemon = true }
+    }
+    private var pendingSave: java.util.concurrent.ScheduledFuture<*>? = null
+    @Volatile
+    private var pendingSnapshot: String? = null
+
     // Kata dasar bahasa Indonesia supaya saran langsung berguna sejak awal
     private val baseWords = listOf(
         "aku","kamu","dia","saya","kita","kami","mereka","yang","dan","di","ke","dari",
@@ -131,6 +154,7 @@ object WordBank {
         e.count += weight
         e.lastUsed = System.currentTimeMillis()
         if (w !in baseSet) e.personal = true
+        dataVersion++
     }
 
     /** Sinyal 2: kata dipilih dari panel/strip saran — penguatan lebih besar. */
@@ -144,6 +168,7 @@ object WordBank {
         e.count += 2
         e.lastUsed = System.currentTimeMillis()
         if (w !in baseSet) e.personal = true
+        dataVersion++
         trimIfNeeded()
         save()
     }
@@ -157,6 +182,7 @@ object WordBank {
         e.accepted += 1
         e.count += 1
         e.lastUsed = System.currentTimeMillis()
+        dataVersion++
         save()
     }
 
@@ -178,6 +204,7 @@ object WordBank {
         te.count += 2
         te.lastUsed = System.currentTimeMillis()
         stats[f]?.let { it.rejected += 1 }
+        dataVersion++
         trimIfNeeded()
         save()
     }
@@ -208,7 +235,8 @@ object WordBank {
         stats = HashMap()
         for (w in baseWords) stats[w.lowercase()] = WordStats(count = 1)
         pairRejections.clear()
-        save()
+        dataVersion++
+        save(delayMs = 0)
     }
 
     private fun trimIfNeeded() {
@@ -222,7 +250,13 @@ object WordBank {
         stats = HashMap(stats.filterKeys { it in baseSet || it in keepPersonal })
     }
 
-    private fun save() {
+    /**
+     * Jadwalkan penyimpanan. Snapshot JSON dibangun di sini (di dalam
+     * kunci pemanggil, murni CPU di memori), tetapi penulisan ke disk
+     * dilakukan thread latar setelah jeda [delayMs] dan di luar kunci —
+     * perubahan yang beruntun menyatu menjadi satu penulisan.
+     */
+    private fun save(delayMs: Long = 800) {
         try {
             val words = JSONObject()
             stats.forEach { (k, v) ->
@@ -233,7 +267,14 @@ object WordBank {
             val pairs = JSONObject()
             pairRejections.forEach { (k, v) -> pairs.put(k, v) }
             val root = JSONObject().put("words", words).put("pairReject", pairs)
-            file.writeText(root.toString())
+            pendingSnapshot = root.toString()
+            pendingSave?.cancel(false)
+            pendingSave = saveExecutor.schedule({
+                val text = pendingSnapshot
+                if (text != null) {
+                    try { file.writeText(text) } catch (_: Exception) {}
+                }
+            }, delayMs, java.util.concurrent.TimeUnit.MILLISECONDS)
         } catch (_: Exception) {}
     }
 
