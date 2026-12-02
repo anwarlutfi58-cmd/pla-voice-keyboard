@@ -25,9 +25,24 @@ android {
         }
     }
 
+    // RONDE 13: APK dipisah per arsitektur CPU. Library native ML Kit untuk
+    // arsitektur lain tidak lagi ikut di APK yang dipasang pengguna; fungsi
+    // identik, murni pengemasan. Artifact CI berisi APK arm64-v8a.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+            isUniversalApk = false
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // RONDE 13: penyusutan release (R8 + shrink resources) dengan
+            // aturan keep di proguard-rules.pro (Room, ML Kit).
+            isMinifyEnabled = true
+            isShrinkResources = true
             signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
