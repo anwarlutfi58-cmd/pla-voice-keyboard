@@ -71,6 +71,8 @@
     <string name="btn_pick_bg">Pilih Foto Latar</string>
     <string name="cd_pick_bg">Pilih foto dari galeri untuk latar belakang keyboard</string>
     <string name="btn_default_bg">Gunakan Latar Bawaan</string>
+    <string name="settings_match_photo_colors">Sesuaikan Warna dengan Foto Latar</string>
+    <string name="settings_match_photo_colors_desc">Warna tombol dan lapisan di atas foto menyesuaikan warna dominan foto latar, supaya serasi dan tidak bentrok. Hanya bekerja bila foto latar terpasang.</string>
     <string name="cd_default_bg">Hapus foto latar dan kembali ke latar bawaan keyboard</string>
     <string name="bg_applied">Foto latar keyboard dipasang</string>
     <string name="bg_cleared">Latar keyboard kembali ke bawaan</string>

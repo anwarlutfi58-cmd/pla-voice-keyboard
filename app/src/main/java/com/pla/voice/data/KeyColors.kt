@@ -77,15 +77,23 @@ object KeyColors {
      *   sama setiap keyboard dibangun, tidak berubah-ubah.
      * ID corak yang tidak dikenal diperlakukan sebagai pelangi.
      */
-    fun entryFor(pattern: String?, row: Int, col: Int, global: Int): KeyColorEntry {
+    fun entryFor(pattern: String?, row: Int, col: Int, global: Int): KeyColorEntry =
+        palette[indexFor(pattern, row, col, global)]
+
+    /**
+     * Indeks palet untuk satu tombol menurut coraknya (0..9). Dipakai
+     * juga untuk mengindeks keluarga warna turunan foto (yang juga
+     * berisi 10 warna), supaya coraknya identik, hanya warnanya yang
+     * berasal dari foto.
+     */
+    fun indexFor(pattern: String?, row: Int, col: Int, global: Int): Int {
         val n = palette.size
-        val idx = when (pattern) {
+        return when (pattern) {
             PATTERN_ALTERNATING -> col % n
             PATTERN_PER_ROW -> row % n
             PATTERN_FIXED_RANDOM -> Math.floorMod((row * 73856093) xor (col * 19349663) xor 0x5bf03635, n)
             else -> global % n
         }
-        return palette[idx]
     }
 
     /**

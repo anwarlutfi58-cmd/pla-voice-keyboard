@@ -168,6 +168,11 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, R.string.bg_cleared, Toast.LENGTH_SHORT).show()
             sendRefreshBroadcast()
         }
+        // TAMBAHAN RONDE 7: warna menyesuaikan foto latar (bawaan mati).
+        // Mengaktifkan/mematikan memicu pembangunan ulang keyboard;
+        // warna turunan dihitung service dari foto yang terpasang.
+        b.swMatchPhotoColors.isChecked = prefs.matchPhotoColors
+        b.swMatchPhotoColors.setOnCheckedChangeListener { _, v -> prefs.matchPhotoColors = v; sendRefreshBroadcast() }
         b.btnClearLearned.setOnClickListener {
             WordBank.resetLearned()
             Toast.makeText(this, R.string.learned_cleared, Toast.LENGTH_SHORT).show()

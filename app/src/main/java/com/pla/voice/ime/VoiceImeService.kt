@@ -253,16 +253,50 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     // saat keyboard dibuka / pengaturan berubah).
     private var cachedBgPath: String? = null
     private var cachedBgBitmap: android.graphics.Bitmap? = null
+    // Cap berkas (waktu ubah : ukuran) milik bitmap cache. Foto selalu
+    // ditulis aplikasi ke path yang sama, jadi path saja tidak cukup:
+    // tanpa cap ini, foto yang baru diganti akan tetap menampilkan
+    // bitmap lama dari cache sampai service dimulai ulang — dan warna
+    // turunan foto (tambahan ronde 7) ikut salah sumber.
+    private var cachedBgStamp: String? = null
+
+    // Warna turunan foto latar untuk sesi input view ini (tambahan
+    // ronde 7). Diisi applyKeyboardBackground hanya bila saklar
+    // "Sesuaikan Warna dengan Foto Latar" aktif dan foto terpasang;
+    // null dalam semua keadaan lain (fitur tidak berpengaruh).
+    private var photoDerived: com.pla.voice.data.PhotoColors.Derived? = null
+
+    /**
+     * Warna turunan foto: dibaca dari simpanan Prefs bila cap berkas
+     * (waktu ubah + ukuran) masih cocok; bila foto baru diganti,
+     * diekstrak SEKALI dari bitmap yang sudah ter-decode untuk latar,
+     * lalu disimpan. Tidak pernah berjalan per ketukan.
+     */
+    private fun loadOrExtractPhotoColors(file: File, bmp: android.graphics.Bitmap): com.pla.voice.data.PhotoColors.Derived? {
+        val stamp = "${file.lastModified()}:${file.length()}"
+        if (prefs.photoDerivedStamp == stamp) {
+            val fam = prefs.photoFamilyColors
+            if (fam.isNotEmpty()) return com.pla.voice.data.PhotoColors.Derived(prefs.photoKeyColor, prefs.photoPanelColor, fam)
+        }
+        val derived = try { com.pla.voice.data.PhotoColors.extract(bmp) } catch (_: Exception) { null } ?: return null
+        prefs.photoKeyColor = derived.keyColor
+        prefs.photoPanelColor = derived.panelColor
+        prefs.photoFamilyColors = derived.family
+        prefs.photoDerivedStamp = stamp
+        return derived
+    }
 
     private fun applyKeyboardBackground(root: KeyboardRootLayout) {
         bgImageView = null
+        photoDerived = null
         val path = prefs.keyboardBackgroundPath ?: return
         val file = File(path)
         if (!file.exists()) return
         try {
             val bmp: android.graphics.Bitmap
+            val stamp = "${file.lastModified()}:${file.length()}"
             val cached = cachedBgBitmap
-            if (cached != null && cachedBgPath == path && !cached.isRecycled) {
+            if (cached != null && cachedBgPath == path && cachedBgStamp == stamp && !cached.isRecycled) {
                 bmp = cached
             } else {
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -272,6 +306,12 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
                 bmp = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return
                 cachedBgPath = path
                 cachedBgBitmap = bmp
+                cachedBgStamp = stamp
+            }
+            // Warna menyesuaikan foto hanya dihitung bila saklarnya
+            // aktif; selain itu tidak ada biaya apa pun dari fitur ini.
+            if (prefs.matchPhotoColors) {
+                photoDerived = loadOrExtractPhotoColors(file, bmp)
             }
             val iv = ImageView(this).apply {
                 setImageBitmap(bmp)
@@ -285,7 +325,10 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
                 setLayerType(View.LAYER_TYPE_HARDWARE, null)
             }
             val scrim = View(this).apply {
-                setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.panelRes ?: R.color.bg_panel))
+                // Scrim mengikuti warna gelap turunan foto bila fitur
+                // sesuaikan-foto aktif; selain itu warna panel tema
+                // seperti sebelumnya.
+                setBackgroundColor(photoDerived?.panelColor ?: ContextCompat.getColor(this@VoiceImeService, activeTheme()?.panelRes ?: R.color.bg_panel))
                 alpha = 0.72f
                 layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -446,17 +489,28 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
      * huruf, semua halaman simbol, baris geser simbol, dan baris bawah
      * (tombol mode, koma, spasi, titik, enter mengikuti coraknya juga).
      *
-     * Setiap tombol: latar diganti warna paletnya (tint tema dibersihkan
-     * agar warnanya persis) dan warna teks menyesuaikan kontras. Fitur
-     * ini MURNI VISUAL: deskripsi aksesibilitas (contentDescription)
-     * tombol TIDAK diubah sama sekali — Lutfi secara eksplisit meminta
-     * nama warna tidak disebutkan, karena penyebutan per tombol akan
+     * Setiap tombol: latar diganti warnanya (tint tema dibersihkan agar
+     * warnanya persis) dan warna teks menyesuaikan kontras. Fitur ini
+     * MURNI VISUAL: deskripsi aksesibilitas (contentDescription) tombol
+     * TIDAK diubah sama sekali — Lutfi secara eksplisit meminta nama
+     * warna tidak disebutkan, karena penyebutan per tombol akan
      * memperlambat dan menyusahkannya yang suka mengetik cepat.
+     *
+     * Kombinasi dengan "Sesuaikan Warna dengan Foto Latar" (photoDerived
+     * terisi hanya bila saklar foto aktif DAN foto terpasang):
+     * - warna per tombol + foto: corak tetap dari pemilih corak, tetapi
+     *   warnanya diambil dari keluarga warna foto, bukan palet tetap;
+     * - foto saja (tanpa warna per tombol): semua tombol memakai warna
+     *   turunan foto yang seragam;
+     * - tanpa foto: persis perilaku palet/tema seperti sebelumnya.
      */
     private fun applyPerKeyColors() {
-        if (!prefs.perKeyColors) return
+        val perKey = prefs.perKeyColors
+        val derived = photoDerived
+        if (!perKey && derived == null) return
         val container = qwertyContainer ?: return
         val pattern = prefs.perKeyPattern
+        val family = derived?.family
         var rowIndex = 0
         var globalIndex = 0
         for (r in 0 until container.childCount) {
@@ -466,8 +520,11 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             var rowHasButton = false
             for (c in 0 until row.childCount) {
                 val btn = row.getChildAt(c) as? TwoFingerButton ?: continue
-                val entry = com.pla.voice.data.KeyColors.entryFor(pattern, rowIndex, colIndex, globalIndex)
-                val colorInt = ContextCompat.getColor(this, entry.res)
+                val colorInt = when {
+                    perKey && family != null -> family[com.pla.voice.data.KeyColors.indexFor(pattern, rowIndex, colIndex, globalIndex) % family.size]
+                    perKey -> ContextCompat.getColor(this, com.pla.voice.data.KeyColors.entryFor(pattern, rowIndex, colIndex, globalIndex).res)
+                    else -> derived!!.keyColor
+                }
                 btn.backgroundTintList = null
                 btn.setBackgroundColor(colorInt)
                 btn.setTextColor(com.pla.voice.data.KeyColors.readableTextColor(colorInt))

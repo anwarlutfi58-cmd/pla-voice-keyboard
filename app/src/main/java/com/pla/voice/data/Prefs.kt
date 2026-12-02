@@ -33,6 +33,31 @@ class Prefs(context: Context) {
         get() = sp.getString("per_key_pattern", "pelangi") ?: "pelangi"
         set(v) = sp.edit().putString("per_key_pattern", v).apply()
 
+    /** Sesuaikan warna dengan foto latar (tambahan ronde 7). Bawaan MATI; tanpa foto terpasang tidak berpengaruh apa-apa. */
+    var matchPhotoColors: Boolean
+        get() = sp.getBoolean("match_photo_colors", false)
+        set(v) = sp.edit().putBoolean("match_photo_colors", v).apply()
+
+    /** Cap berkas foto (waktu ubah : ukuran) yang warna turunannya tersimpan di bawah; foto ganti = cap berubah = hitung ulang. */
+    var photoDerivedStamp: String
+        get() = sp.getString("photo_derived_stamp", "") ?: ""
+        set(v) = sp.edit().putString("photo_derived_stamp", v).apply()
+
+    /** Warna tombol seragam turunan foto (ARGB). Hanya dibaca bila cap berkas cocok. */
+    var photoKeyColor: Int
+        get() = sp.getInt("photo_key_color", 0)
+        set(v) = sp.edit().putInt("photo_key_color", v).apply()
+
+    /** Warna scrim/panel turunan foto (ARGB). Hanya dibaca bila cap berkas cocok. */
+    var photoPanelColor: Int
+        get() = sp.getInt("photo_panel_color", 0)
+        set(v) = sp.edit().putInt("photo_panel_color", v).apply()
+
+    /** Keluarga 10 warna turunan foto untuk mode warna per tombol, disimpan sebagai daftar ARGB dipisah koma. */
+    var photoFamilyColors: List<Int>
+        get() = (sp.getString("photo_family_colors", "") ?: "").split(",").mapNotNull { it.trim().toIntOrNull() }
+        set(v) = sp.edit().putString("photo_family_colors", v.joinToString(",")).apply()
+
     var heightPreset: String
         get() {
             val saved = sp.getString("height_preset", null)

@@ -98,6 +98,9 @@
                     <TextView android:id="@+id/tvBackgroundStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_background_none" android:textColor="@color/text_primary" android:textSize="14sp" android:layout_marginTop="4dp"/>
                     <Button android:id="@+id/btnPickBackground" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="8dp" android:backgroundTint="@color/bg_key" android:text="@string/btn_pick_bg" android:textColor="@color/text_primary" android:contentDescription="@string/cd_pick_bg"/>
                     <Button android:id="@+id/btnDefaultBackground" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="4dp" android:backgroundTint="@color/bg_key" android:text="@string/btn_default_bg" android:textColor="@color/text_primary" android:contentDescription="@string/cd_default_bg"/>
+
+                    <Switch android:id="@+id/swMatchPhotoColors" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="8dp" android:text="@string/settings_match_photo_colors" android:textColor="@color/text_primary"/>
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_match_photo_colors_desc" android:textColor="@color/text_secondary" android:textSize="13sp"/>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
