@@ -30,6 +30,9 @@
         <Switch android:id="@+id/swDoubleTapMode" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_double_tap_mode" android:textColor="@color/text_primary"/>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_double_tap_mode_desc" android:textColor="@color/text_secondary" android:layout_marginTop="4dp" android:layout_marginBottom="8dp"/>
 
+        <Switch android:id="@+id/swReadPasswordChars" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_read_password_chars" android:textColor="@color/text_primary"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_read_password_chars_desc" android:textColor="@color/text_secondary" android:layout_marginTop="4dp" android:layout_marginBottom="8dp"/>
+
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_delete_mode" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
         <Spinner android:id="@+id/spDeleteMode" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary"/>
     </LinearLayout>

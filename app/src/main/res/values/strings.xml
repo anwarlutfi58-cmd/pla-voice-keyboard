@@ -100,6 +100,10 @@
     <string name="cat_aksesibilitas">Aksesibilitas</string>
     <string name="settings_double_tap_mode">Mode Ketuk Dua Kali</string>
     <string name="settings_double_tap_mode_desc">Ketuk pertama memilih tombol, ketuk kedua mengaktifkannya. Berlaku untuk semua tombol keyboard — huruf, angka, simbol, spasi, hapus, dan tab. Cocok dipakai dengan TalkBack atau pembaca layar lain, tanpa perlu dua jari.</string>
+    <string name="settings_read_password_chars">Baca Karakter Kata Sandi</string>
+    <string name="settings_read_password_chars_desc">Pada kolom kata sandi dan PIN, setiap karakter yang dipencet dibacakan saat itu juga, agar bisa dipastikan sebelum karakternya tertutup dan hilang dari pandangan. Tombol hapus dibacakan sebagai \"dihapus\". Hanya berlaku di kolom kata sandi/PIN — di kolom biasa tidak ada bacaan karakter. Matikan bila tidak diinginkan.</string>
+    <string name="announce_deleted">dihapus</string>
+    <string name="cd_number_pad">Papan angka</string>
     <string name="settings_sensitivity">Sensitivitas Mikrofon</string>
     <string name="settings_delete_mode">Aksi Tombol Hapus (⌫)</string>
     <string name="delete_mode_char">Per karakter</string>

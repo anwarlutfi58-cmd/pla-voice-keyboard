@@ -562,6 +562,13 @@ class MainActivity : AppCompatActivity() {
         pgAkses.swDoubleTapMode.isChecked = prefs.doubleTapMode
         pgAkses.swDoubleTapMode.setOnCheckedChangeListener { _, v -> prefs.doubleTapMode = v; sendRefreshBroadcast() }
 
+        // RONDE 14: saklar Baca Karakter Kata Sandi (bawaan MENYALA).
+        // Nilainya dibaca langsung oleh service keyboard pada setiap
+        // pencetan di kolom sandi, jadi tidak perlu broadcast bangun
+        // ulang — perubahan langsung berlaku.
+        pgAkses.swReadPasswordChars.isChecked = prefs.readPasswordChars
+        pgAkses.swReadPasswordChars.setOnCheckedChangeListener { _, v -> prefs.readPasswordChars = v }
+
         val touchOptions = listOf(getString(R.string.touch_sens_slow), getString(R.string.touch_sens_normal), getString(R.string.touch_sens_fast))
         pgAkses.spTouchSensitivity.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, touchOptions)
         pgAkses.spTouchSensitivity.setSelection(prefs.touchSensitivity.coerceIn(0, 2))

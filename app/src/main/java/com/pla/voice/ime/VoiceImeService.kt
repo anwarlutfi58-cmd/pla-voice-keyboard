@@ -107,6 +107,18 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private var recognizer: SpeechRecognizer? = null
     private var isRecording = false
     private var isPasswordField = false
+    // RONDE 14: kolom angka/PIN (kelas inputType NUMBER atau PHONE)
+    // membuka PAPAN ANGKA-saja secara otomatis. numericField = sifat
+    // kolom saat ini; numericPadActive = papan angka sedang tampil
+    // (pengguna bisa pindah ke huruf lewat tombol ABC di papan, dan
+    // kembali ke papan lewat tombol pengalih mode di Tanda Baca 2).
+    private var numericField = false
+    private var numericPadActive = false
+    // Penjaga banjir pengumuman "dihapus" di kolom kata sandi saat
+    // tombol hapus DITAHAN dan mengulang (pengulangan berjalan tiap
+    // 60 ms — pengumuman dibatasi agar tidak menenggelamkan pembaca
+    // layar; penghapusan pertamanya selalu diumumkan).
+    private var lastPasswordDeleteAnnounceAt = 0L
     private var currentPackage: String? = null
     private var currentPanel: Panel = Panel.QWERTY
     private var pendingPanel: Panel? = null
@@ -224,6 +236,14 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         currentPackage = attribute?.packageName
         val variation = (attribute?.inputType ?: 0) and InputType.TYPE_MASK_VARIATION
         isPasswordField = variation == InputType.TYPE_TEXT_VARIATION_PASSWORD || variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD || variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD || variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        // RONDE 14: deteksi kolom angka dari KELAS inputType (bukan
+        // variasi): NUMBER mencakup kolom PIN angka (variasinya kata
+        // sandi angka) dan PHONE kolom nomor telepon. Kolom seperti
+        // itu membuka papan angka-saja; kolom lain mulai dari huruf
+        // seperti biasa (aturan ronde 10 tidak berubah).
+        val inputClass = (attribute?.inputType ?: 0) and InputType.TYPE_MASK_CLASS
+        numericField = inputClass == InputType.TYPE_CLASS_NUMBER || inputClass == InputType.TYPE_CLASS_PHONE
+        numericPadActive = numericField
         btnMic?.isEnabled = !isPasswordField
         if (isRecording && isPasswordField) { releaseRecognizer(); abandonAudioFocus(); isRecording = false; btnMic?.text = getString(R.string.btn_record) }
         // RONDE 10 (perintah Lutfi, ciri khas Google Keyboard): SETIAP
@@ -478,7 +498,10 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             if (prefix.isNotEmpty()) ic.deleteSurroundingText(prefix.length, 0)
             ic.commitText("$out ", 1)
         } finally { ic.endBatchEdit() }
-        scope.launch(Dispatchers.IO) { WordBank.noteSuggestionPicked(out) }
+        // RONDE 14: di kolom kata sandi, pilihan saran tidak dicatat
+        // sebagai pembelajaran WordBank — tidak ada aktivitas kolom
+        // sandi yang boleh masuk memori cerdas.
+        if (!isPasswordField) scope.launch(Dispatchers.IO) { WordBank.noteSuggestionPicked(out) }
         currentWord.setLength(0); typeGen++
         rootView?.announceForAccessibility("$out disisipkan"); switchPanel(Panel.QWERTY)
     }
@@ -516,9 +539,17 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         // baris simbol pertama menempati slot atas sehingga numberRow GONE;
         // di halaman huruf tanpa baris angka, slotnya INVISIBLE (dikosongkan,
         // bukan dihilangkan).
-        numberRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f); visibility = when { symbolPage != 0 -> View.GONE; prefs.showNumberRow -> View.VISIBLE; else -> View.INVISIBLE } }
+        numberRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f); visibility = when { numericPadActive -> View.GONE; symbolPage != 0 -> View.GONE; prefs.showNumberRow -> View.VISIBLE; else -> View.INVISIBLE } }
         for (n in listOf("1","2","3","4","5","6","7","8","9","0")) numberRow?.addView(createButton(n, prefs.textSizeSp.toFloat(), 1f) { typeChar(n) })
         container.addView(numberRow)
+        // RONDE 14: papan angka-saja untuk kolom angka/PIN — 3 baris
+        // digit + baris ke-4 + baris bawah = 5 slot baris, sama
+        // seperti panel lain, jadi tinggi keyboard tidak berubah.
+        if (numericPadActive) {
+            buildNumberPad(container)
+            container.addView(createNumberPadBottomRow()); refreshLetterLabels(); refreshBackspaceDescription(); applyPerKeyColors()
+            return
+        }
         when (symbolPage) {
             0 -> { container.addView(createKeyRow(listOf("q","w","e","r","t","y","u","i","o","p"))); container.addView(createKeyRow(listOf("a","s","d","f","g","h","j","k","l"), 0.5f)); container.addView(createKeyRow(listOf("SHIFT","z","x","c","v","b","n","m","BACKSPACE"))) }
             // RONDE 10: tiga mode — Huruf, Tanda Baca 1 (set lengkap
@@ -529,6 +560,58 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             else -> { for (r in SymbolPages.page2) container.addView(createKeyRow(r)); container.addView(createSymbolRow4(SymbolPages.page2Row4, toNextPage = false)) }
         }
         container.addView(createBottomRow()); refreshLetterLabels(); refreshBackspaceDescription(); applyPerKeyColors()
+    }
+
+    /**
+     * RONDE 14: papan angka-saja untuk kolom angka/PIN. Susunan:
+     * baris 1-2-3, 4-5-6, 7-8-9, lalu baris ke-4 berisi tombol ABC
+     * (kembali ke huruf), angka 0, dan tombol hapus — pola papan
+     * angka telepon pada umumnya. Baris bawahnya dibangun terpisah
+     * (createNumberPadBottomRow): tombol pengalih ke tanda baca dan
+     * tombol enter/selesai yang lebar, selalu tampil (kolom PIN
+     * membutuhkan tombol selesai; spasi tidak ada di papan ini).
+     * Semua tombol dibangun lewat createButton yang sama, jadi Mode
+     * Ketuk Dua Kali (ronde 9), zona mati GestureContainer, dan efek
+     * bunyi/getar fire-and-forget berlaku persis seperti tombol lain.
+     */
+    private fun buildNumberPad(container: LinearLayout) {
+        container.addView(createNumberPadRow(listOf("1", "2", "3")))
+        container.addView(createNumberPadRow(listOf("4", "5", "6")))
+        container.addView(createNumberPadRow(listOf("7", "8", "9")))
+        val row4 = GestureContainer(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f); setPadding(dp(2), dp(4), dp(2), dp(4)); slideEnabled = false }
+        val abcBtn = createButton("ABC", prefs.textSizeSp.toFloat() - 2, 1.3f) {
+            numericPadActive = false
+            symbolPage = 0
+            buildQwerty()
+            rootView?.announceForAccessibility("Mode huruf")
+        }
+        abcBtn.contentDescription = getString(R.string.cd_symbol_abc)
+        row4.addView(abcBtn)
+        row4.addView(createButton("0", prefs.textSizeSp.toFloat() + 4f, 1f) { typeChar("0") })
+        val bs = createButton(getString(R.string.btn_backspace), prefs.textSizeSp.toFloat(), 1.3f) { sendBackspace() }
+        bs.repeatOnHold = true; backspaceButtons.add(bs); row4.addView(bs)
+        container.addView(row4)
+    }
+
+    private fun createNumberPadRow(digits: List<String>): GestureContainer {
+        val row = GestureContainer(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f); setPadding(dp(2), dp(4), dp(2), dp(4)); slideEnabled = false }
+        for (d in digits) row.addView(createButton(d, prefs.textSizeSp.toFloat() + 4f, 1f) { typeChar(d) })
+        return row
+    }
+
+    /** Baris bawah papan angka: pengalih ke Tanda Baca 1 + enter/selesai lebar (selalu ada, tidak tergantung saklar tombol enter). */
+    private fun createNumberPadBottomRow(): GestureContainer {
+        val row = GestureContainer(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f); setPadding(dp(2), dp(4), dp(2), dp(4)); slideEnabled = false }
+        val modeBtn = createButton("?123", prefs.textSizeSp.toFloat() - 2, 1.5f) {
+            numericPadActive = false
+            symbolPage = 1
+            buildQwerty()
+            rootView?.announceForAccessibility("Tanda baca 1")
+        }
+        modeBtn.contentDescription = getString(R.string.cd_symbol_open)
+        row.addView(modeBtn)
+        row.addView(createButton(getString(R.string.btn_enter), prefs.textSizeSp.toFloat() + 2f, 4.5f) { performEnter() })
+        return row
     }
 
     /**
@@ -652,7 +735,11 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         if (symbolPage == 0) {
             val text = if (shiftOn) label.uppercase() else label
             commitPlain(text)
-            if (currentWord.length < 40) currentWord.append(label.lowercase())
+            // RONDE 14: karakter kolom kata sandi TIDAK dicatat ke
+            // pelacak kata — kata sandi tidak boleh masuk jalur
+            // pembelajaran/koreksi dalam bentuk apa pun, bahkan
+            // catatan di memori proses sekalipun.
+            if (!isPasswordField && currentWord.length < 40) currentWord.append(label.lowercase())
             if (shiftOn) {
                 shiftOn = false
                 prefs.uppercase = false
@@ -672,9 +759,18 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         // RONDE 10: tombol pengalih berputar di TIGA mode — Huruf ->
         // Tanda Baca 1 -> Tanda Baca 2 -> Huruf. Setiap sentuhan
         // berpindah tepat satu mode.
-        val modeLabel = when (symbolPage) { 0 -> "?123"; 1 -> "=\\<"; else -> "ABC" }
-        val modeBtn = createButton(modeLabel, prefs.textSizeSp.toFloat() - 2, 1.5f) { symbolPage = (symbolPage + 1) % 3; buildQwerty(); rootView?.announceForAccessibility(when (symbolPage) { 0 -> "Mode huruf"; 1 -> "Tanda baca 1"; else -> "Tanda baca 2" }) }
-        modeBtn.contentDescription = getString(when (symbolPage) { 0 -> R.string.cd_symbol_open; 1 -> R.string.cd_symbol_page2; else -> R.string.cd_symbol_abc })
+        // RONDE 14: di kolom ANGKA, putaran dari Tanda Baca 2 kembali
+        // ke PAPAN ANGKA (rumah kolom itu, label tombolnya "123"),
+        // bukan ke huruf — papan angka adalah titik awal kolom angka.
+        val modeLabel = when (symbolPage) { 0 -> "?123"; 1 -> "=\\<"; else -> if (numericField) "123" else "ABC" }
+        val modeBtn = createButton(modeLabel, prefs.textSizeSp.toFloat() - 2, 1.5f) {
+            if (numericField && symbolPage == 2) {
+                symbolPage = 0; numericPadActive = true; buildQwerty(); rootView?.announceForAccessibility("Papan angka")
+            } else {
+                symbolPage = (symbolPage + 1) % 3; buildQwerty(); rootView?.announceForAccessibility(when (symbolPage) { 0 -> "Mode huruf"; 1 -> "Tanda baca 1"; else -> "Tanda baca 2" })
+            }
+        }
+        modeBtn.contentDescription = getString(when (symbolPage) { 0 -> R.string.cd_symbol_open; 1 -> R.string.cd_symbol_page2; else -> if (numericField) R.string.cd_number_pad else R.string.cd_symbol_abc })
         row.addView(modeBtn)
         if (prefs.showCommaDot) row.addView(createButton(",", prefs.textSizeSp + 4f, 1f) { typeGen++; commitPlain(","); currentWord.setLength(0); noteTyped() })
         val btnSpace = createButton(getString(R.string.btn_space), prefs.textSizeSp.toFloat() - 2, if (prefs.showCommaDot) 4.5f else 5.5f) { commitSpaceWithFix() }
@@ -699,6 +795,14 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
      * - kata versi pengguna yang dibiarkan apa adanya dicatat frekuensinya.
      */
     private fun onWordCompleted(word: String) {
+        // RONDE 14 (pertahanan berlapis): kata dari kolom kata sandi/
+        // PIN tidak pernah dipelajari atau divonis koreksinya. Jalur
+        // pemanggil sebenarnya sudah menyaring (commitSpaceWithFix
+        // memberi word=null dan completeWordBeforePunctuation mundur
+        // lebih awal di kolom sandi); penjaga ini memastikan tidak
+        // ada jalur sekarang atau nanti yang membocorkan kata sandi
+        // ke WordBank.
+        if (isPasswordField) return
         val w = word.lowercase()
         val pending = pendingCorrection
         if (pending != null) {
@@ -746,6 +850,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         if (word != null && deleted != null && word.lowercase() == deleted.first) {
             deletedCorrection = null
             ic.commitText(" ", 1)
+            announcePasswordChar(" ")
             scope.launch(Dispatchers.IO) {
                 WordBank.noteCorrectionRejected(deleted.first, deleted.second)
                 WordBank.learnWord(deleted.first)
@@ -755,6 +860,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             return
         }
         ic.commitText(" ", 1)
+        announcePasswordChar(" ")
         if (word != null && prefs.spaceAutoFix) {
             scope.launch {
                 val fixed = withContext(Dispatchers.Default) {
@@ -1167,7 +1273,59 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
 
     private fun setupSettingsPanel() { panelSettings?.findViewById<TwoFingerButton>(R.id.btnOpenAppSettings)?.apply { setupButtonProperties(this); onActionClick = { startActivity(Intent(this@VoiceImeService, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } }
     private fun setStatus(message: String) { if (currentPanel != Panel.VOICE) return; tvStatus?.text = message; tvStatus?.contentDescription = message }
-    private fun commitPlain(text: String) { val ic = currentInputConnection ?: run { Toast.makeText(this, "Kolom teks tidak aktif", Toast.LENGTH_SHORT).show(); return }; ic.commitText(text, 1) }
+    private fun commitPlain(text: String) { val ic = currentInputConnection ?: run { Toast.makeText(this, "Kolom teks tidak aktif", Toast.LENGTH_SHORT).show(); return }; ic.commitText(text, 1); announcePasswordChar(text) }
+
+    /**
+     * RONDE 14 (perintah Lutfi): pada kolom kata sandi/PIN, setiap
+     * karakter yang dikirim keyboard DIBACAKAN saat dipencet —
+     * karena di kolom itu karakter langsung hilang tertutup masking
+     * aplikasi tujuan, dan Lutfi (pengguna pembaca layar) perlu
+     * mendengar persis apa yang baru saja masuk. Pengumuman berjalan
+     * SETELAH commit terkirim, diantrekan lewat handler seperti efek
+     * bunyi/getar — tidak pernah menahan jalur tombol (aturan
+     * anti-delay). Di kolom biasa fungsi ini diam total: tidak ada
+     * pengumuman karakter baru apa pun (aturan diam saat mengetik).
+     * Dikendalikan saklar "Baca Karakter Kata Sandi" (Prefs.
+     * readPasswordChars, bawaan menyala). Karakter sandi tidak
+     * disimpan ke mana pun — hanya diumumkan sesaat.
+     */
+    private fun announcePasswordChar(text: String) {
+        if (!isPasswordField || !prefs.readPasswordChars) return
+        val spoken = when {
+            text.length == 1 -> passwordCharName(text[0])
+            // Teks multi-karakter (mis. emoji dari panel): serahkan
+            // pembacaannya ke pembaca layar apa adanya.
+            else -> text
+        }
+        if (spoken.isEmpty()) return
+        mainHandler.post { rootView?.announceForAccessibility(spoken) }
+    }
+
+    /** Nama lisan satu karakter untuk pengumuman kolom sandi: huruf
+     *  dan angka disebut apa adanya ("a", "5"), spasi disebut
+     *  "spasi", simbol disebut nama Indonesianya dari SymbolPages
+     *  ("bintang", "tanda tanya", dst.). */
+    private fun passwordCharName(c: Char): String = when {
+        c == ' ' -> "spasi"
+        c.isLetterOrDigit() -> c.toString()
+        else -> SymbolPages.nameFor(c.toString())
+    }
+
+    /**
+     * RONDE 14: tombol hapus pada kolom kata sandi dibacakan
+     * "dihapus" (tanpa menyebut karakter yang terhapus). Dibatasi
+     * satu pengumuman per 700 ms karena tombol hapus bisa ditahan
+     * dan mengulang tiap 60 ms — penghapusan tetap berjalan penuh,
+     * hanya pengumumannya yang tidak membanjiri pembaca layar.
+     */
+    private fun announcePasswordDeleted() {
+        if (!isPasswordField || !prefs.readPasswordChars) return
+        val now = System.currentTimeMillis()
+        if (now - lastPasswordDeleteAnnounceAt < 700) return
+        lastPasswordDeleteAnnounceAt = now
+        val msg = getString(R.string.announce_deleted)
+        mainHandler.post { rootView?.announceForAccessibility(msg) }
+    }
 
     private fun sendBackspace() {
         val ic = currentInputConnection ?: return; mainHandler.removeCallbacks(idleTranslateRunnable)
@@ -1183,8 +1341,11 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             pendingCorrection = null
             deletedCorrection = p
         }
-        val selected = ic.getSelectedText(0); if (!selected.isNullOrEmpty()) { ic.commitText("", 1); return }
+        val selected = ic.getSelectedText(0); if (!selected.isNullOrEmpty()) { ic.commitText("", 1); announcePasswordDeleted(); return }
         deleteBeforeCursorByScope(ic, prefs.deleteMode)
+        // RONDE 14: di kolom kata sandi, hapus dibacakan "dihapus"
+        // (dibatasi agar tahan-ulang tidak membanjiri pembaca layar).
+        announcePasswordDeleted()
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()

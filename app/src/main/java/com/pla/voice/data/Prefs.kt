@@ -184,6 +184,20 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("double_tap_mode", false)
         set(v) = sp.edit().putBoolean("double_tap_mode", v).apply()
 
+    /**
+     * Baca Karakter Kata Sandi (ronde 14, perintah Lutfi). Bawaan
+     * MENYALA — inilah yang diminta Lutfi: pada kolom kata sandi/PIN,
+     * setiap karakter yang dipencet dibacakan oleh keyboard-nya saat
+     * dipencet, karena karakter itu langsung hilang tertutup masking
+     * kolom tujuan dan ia perlu memastikan apa yang baru saja masuk.
+     * Hanya berlaku di kolom kata sandi/PIN; di kolom biasa tidak ada
+     * bacaan karakter apa pun. Bisa dimatikan dari halaman
+     * Aksesibilitas bila tidak diinginkan.
+     */
+    var readPasswordChars: Boolean
+        get() = sp.getBoolean("read_password_chars", true)
+        set(v) = sp.edit().putBoolean("read_password_chars", v).apply()
+
     var micSensitivity: Int
         get() = sp.getInt("mic_sensitivity", 1)
         set(v) = sp.edit().putInt("mic_sensitivity", v.coerceIn(0, 2)).apply()
