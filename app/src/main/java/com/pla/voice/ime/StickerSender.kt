@@ -29,7 +29,7 @@ import java.io.FileOutputStream
  *
  * PERILAKU CADANGAN: bila aplikasi tujuan tidak menyatakan menerima
  * gambar dari keyboard (daftar MIME EditorInfo tidak memuat
- * image/png / image/*), atau commitContent ditolak, stiker
+ * image/png atau pola image wildcard), atau commitContent ditolak, stiker
  * dimasukkan sebagai karakter emoji biasa (teks) — tidak pernah
  * gagal diam.
  */
