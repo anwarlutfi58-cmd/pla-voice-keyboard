@@ -38,6 +38,14 @@ object PhotoColors {
         val family: List<Int>
     )
 
+    /** Penampung akumulasi satu ember warna selama pemindaian piksel. */
+    private class BucketAcc {
+        var count: Long = 0
+        var sumR: Long = 0
+        var sumG: Long = 0
+        var sumB: Long = 0
+    }
+
     /** Ekstrak warna turunan dari bitmap foto; null bila foto tidak berisi piksel terlihat. */
     fun extract(source: Bitmap): Derived? {
         if (source.width <= 0 || source.height <= 0) return null
@@ -47,20 +55,23 @@ object PhotoColors {
         val h = (source.height * scale).toInt().coerceAtLeast(1)
         val small = if (w == source.width && h == source.height) source else Bitmap.createScaledBitmap(source, w, h, true)
         try {
-            // Ember warna 3-bit per kanal -> [jumlah, jumlahR, jumlahG, jumlahB]
-            val buckets = HashMap<Int, LongArray>()
+            // Ember warna 3-bit per kanal, masing-masing menampung
+            // jumlah piksel dan jumlah tiap kanal untuk dirata-rata.
+            val buckets = HashMap<Int, BucketAcc>()
             val pixels = IntArray(w * h)
             small.getPixels(pixels, 0, w, 0, 0, w, h)
             for (p in pixels) {
                 if (Color.alpha(p) < 128) continue
-                val r = Color.red(p); val g = Color.green(p); val b = Color.blue(p)
-                val key = ((r shr 5) shl 6) or ((g shr 5) shl 3) or (b shr 5)
-                val arr = buckets.getOrPut(key) { LongArray(4) }
-                arr[0]++; arr[1] += r; arr[2] += g; arr[3] += b
+                val key = ((Color.red(p) shr 5) shl 6) or ((Color.green(p) shr 5) shl 3) or (Color.blue(p) shr 5)
+                val acc = buckets.getOrPut(key) { BucketAcc() }
+                acc.count++
+                acc.sumR += Color.red(p)
+                acc.sumG += Color.green(p)
+                acc.sumB += Color.blue(p)
             }
-            val dom = buckets.values.maxByOrNull { it[0] } ?: return null
-            val n = dom[0].coerceAtLeast(1)
-            val dominant = Color.rgb((dom[1] / n).toInt(), (dom[2] / n).toInt(), (dom[3] / n).toInt())
+            val dom = buckets.values.maxByOrNull { it.count } ?: return null
+            val n = dom.count.coerceAtLeast(1)
+            val dominant = Color.rgb((dom.sumR / n).toInt(), (dom.sumG / n).toInt(), (dom.sumB / n).toInt())
             val hsv = FloatArray(3)
             Color.colorToHSV(dominant, hsv)
             val hue = hsv[0]
