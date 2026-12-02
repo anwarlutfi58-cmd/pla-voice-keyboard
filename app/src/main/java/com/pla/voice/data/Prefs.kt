@@ -18,6 +18,11 @@ class Prefs(context: Context) {
         get() = sp.getInt("key_color", R.color.palette_1)
         set(v) = sp.edit().putInt("key_color", v).apply()
 
+    /** Tema warna keyboard terpilih (ronde 6). Bawaan "bawaan" = tampilan lama persis. */
+    var keyTheme: String
+        get() = sp.getString("key_theme", "bawaan") ?: "bawaan"
+        set(v) = sp.edit().putString("key_theme", v).apply()
+
     var heightPreset: String
         get() {
             val saved = sp.getString("height_preset", null)

@@ -41,14 +41,40 @@
 
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_title" android:textColor="@color/text_primary" android:textSize="24sp" android:textStyle="bold" android:layout_marginBottom="16dp"/>
 
-            <!-- KARTU 1: TAMPILAN -->
+            <!-- KARTU 1: SUARA & GETARAN -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="12dp"
                 app:cardBackgroundColor="@color/bg_panel" app:cardCornerRadius="12dp" app:cardElevation="0dp">
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/cat_tampilan" android:textColor="@color/green_primary" android:textStyle="bold" android:textSize="14sp"/>
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/cat_suara_getar" android:textColor="@color/green_primary" android:textStyle="bold" android:textSize="14sp" android:accessibilityHeading="true"/>
 
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_theme_color" android:textColor="@color/text_secondary" android:layout_marginTop="12dp"/>
+                    <Switch android:id="@+id/swSound" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_sound" android:textColor="@color/text_primary"/>
+
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_sound_style" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
+                    <Spinner android:id="@+id/spSoundStyle" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary" android:layout_marginBottom="8dp"/>
+
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_sound_volume" android:textColor="@color/text_secondary"/>
+                    <SeekBar android:id="@+id/sbSoundVolume" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100" android:layout_marginBottom="8dp"/>
+
+                    <Button android:id="@+id/btnTestSound" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="4dp" android:layout_marginBottom="8dp" android:backgroundTint="@color/bg_key" android:text="@string/btn_test_sound" android:textColor="@color/text_primary" android:contentDescription="@string/cd_test_sound"/>
+
+                    <Switch android:id="@+id/swVibrate" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_vibrate" android:textColor="@color/text_primary"/>
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_vibrate_duration" android:textColor="@color/text_secondary"/>
+                    <Spinner android:id="@+id/spVibrateDuration" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary"/>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- KARTU 2: TAMPILAN -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="12dp"
+                app:cardBackgroundColor="@color/bg_panel" app:cardCornerRadius="12dp" app:cardElevation="0dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/cat_tampilan" android:textColor="@color/green_primary" android:textStyle="bold" android:textSize="14sp" android:accessibilityHeading="true"/>
+
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_key_theme" android:textColor="@color/text_secondary" android:layout_marginTop="12dp"/>
+                    <Spinner android:id="@+id/spKeyTheme" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary" android:layout_marginBottom="8dp" android:contentDescription="@string/cd_key_theme"/>
+
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_theme_color" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
                     <Spinner android:id="@+id/spKeyColor" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary" android:layout_marginBottom="8dp"/>
 
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_height" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
@@ -71,59 +97,25 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- KARTU 2: SUARA & GETAR -->
+            <!-- KARTU 3: PENGETIKAN & KOREKSI -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="12dp"
                 app:cardBackgroundColor="@color/bg_panel" app:cardCornerRadius="12dp" app:cardElevation="0dp">
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/cat_suara_getar" android:textColor="@color/green_primary" android:textStyle="bold" android:textSize="14sp"/>
-
-                    <Switch android:id="@+id/swSound" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_sound" android:textColor="@color/text_primary"/>
-
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_sound_style" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
-                    <Spinner android:id="@+id/spSoundStyle" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary" android:layout_marginBottom="8dp"/>
-
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_sound_volume" android:textColor="@color/text_secondary"/>
-                    <SeekBar android:id="@+id/sbSoundVolume" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100" android:layout_marginBottom="8dp"/>
-
-                    <Button android:id="@+id/btnTestSound" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="4dp" android:layout_marginBottom="8dp" android:backgroundTint="@color/bg_key" android:text="@string/btn_test_sound" android:textColor="@color/text_primary" android:contentDescription="@string/cd_test_sound"/>
-
-                    <Switch android:id="@+id/swVibrate" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_vibrate" android:textColor="@color/text_primary"/>
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_vibrate_duration" android:textColor="@color/text_secondary"/>
-                    <Spinner android:id="@+id/spVibrateDuration" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary"/>
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- KARTU 3: AKSESIBILITAS -->
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="12dp"
-                app:cardBackgroundColor="@color/bg_panel" app:cardCornerRadius="12dp" app:cardElevation="0dp">
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/cat_aksesibilitas" android:textColor="@color/green_primary" android:textStyle="bold" android:textSize="14sp"/>
-
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_touch_sensitivity" android:textColor="@color/text_secondary" android:layout_marginTop="12dp"/>
-                    <Spinner android:id="@+id/spTouchSensitivity" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary" android:layout_marginBottom="8dp"/>
-
-                    <Switch android:id="@+id/swTwoFingerMode" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_two_finger" android:textColor="@color/text_primary"/>
-
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_sensitivity" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
-                    <Spinner android:id="@+id/spSensitivity" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary" android:layout_marginBottom="8dp"/>
-
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_delete_mode" android:textColor="@color/text_secondary"/>
-                    <Spinner android:id="@+id/spDeleteMode" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary"/>
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- KARTU 4: CERDAS & TERJEMAHAN -->
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="12dp"
-                app:cardBackgroundColor="@color/bg_panel" app:cardCornerRadius="12dp" app:cardElevation="0dp">
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/cat_cerdas" android:textColor="@color/green_primary" android:textStyle="bold" android:textSize="14sp"/>
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/cat_pengetikan" android:textColor="@color/green_primary" android:textStyle="bold" android:textSize="14sp" android:accessibilityHeading="true"/>
 
                     <Switch android:id="@+id/swSpaceFix" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_space_fix" android:textColor="@color/text_primary"/>
-                    <Switch android:id="@+id/swAutoEmoji" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_auto_emoji" android:textColor="@color/text_primary"/>
-                    <Switch android:id="@+id/swAutoPunct" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_auto_punct" android:textColor="@color/text_primary"/>
+                    <Button android:id="@+id/btnClearLearned" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="12dp" android:backgroundTint="@color/bg_key" android:text="@string/btn_clear_learned" android:textColor="@color/text_primary" android:contentDescription="@string/cd_clear_learned"/>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- KARTU 4: TERJEMAHAN -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="12dp"
+                app:cardBackgroundColor="@color/bg_panel" app:cardCornerRadius="12dp" app:cardElevation="0dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/cat_terjemahan" android:textColor="@color/green_primary" android:textStyle="bold" android:textSize="14sp" android:accessibilityHeading="true"/>
+
                     <Switch android:id="@+id/swTranslate" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_translate" android:textColor="@color/text_primary"/>
                     <Switch android:id="@+id/swTranslateTyping" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_translate_typing" android:textColor="@color/text_primary"/>
 
@@ -133,10 +125,41 @@
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_target_lang" android:textColor="@color/text_secondary"/>
                     <Spinner android:id="@+id/spTargetLang" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary"/>
 
-                    <Button android:id="@+id/btnTestTranslate" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="12dp" android:backgroundTint="@color/bg_key" android:text="@string/btn_test_translate" android:textColor="@color/text_primary" android:contentDescription="@string/cd_test_translate"/>
                     <Button android:id="@+id/btnDownloadLangPack" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="12dp" android:backgroundTint="@color/bg_key" android:text="@string/btn_download_lang_pack" android:textColor="@color/text_primary" android:contentDescription="@string/cd_download_lang_pack"/>
                     <Button android:id="@+id/btnDeleteLangPack" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="12dp" android:backgroundTint="@color/bg_key" android:text="@string/btn_delete_lang_pack" android:textColor="@color/text_primary" android:contentDescription="@string/cd_delete_lang_pack"/>
-                    <Button android:id="@+id/btnClearLearned" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="12dp" android:backgroundTint="@color/bg_key" android:text="@string/btn_clear_learned" android:textColor="@color/text_primary" android:contentDescription="@string/cd_clear_learned"/>
+                    <Button android:id="@+id/btnTestTranslate" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="12dp" android:backgroundTint="@color/bg_key" android:text="@string/btn_test_translate" android:textColor="@color/text_primary" android:contentDescription="@string/cd_test_translate"/>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- KARTU 5: PANEL SUARA -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="12dp"
+                app:cardBackgroundColor="@color/bg_panel" app:cardCornerRadius="12dp" app:cardElevation="0dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/cat_suara_panel" android:textColor="@color/green_primary" android:textStyle="bold" android:textSize="14sp" android:accessibilityHeading="true"/>
+
+                    <Switch android:id="@+id/swAutoEmoji" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_auto_emoji" android:textColor="@color/text_primary"/>
+                    <Switch android:id="@+id/swAutoPunct" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_auto_punct" android:textColor="@color/text_primary"/>
+
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_sensitivity" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
+                    <Spinner android:id="@+id/spSensitivity" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary" android:layout_marginBottom="8dp"/>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- KARTU 6: AKSESIBILITAS -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="12dp"
+                app:cardBackgroundColor="@color/bg_panel" app:cardCornerRadius="12dp" app:cardElevation="0dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/cat_aksesibilitas" android:textColor="@color/green_primary" android:textStyle="bold" android:textSize="14sp" android:accessibilityHeading="true"/>
+
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_touch_sensitivity" android:textColor="@color/text_secondary" android:layout_marginTop="12dp"/>
+                    <Spinner android:id="@+id/spTouchSensitivity" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary" android:layout_marginBottom="8dp"/>
+
+                    <Switch android:id="@+id/swTwoFingerMode" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_two_finger" android:textColor="@color/text_primary"/>
+
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_delete_mode" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
+                    <Spinner android:id="@+id/spDeleteMode" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary"/>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

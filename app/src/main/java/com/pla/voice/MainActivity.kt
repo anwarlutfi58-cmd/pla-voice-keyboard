@@ -250,6 +250,16 @@ class MainActivity : AppCompatActivity() {
             override fun onNothingSelected(p0: AdapterView<*>?) {}
         }
 
+        // RONDE 6: pemilih tema warna keyboard (preset latar + tombol +
+        // teks). "bawaan" = tampilan lama persis; nilai tersimpan lama
+        // di luar daftar diperlakukan sebagai bawaan oleh KeyThemes.
+        b.spKeyTheme.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, com.pla.voice.data.KeyThemes.pickerLabels)
+        b.spKeyTheme.setSelection(com.pla.voice.data.KeyThemes.pickerIds.indexOf(prefs.keyTheme).coerceAtLeast(0))
+        b.spKeyTheme.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p2: Long) { prefs.keyTheme = com.pla.voice.data.KeyThemes.pickerIds[pos]; sendRefreshBroadcast() }
+            override fun onNothingSelected(p0: AdapterView<*>?) {}
+        }
+
         b.btnHeightSmall.setOnClickListener { prefs.heightPreset = "small"; refreshHeightButtons(); sendRefreshBroadcast() }
         b.btnHeightMedium.setOnClickListener { prefs.heightPreset = "medium"; refreshHeightButtons(); sendRefreshBroadcast() }
         b.btnHeightLarge.setOnClickListener { prefs.heightPreset = "large"; refreshHeightButtons(); sendRefreshBroadcast() }

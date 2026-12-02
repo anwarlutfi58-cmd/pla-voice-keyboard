@@ -37,6 +37,25 @@ class TwoFingerButton @JvmOverloads constructor(
     private var repeatRunnable: Runnable? = null
     private var cachedVibrationEffect: VibrationEffect? = null
     private var cachedVibDuration = -1
+    // hasVibrator() adalah panggilan layanan sistem; hasilnya tidak
+    // berubah selama proses hidup, jadi cukup ditanya sekali (dulu
+    // ditanya pada SETIAP ketukan, sebelum karakter terkirim).
+    private var cachedHasVibrator: Boolean? = null
+
+    // --- Keadaan aktivasi ketuk-dua (requireDoubleTap), RONDE 6 ---
+    // Cara lama menggagalkan pengguna berkali-kali: aktivasi bergantung
+    // pada Click Android (jendela hanya 400 ms, menunggu jari DIANGKAT,
+    // dan goyangan kecil melewati touch slop membatalkan click).
+    // Cara baru: ketukan pertama "mengunci" tombol saat jari MENYENTUH
+    // (ACTION_DOWN); ketukan kedua mengaktifkan SEKETIKA saat jari
+    // kedua menyentuh — baik sebagai ketukan terpisah dalam jendela
+    // 1000 ms, maupun sebagai jari kedua yang mengetuk DI MANA PUN
+    // saat jari pertama masih menahan tombol (ACTION_POINTER_DOWN
+    // memang terkirim ke tombol yang ditahan). Gerakan jari tidak
+    // pernah membatalkan kunci.
+    private var firstTapAtMs = 0L
+    private var holdingPointers = 0
+    private var firedThisHold = false
 
     init {
         isSoundEffectsEnabled = false
@@ -51,8 +70,12 @@ class TwoFingerButton @JvmOverloads constructor(
         setOnClickListener {
             if (firedOnDown) return@setOnClickListener
             if (requireDoubleTap) {
+                // Jalur click tetap ada untuk aktivasi aksesibilitas
+                // (TalkBack mengubah ketuk-dua menjadi click pada
+                // tombol yang sedang difokuskan). Jendelanya kini sama
+                // longgarnya dengan jalur sentuh: 1000 ms.
                 val now = System.currentTimeMillis()
-                if (now - lastTapTime <= 400) { lastTapTime = 0L; eksekusiAksi() }
+                if (now - lastTapTime <= DOUBLE_TAP_WINDOW_MS) { lastTapTime = 0L; eksekusiAksi() }
                 else { lastTapTime = now; getarPendek(); announceForAccessibility(context.getString(com.pla.voice.R.string.cd_doubletap_hint)) }
             } else { eksekusiAksi() }
         }
@@ -61,7 +84,62 @@ class TwoFingerButton @JvmOverloads constructor(
     // PERBAIKAN UTAMA: intercept di dispatchTouchEvent (lebih awal dari onTouchEvent)
     // Ini melewati SEMUA pemrosesan internal AppCompatButton
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (requireDoubleTap) return super.dispatchTouchEvent(event)
+        if (requireDoubleTap) {
+            if (!isEnabled) return super.dispatchTouchEvent(event)
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    holdingPointers = 1
+                    firedThisHold = false
+                    val now = System.currentTimeMillis()
+                    if (firstTapAtMs != 0L && now - firstTapAtMs <= DOUBLE_TAP_WINDOW_MS) {
+                        // Ketukan kedua terpisah: aktif SEKARANG, saat
+                        // jari menyentuh — tidak menunggu jari diangkat.
+                        firstTapAtMs = 0L
+                        firedThisHold = true
+                        isPressed = true
+                        eksekusiAksi()
+                    } else {
+                        // Ketukan pertama: kunci tombol ini. Goyangan
+                        // atau geseran sesudahnya tidak membatalkan.
+                        firstTapAtMs = now
+                        getarPendek()
+                        announceForAccessibility(context.getString(com.pla.voice.R.string.cd_doubletap_hint))
+                    }
+                    return true
+                }
+                MotionEvent.ACTION_POINTER_DOWN -> {
+                    // Jari kedua mengetuk saat jari pertama masih
+                    // menahan tombol ini: aktif seketika, di mana pun
+                    // posisi jari kedua (event pointer lanjutan memang
+                    // dikirim ke tombol yang ditahan).
+                    holdingPointers++
+                    if (!firedThisHold) {
+                        firedThisHold = true
+                        firstTapAtMs = 0L
+                        isPressed = true
+                        eksekusiAksi()
+                    }
+                    return true
+                }
+                MotionEvent.ACTION_POINTER_UP -> {
+                    if (holdingPointers > 0) holdingPointers--
+                    return true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    // UP/CANCEL tidak menghapus kunci ketukan pertama
+                    // (firstTapAtMs dipertahankan): ketukan yang
+                    // tergelincir tetap dihitung sebagai ketukan
+                    // pertama dalam jendela 1000 ms.
+                    holdingPointers = 0
+                    isPressed = false
+                    return true
+                }
+                // ACTION_MOVE dan lainnya: jangan konsumsi — biarkan
+                // induk (mis. gulir kategori emoji) bekerja seperti
+                // sebelumnya; gerakan tidak memengaruhi kunci kami.
+                else -> return super.dispatchTouchEvent(event)
+            }
+        }
 
         if (touchSensitivity >= 1 && isEnabled) {
             when (event.actionMasked) {
@@ -156,9 +234,17 @@ class TwoFingerButton @JvmOverloads constructor(
         eksekusiAksi()
     }
 
+    private fun hasVibrator(): Boolean {
+        val cached = cachedHasVibrator
+        if (cached != null) return cached
+        val v = try { vibrator?.hasVibrator() == true } catch (_: Exception) { false }
+        cachedHasVibrator = v
+        return v
+    }
+
     private fun getarPendek() {
         try {
-            if (vibrator != null && vibrator.hasVibrator()) {
+            if (vibrator != null && hasVibrator()) {
                 if (Build.VERSION.SDK_INT >= 26) { vibrator.vibrate(VibrationEffect.createOneShot(8, VibrationEffect.DEFAULT_AMPLITUDE)) }
                 else { @Suppress("DEPRECATION") vibrator.vibrate(8) }
             }
@@ -167,8 +253,16 @@ class TwoFingerButton @JvmOverloads constructor(
 
     private fun eksekusiAksi() {
         if (!isEnabled) return
+        // RONDE 6 (anti-delay): AKSI DULU, bunyi/getar SESUDAHNYA.
+        // vibrator.vibrate() adalah panggilan IPC ke layanan sistem
+        // dan SoundPool.play() panggilan native — keduanya dulu
+        // berjalan SEBELUM karakter terkirim ke editor, jadi setiap
+        // milidetik mereka adalah delay yang dirasakan jari. Sekarang
+        // commit karakter terjadi lebih dulu; bunyi dan getar menyusul
+        // pada ketukan yang sama.
+        onActionClick?.invoke()
         try {
-            if (vibrateEnabled && vibrator != null && vibrator.hasVibrator()) {
+            if (vibrateEnabled && vibrator != null && hasVibrator()) {
                 if (Build.VERSION.SDK_INT >= 26) {
                     if (cachedVibDuration != vibrateDuration) { cachedVibrationEffect = VibrationEffect.createOneShot(vibrateDuration.toLong(), VibrationEffect.DEFAULT_AMPLITUDE); cachedVibDuration = vibrateDuration }
                     cachedVibrationEffect?.let { vibrator.vibrate(it) }
@@ -188,6 +282,10 @@ class TwoFingerButton @JvmOverloads constructor(
                 }
             }
         } catch (_: Exception) {}
-        onActionClick?.invoke()
+    }
+
+    companion object {
+        /** Jendela ketuk-dua untuk tombol yang wajib diketuk dua kali. */
+        const val DOUBLE_TAP_WINDOW_MS = 1000L
     }
 }

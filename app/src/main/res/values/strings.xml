@@ -49,6 +49,11 @@
 
     <string name="settings_title">Pengaturan Aplikasi</string>
     <string name="cat_tampilan">Tampilan</string>
+    <string name="cat_pengetikan">Pengetikan &amp; Koreksi</string>
+    <string name="cat_terjemahan">Terjemahan</string>
+    <string name="cat_suara_panel">Panel Suara</string>
+    <string name="settings_key_theme">Tema Warna Keyboard</string>
+    <string name="cd_key_theme">Pilih tema warna keyboard: mengatur warna latar panel, warna tombol, dan warna teks tombol sekaligus</string>
     <string name="settings_theme_color">Warna Tombol Keyboard</string>
     <string name="settings_height">Tinggi Keyboard</string>
     <string name="settings_text_size">Ukuran Huruf</string>

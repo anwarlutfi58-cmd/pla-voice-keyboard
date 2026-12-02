@@ -52,7 +52,19 @@ object SoundEngine {
         SoundStyle("wood", "Kayu (Mesin Tik)"),
         SoundStyle("water_drop", "Tetesan Air 💧"),
         SoundStyle("water_flow", "Air Mengalir 🌊"),
-        SoundStyle("bubble", "Gelembung 🫧")
+        SoundStyle("bubble", "Gelembung 🫧"),
+        // RONDE 6: gaya tambahan atas permintaan Lutfi ("kurang banyak")
+        // + gaya Ombak khusus: desis noise tersaring yang mengembang
+        // lalu surut seperti debur ombak — berbeda dari water_flow yang
+        // alirannya rata. ID lama tidak berubah; preferensi tersimpan
+        // pengguna tetap sah.
+        SoundStyle("ombak", "Ombak 🌊"),
+        SoundStyle("typewriter", "Mesin Tik"),
+        SoundStyle("bamboo", "Bambu"),
+        SoundStyle("rain", "Hujan 🌧"),
+        SoundStyle("pop", "Pop"),
+        SoundStyle("paper", "Kertas"),
+        SoundStyle("marble", "Kelereng")
     )
 
     enum class PlayResult { PLAYED, QUEUED, FAILED }
@@ -155,6 +167,13 @@ object SoundEngine {
         "water_drop" -> R.raw.water_drop
         "water_flow" -> R.raw.water_flow
         "bubble" -> R.raw.bubble
+        "ombak" -> R.raw.ombak
+        "typewriter" -> R.raw.typewriter
+        "bamboo" -> R.raw.bamboo
+        "rain" -> R.raw.rain
+        "pop" -> R.raw.pop
+        "paper" -> R.raw.paper
+        "marble" -> R.raw.marble
         else -> R.raw.klik_default
     }
 
