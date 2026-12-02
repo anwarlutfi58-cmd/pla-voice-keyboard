@@ -187,8 +187,9 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         }
     }
 
-    // PERBAIKAN: symbolPage hanya reset saat keyboard BENAR-BENAR DITUTUP lalu dibuka lagi
-    // Bukan saat pindah kolom teks dalam aplikasi yang sama (restarting = true)
+    // RONDE 10: symbolPage selalu direset ke Mode Huruf pada setiap
+    // onStartInput — keyboard tidak pernah mengingat halaman tanda
+    // baca dari sesi sebelumnya (ciri khas Google Keyboard).
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
         // Segarkan properti semua tombol langsung dari Prefs (sumber
@@ -203,9 +204,19 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         isPasswordField = variation == InputType.TYPE_TEXT_VARIATION_PASSWORD || variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD || variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD || variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
         btnMic?.isEnabled = !isPasswordField
         if (isRecording && isPasswordField) { releaseRecognizer(); abandonAudioFocus(); isRecording = false; btnMic?.text = getString(R.string.btn_record) }
-        // Hanya reset ke huruf kalau BUKAN restart (keyboard benar-benar baru dibuka)
+        // RONDE 10 (perintah Lutfi, ciri khas Google Keyboard): SETIAP
+        // sesi masukan baru SELALU mulai dari Mode Huruf — halaman
+        // tanda baca tidak pernah diingat lintas sesi. Dulu reset
+        // hanya terjadi bila !restarting; sekarang tanpa syarat,
+        // karena Lutfi menegaskan keyboard yang dibuka lagi tidak
+        // boleh langsung membuka di tanda baca tempat ia berhenti.
+        symbolPage = 0
+        // Panel huruf mungkin sudah terlanjur dibangun dengan halaman
+        // simbol dari sesi sebelumnya (urutan panggilan sistem bisa
+        // berbeda-beda); bangun ulang agar tampilannya pasti huruf.
+        // Ini pekerjaan sekali per sesi, bukan per ketukan.
+        if (qwertyContainer != null) buildQwerty()
         if (!restarting) {
-            symbolPage = 0
             switchPanel(Panel.QWERTY, announce = false)
         }
         tvStatus?.text = if (isPasswordField) getString(R.string.status_password) else getString(R.string.status_idle)
@@ -215,8 +226,9 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         super.onFinishInputView(finishingInput)
         mainHandler.removeCallbacks(idleTranslateRunnable); releaseRecognizer(); abandonAudioFocus()
         isRecording = false; btnMic?.text = getString(R.string.btn_record)
-        // Simpan posisi simbol saat ini agar tetap saat dibuka lagi dalam sesi yang sama
-        // Reset hanya terjadi di onStartInput(!restarting)
+        // Posisi halaman tanda baca TIDAK disimpan untuk sesi
+        // berikutnya: onStartInput selalu mengembalikan ke Mode
+        // Huruf (ronde 10, ciri khas Google Keyboard).
     }
 
     override fun onDestroy() {
@@ -475,9 +487,12 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         container.addView(numberRow)
         when (symbolPage) {
             0 -> { container.addView(createKeyRow(listOf("q","w","e","r","t","y","u","i","o","p"))); container.addView(createKeyRow(listOf("a","s","d","f","g","h","j","k","l"), 0.5f)); container.addView(createKeyRow(listOf("SHIFT","z","x","c","v","b","n","m","BACKSPACE"))) }
-            1 -> { for (r in SymbolPages.page1) container.addView(createKeyRow(r)); container.addView(createSymbolShiftRow()) }
-            2 -> { for (r in SymbolPages.page2) container.addView(createKeyRow(r)); container.addView(createSymbolShiftRow()) }
-            else -> { for (r in SymbolPages.page3) container.addView(createKeyRow(r)); container.addView(createSymbolShiftRow()) }
+            // RONDE 10: tiga mode — Huruf, Tanda Baca 1 (set lengkap
+            // keyboard komputer), Tanda Baca 2 (sisanya). Baris ke-4
+            // tiap halaman tanda baca dibangun createSymbolRow4:
+            // posisi tombol SHIFT menjadi tombol pengalih halaman.
+            1 -> { for (r in SymbolPages.page1) container.addView(createKeyRow(r)); container.addView(createSymbolRow4(SymbolPages.page1Row4, toNextPage = true)) }
+            else -> { for (r in SymbolPages.page2) container.addView(createKeyRow(r)); container.addView(createSymbolRow4(SymbolPages.page2Row4, toNextPage = false)) }
         }
         container.addView(createBottomRow()); refreshLetterLabels(); refreshBackspaceDescription(); applyPerKeyColors()
     }
@@ -544,11 +559,32 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         }
     }
 
-    private fun createSymbolShiftRow(): GestureContainer {
+    /**
+     * RONDE 10: baris ke-4 halaman tanda baca. Posisi tombol SHIFT di
+     * halaman huruf di sini menjadi TOMBOL PENGALIH HALAMAN (pola
+     * Gboard: di Tanda Baca 1 tertulis "=\<" menuju Tanda Baca 2; di
+     * Tanda Baca 2 tertulis "ABC" kembali ke huruf) — bukan tombol
+     * shift yang tidak berguna di halaman simbol. Sesudahnya simbol-
+     * simbol baris ke-4 halaman itu, lalu tombol hapus seperti biasa.
+     * Tombol pengalih dan simbol dibangun lewat createButton yang
+     * sama, jadi Mode Ketuk Dua Kali (ronde 9) dan efek bunyi/getar
+     * fire-and-forget berlaku untuk mereka juga.
+     */
+    private fun createSymbolRow4(symbols: List<String>, toNextPage: Boolean): GestureContainer {
         val row = GestureContainer(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f); setPadding(dp(2), dp(4), dp(2), dp(4)); slideEnabled = false }
-        row.addView(createButton(getString(R.string.btn_shift), prefs.textSizeSp.toFloat(), 1.5f) { toggleShift() })
-        row.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 7f) })
-        val bs = createButton(getString(R.string.btn_backspace), prefs.textSizeSp.toFloat(), 1.5f) { sendBackspace() }; bs.repeatOnHold = true; backspaceButtons.add(bs); row.addView(bs); return row
+        val switchBtn = createButton(SymbolPages.switchLabel(if (toNextPage) 1 else 2), prefs.textSizeSp.toFloat() - 2, 1.3f) {
+            symbolPage = if (toNextPage) 2 else 0
+            buildQwerty()
+            rootView?.announceForAccessibility(if (toNextPage) "Tanda baca 2" else "Mode huruf")
+        }
+        switchBtn.contentDescription = getString(if (toNextPage) R.string.cd_symbol_page2 else R.string.cd_symbol_abc)
+        row.addView(switchBtn)
+        for (s in symbols) {
+            val b = createButton(s, prefs.textSizeSp.toFloat(), 0.8f) { typeChar(s) }
+            b.contentDescription = SymbolPages.nameFor(s)
+            row.addView(b)
+        }
+        val bs = createButton(getString(R.string.btn_backspace), prefs.textSizeSp.toFloat(), 1.3f) { sendBackspace() }; bs.repeatOnHold = true; backspaceButtons.add(bs); row.addView(bs); return row
     }
 
     private fun createKeyRow(labels: List<String>, sideSpacerWeight: Float = 0f): GestureContainer {
@@ -556,6 +592,11 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         if (sideSpacerWeight > 0f) row.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, sideSpacerWeight) })
         for (label in labels) {
             val btn = createButton(label = when (label) { "SHIFT" -> getString(R.string.btn_shift); "BACKSPACE" -> getString(R.string.btn_backspace); else -> label }, textSize = prefs.textSizeSp.toFloat(), weight = 1f, action = { when (label) { "SHIFT" -> toggleShift(); "BACKSPACE" -> sendBackspace(); else -> typeChar(label) } })
+            // RONDE 10: di halaman tanda baca, deskripsi TalkBack
+            // tombol menyebut NAMA tandanya dalam bahasa Indonesia
+            // (mis. "tanda seru", "kurung buka"), bukan karakter
+            // mentahnya. Halaman huruf tidak berubah sama sekali.
+            if (symbolPage != 0 && label != "SHIFT" && label != "BACKSPACE") btn.contentDescription = SymbolPages.nameFor(label)
             if (label == "BACKSPACE") { btn.repeatOnHold = true; backspaceButtons.add(btn) } else if (label != "SHIFT" && symbolPage == 0) letterButtons.add(btn)
             row.addView(btn)
         }
@@ -564,7 +605,8 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
 
     // PERBAIKAN: TIDAK auto-return ke ABC setelah ketik simbol
     // Tetap di mode simbol sampai pengguna tekan tombol ABC sendiri
-    // atau keyboard ditutup lalu dibuka lagi (onStartInput !restarting)
+    // atau sesi masukan baru dimulai (onStartInput selalu kembali
+    // ke Mode Huruf — ronde 10)
     private fun typeChar(label: String) {
         // RONDE 6: jalur huruf seminimal mungkin — satu-satunya
         // pekerjaan sinkron adalah commit karakter itu sendiri.
@@ -593,8 +635,13 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
 
     private fun createBottomRow(): GestureContainer {
         val row = GestureContainer(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f); setPadding(dp(2), dp(4), dp(2), dp(4)); slideEnabled = false }
-        val modeLabel = when (symbolPage) { 0 -> "?123"; 1 -> "=\\<"; 2 -> "§±←"; else -> "ABC" }
-        row.addView(createButton(modeLabel, prefs.textSizeSp.toFloat() - 2, 1.5f) { symbolPage = (symbolPage + 1) % 4; buildQwerty(); rootView?.announceForAccessibility(when (symbolPage) { 0 -> "Mode huruf"; 1 -> "Simbol umum"; 2 -> "Simbol komputer"; else -> "Simbol ekstra" }) })
+        // RONDE 10: tombol pengalih berputar di TIGA mode — Huruf ->
+        // Tanda Baca 1 -> Tanda Baca 2 -> Huruf. Setiap sentuhan
+        // berpindah tepat satu mode.
+        val modeLabel = when (symbolPage) { 0 -> "?123"; 1 -> "=\\<"; else -> "ABC" }
+        val modeBtn = createButton(modeLabel, prefs.textSizeSp.toFloat() - 2, 1.5f) { symbolPage = (symbolPage + 1) % 3; buildQwerty(); rootView?.announceForAccessibility(when (symbolPage) { 0 -> "Mode huruf"; 1 -> "Tanda baca 1"; else -> "Tanda baca 2" }) }
+        modeBtn.contentDescription = getString(when (symbolPage) { 0 -> R.string.cd_symbol_open; 1 -> R.string.cd_symbol_page2; else -> R.string.cd_symbol_abc })
+        row.addView(modeBtn)
         if (prefs.showCommaDot) row.addView(createButton(",", prefs.textSizeSp + 4f, 1f) { typeGen++; commitPlain(","); currentWord.setLength(0); noteTyped() })
         val btnSpace = createButton(getString(R.string.btn_space), prefs.textSizeSp.toFloat() - 2, if (prefs.showCommaDot) 4.5f else 5.5f) { commitSpaceWithFix() }
         btnSpace.setOnLongClickListener { switchPanel(Panel.VOICE); true }; row.addView(btnSpace)

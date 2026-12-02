@@ -32,6 +32,9 @@
     <string name="cd_record">Mulai merekam suara</string>
     <string name="cd_stop">Hentikan rekaman</string>
     <string name="cd_emoji_back">Kembali ke keyboard huruf</string>
+    <string name="cd_symbol_open">Mode tanda baca</string>
+    <string name="cd_symbol_page2">Tanda baca 2</string>
+    <string name="cd_symbol_abc">Kembali ke mode huruf</string>
 
     <string name="suggest_empty">Belum ada saran. Ketik beberapa huruf dulu, lalu buka panel ini.</string>
     <string name="suggest_prefix">Saran untuk \"%1$s\":</string>
