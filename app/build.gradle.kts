@@ -59,5 +59,8 @@ dependencies {
     ksp("androidx.room:room-compiler:2.6.1")
 
     // Google Tasks dihapus
-    // ML Kit Translate dihapus
+    // RONDE 5: terjemahan LOKAL di perangkat dengan ML Kit Translate.
+    // Model bahasa TIDAK dibundel; pengguna mengunduhnya sendiri dari
+    // pengaturan (lihat TranslationManager).
+    implementation("com.google.mlkit:translate:17.0.3")
 }

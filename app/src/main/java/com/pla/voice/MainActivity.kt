@@ -68,6 +68,7 @@ class MainActivity : AppCompatActivity() {
         setupPreferences()
         setupBackgroundMenu()
         setupTestButtons()
+        setupModelButtons()
         refreshSetupUI()
     }
 
@@ -101,9 +102,47 @@ class MainActivity : AppCompatActivity() {
                 val msg = when (val r = TranslationManager.translateDetailed("halo, apa kabar", p.sourceLang, p.targetLang)) {
                     is TranslationManager.TranslateResult.Success -> getString(R.string.test_translate_ok, r.text.trim())
                     is TranslationManager.TranslateResult.SameLanguage -> getString(R.string.test_translate_same)
-                    is TranslationManager.TranslateResult.HttpError -> getString(R.string.test_translate_http, r.code)
-                    is TranslationManager.TranslateResult.NetworkError -> getString(R.string.test_translate_network)
-                    is TranslationManager.TranslateResult.EmptyResponse -> getString(R.string.test_translate_empty)
+                    is TranslationManager.TranslateResult.ModelNotDownloaded -> getString(R.string.test_translate_not_downloaded)
+                    is TranslationManager.TranslateResult.LocalError -> getString(R.string.test_translate_local_error, r.message ?: "-")
+                }
+                announceTest(msg)
+            }
+        }
+    }
+
+    /**
+     * RONDE 5: unduh/hapus paket bahasa ML Kit. Unduhan HANYA terjadi
+     * dari ketukan eksplisit tombol ini (syarat Lutfi: pengguna sendiri
+     * yang mendownload). Semua hasil diumumkan di layar pengaturan ini.
+     */
+    private fun setupModelButtons() {
+        b.btnDownloadLangPack.setOnClickListener {
+            val p = Prefs(this)
+            if (p.sourceLang == p.targetLang) {
+                announceTest(getString(R.string.test_translate_same))
+                return@setOnClickListener
+            }
+            announceTest(getString(R.string.model_download_start))
+            lifecycleScope.launch {
+                val msg = when (val r = TranslationManager.downloadModel(p.sourceLang, p.targetLang)) {
+                    is TranslationManager.ModelResult.Success -> getString(R.string.model_download_ok)
+                    is TranslationManager.ModelResult.SameLanguage -> getString(R.string.test_translate_same)
+                    is TranslationManager.ModelResult.Error -> getString(R.string.model_download_fail, r.message ?: "-")
+                }
+                announceTest(msg)
+            }
+        }
+        b.btnDeleteLangPack.setOnClickListener {
+            val p = Prefs(this)
+            if (p.sourceLang == p.targetLang) {
+                announceTest(getString(R.string.test_translate_same))
+                return@setOnClickListener
+            }
+            lifecycleScope.launch {
+                val msg = when (val r = TranslationManager.deleteModel(p.sourceLang, p.targetLang)) {
+                    is TranslationManager.ModelResult.Success -> getString(R.string.model_delete_ok)
+                    is TranslationManager.ModelResult.SameLanguage -> getString(R.string.test_translate_same)
+                    is TranslationManager.ModelResult.Error -> getString(R.string.model_delete_fail, r.message ?: "-")
                 }
                 announceTest(msg)
             }
@@ -295,9 +334,8 @@ class MainActivity : AppCompatActivity() {
         b.swSpaceFix.isChecked = prefs.spaceAutoFix
         b.swSpaceFix.setOnCheckedChangeListener { _, v -> prefs.spaceAutoFix = v; sendRefreshBroadcast() }
 
-        // Terjemahan ketikan ikut aktif bila saklar utama "Terjemahan"
-        // menyala (lihat VoiceImeService.typingTranslateEnabled), jadi
-        // tampilan saklar ini menunjukkan keadaan yang sebenarnya.
+        // RONDE 4: terjemahan ketikan hanya dari saklar khususnya ini
+        // (bawaan mati), tidak lagi ikut saklar terjemahan suara.
         b.swTranslateTyping.isChecked = prefs.translateTyping
         b.swTranslateTyping.setOnCheckedChangeListener { _, v -> prefs.translateTyping = v; sendRefreshBroadcast() }
 
@@ -305,8 +343,12 @@ class MainActivity : AppCompatActivity() {
         b.swAutoReturnAbc.isChecked = prefs.autoReturnAbc
         b.swAutoReturnAbc.setOnCheckedChangeListener { _, v -> prefs.autoReturnAbc = v; sendRefreshBroadcast() }
 
-        // BARU: pilihan bahasa sumber untuk terjemahan
+        // Pilihan bahasa sumber & tujuan: SELURUH bahasa ML Kit (ronde 5).
         val langs = TranslationManager.languages
+        // Nilai lama yang tidak didukung ML Kit dikembalikan dengan aman
+        // ke bawaan (id->en) agar pemilih dan mesin selalu sepakat.
+        if (langs.none { it.first == prefs.sourceLang }) prefs.sourceLang = "id"
+        if (langs.none { it.first == prefs.targetLang }) prefs.targetLang = "en"
         val labels = langs.map { "${it.second} (${it.first})" }
 
         b.spSourceLang.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)

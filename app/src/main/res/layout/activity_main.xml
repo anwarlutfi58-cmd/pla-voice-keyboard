@@ -134,6 +134,8 @@
                     <Spinner android:id="@+id/spTargetLang" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary"/>
 
                     <Button android:id="@+id/btnTestTranslate" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="12dp" android:backgroundTint="@color/bg_key" android:text="@string/btn_test_translate" android:textColor="@color/text_primary" android:contentDescription="@string/cd_test_translate"/>
+                    <Button android:id="@+id/btnDownloadLangPack" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="12dp" android:backgroundTint="@color/bg_key" android:text="@string/btn_download_lang_pack" android:textColor="@color/text_primary" android:contentDescription="@string/cd_download_lang_pack"/>
+                    <Button android:id="@+id/btnDeleteLangPack" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="12dp" android:backgroundTint="@color/bg_key" android:text="@string/btn_delete_lang_pack" android:textColor="@color/text_primary" android:contentDescription="@string/cd_delete_lang_pack"/>
                     <Button android:id="@+id/btnClearLearned" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="12dp" android:backgroundTint="@color/bg_key" android:text="@string/btn_clear_learned" android:textColor="@color/text_primary" android:contentDescription="@string/cd_clear_learned"/>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>

@@ -566,7 +566,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
                 val detailed = try {
                     TranslationManager.translateDetailed(trimmed, prefs.sourceLang, prefs.targetLang)
                 } catch (e: Exception) {
-                    TranslationManager.TranslateResult.NetworkError(e.message)
+                    TranslationManager.TranslateResult.LocalError(e.message)
                 }
                 if (gen != translateGeneration) return@launch
                 if (detailed is TranslationManager.TranslateResult.Success) {
@@ -584,8 +584,8 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
                     // Teks sudah berubah: batalkan diam-diam, tanpa
                     // pengumuman apa pun.
                 }
-                // Semua jenis gagal (bahasa sama, server menolak,
-                // jaringan, respons kosong): diam sepenuhnya.
+                // Semua jenis gagal (bahasa sama, paket bahasa belum
+                // diunduh, error lokal): diam sepenuhnya.
             } catch (_: Exception) {
                 // Diam sepenuhnya (ronde 4).
             } finally { isTranslatingTyping = false }
