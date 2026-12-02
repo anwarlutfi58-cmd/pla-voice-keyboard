@@ -1,6 +1,7 @@
 package com.pla.voice.ime
 
 import android.content.Context
+import android.graphics.drawable.ColorDrawable
 import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
@@ -9,6 +10,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.util.AttributeSet
 import android.view.MotionEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.appcompat.widget.AppCompatButton
 import com.pla.voice.sound.SoundEngine
 
@@ -22,6 +24,20 @@ class TwoFingerButton @JvmOverloads constructor(
     var vibrateDuration: Int = 15
     var touchSensitivity: Int = 1
     var requireDoubleTap: Boolean = false
+
+    /**
+     * RONDE 9 — Mode Ketuk Dua Kali global (saklar di halaman
+     * Aksesibilitas, menggantikan Mode 2 Jari). Diisi dari Prefs oleh
+     * VoiceImeService.setupButtonProperties untuk SEMUA tombol.
+     * Bila true, tombol ini ikut aturan ketuk dua kali seragam:
+     * ketukan pertama memilih, ketukan kedua mengaktifkan — tanpa
+     * bergantung pada gestur dua jari.
+     */
+    var doubleTapMode: Boolean = false
+
+    /** Tombol ini wajib ketuk dua kali bila memang selalu wajib, atau bila mode global aktif. */
+    private val needsDoubleTap: Boolean get() = requireDoubleTap || doubleTapMode
+
     var onActionClick: (() -> Unit)? = null
 
     /** Bila true (dipakai tombol Backspace), aksi diulang selama tombol ditahan. */
@@ -57,6 +73,15 @@ class TwoFingerButton @JvmOverloads constructor(
     private var holdingPointers = 0
     private var firedThisHold = false
 
+    // --- Keadaan "terpilih" Mode Ketuk Dua Kali universal (RONDE 9) ---
+    // Ketukan pertama pada tombol biasa (yang tidak selalu wajib ketuk
+    // dua) menandai tombol ini TERPILIH: penanda visual berupa lapisan
+    // warna di atas tombol + fokus aksesibilitas diminta agar pembaca
+    // layar (TalkBack atau lainnya) membacakan nama tombolnya. TIDAK
+    // ada pengumuman suara buatan baru. Hanya satu tombol terpilih
+    // pada satu waktu (dikoordinasikan lewat companion).
+    private var selectionMarked = false
+
     init {
         isSoundEffectsEnabled = false
         isHapticFeedbackEnabled = false
@@ -69,14 +94,29 @@ class TwoFingerButton @JvmOverloads constructor(
 
         setOnClickListener {
             if (firedOnDown) return@setOnClickListener
-            if (requireDoubleTap) {
+            if (needsDoubleTap) {
                 // Jalur click tetap ada untuk aktivasi aksesibilitas
                 // (TalkBack mengubah ketuk-dua menjadi click pada
                 // tombol yang sedang difokuskan). Jendelanya kini sama
                 // longgarnya dengan jalur sentuh: 1000 ms.
                 val now = System.currentTimeMillis()
-                if (now - lastTapTime <= DOUBLE_TAP_WINDOW_MS) { lastTapTime = 0L; eksekusiAksi() }
-                else { lastTapTime = now; getarPendek(); announceForAccessibility(context.getString(com.pla.voice.R.string.cd_doubletap_hint)) }
+                val tracker = if (requireDoubleTap) lastTapTime else firstTapAtMs
+                if (tracker != 0L && now - tracker <= DOUBLE_TAP_WINDOW_MS) {
+                    lastTapTime = 0L
+                    clearDoubleTapSelection()
+                    eksekusiAksi()
+                } else {
+                    if (requireDoubleTap) {
+                        // Tombol yang memang selalu wajib ketuk dua:
+                        // perilaku ronde 6 persis (isyarat + petunjuk).
+                        lastTapTime = now; getarPendek(); announceForAccessibility(context.getString(com.pla.voice.R.string.cd_doubletap_hint))
+                    } else {
+                        // Mode Ketuk Dua Kali universal: click pertama
+                        // hanya MEMILIH tombol ini (penanda visual +
+                        // fokus pembaca layar), tanpa pengumuman buatan.
+                        selectUniversal(now)
+                    }
+                }
             } else { eksekusiAksi() }
         }
     }
@@ -84,7 +124,7 @@ class TwoFingerButton @JvmOverloads constructor(
     // PERBAIKAN UTAMA: intercept di dispatchTouchEvent (lebih awal dari onTouchEvent)
     // Ini melewati SEMUA pemrosesan internal AppCompatButton
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (requireDoubleTap) {
+        if (needsDoubleTap) {
             if (!isEnabled) return super.dispatchTouchEvent(event)
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -97,46 +137,90 @@ class TwoFingerButton @JvmOverloads constructor(
                         firstTapAtMs = 0L
                         firedThisHold = true
                         isPressed = true
+                        clearDoubleTapSelection()
                         eksekusiAksi()
+                        // RONDE 9: hapus tahan-ulang tetap berlaku dalam
+                        // Mode Ketuk Dua Kali — setelah ketuk kedua
+                        // mengaktifkan tombol hapus, menahan jari di
+                        // situ mengulang penghapusan seperti biasa
+                        // (mulai setelah jeda 400 ms, tiap 60 ms).
+                        // Untuk tombol lain startRepeatIfNeeded diam.
+                        startRepeatIfNeeded()
                     } else {
                         // Ketukan pertama: kunci tombol ini. Goyangan
                         // atau geseran sesudahnya tidak membatalkan.
-                        firstTapAtMs = now
-                        getarPendek()
-                        announceForAccessibility(context.getString(com.pla.voice.R.string.cd_doubletap_hint))
+                        if (requireDoubleTap) {
+                            // Tombol yang memang selalu wajib ketuk dua
+                            // (tab, saran, emoji): perilaku ronde 6
+                            // persis — isyarat getar + petunjuk suara.
+                            clearOtherSelection()
+                            firstTapAtMs = now
+                            getarPendek()
+                            announceForAccessibility(context.getString(com.pla.voice.R.string.cd_doubletap_hint))
+                        } else {
+                            // Mode Ketuk Dua Kali universal: ketukan
+                            // pertama hanya MEMILIH tombol ini.
+                            selectUniversal(now)
+                        }
                     }
                     return true
                 }
                 MotionEvent.ACTION_POINTER_DOWN -> {
-                    // Jari kedua mengetuk saat jari pertama masih
-                    // menahan tombol ini: aktif seketika, di mana pun
-                    // posisi jari kedua (event pointer lanjutan memang
-                    // dikirim ke tombol yang ditahan).
                     holdingPointers++
-                    if (!firedThisHold) {
-                        firedThisHold = true
-                        firstTapAtMs = 0L
-                        isPressed = true
-                        eksekusiAksi()
+                    if (requireDoubleTap) {
+                        // Jari kedua mengetuk saat jari pertama masih
+                        // menahan tombol ini: aktif seketika, di mana pun
+                        // posisi jari kedua (event pointer lanjutan memang
+                        // dikirim ke tombol yang ditahan). Perilaku ronde 6
+                        // untuk tombol yang memang selalu wajib ketuk dua.
+                        if (!firedThisHold) {
+                            firedThisHold = true
+                            firstTapAtMs = 0L
+                            isPressed = true
+                            eksekusiAksi()
+                        }
                     }
+                    // Mode Ketuk Dua Kali universal: jari kedua TIDAK
+                    // mengaktifkan apa pun — mode ini memang
+                    // MENGGANTIKAN gestur dua jari (perintah Lutfi).
+                    // Ketukan pada tombol lain tiba sebagai ACTION_DOWN
+                    // di tombol itu dan memindahkan pilihan ke sana.
                     return true
                 }
                 MotionEvent.ACTION_POINTER_UP -> {
                     if (holdingPointers > 0) holdingPointers--
                     return true
                 }
+                MotionEvent.ACTION_MOVE -> {
+                    // RONDE 9: penjelajahan geser dalam Mode Ketuk Dua
+                    // Kali memindahkan PILIHAN ke tombol yang dilewati,
+                    // tanpa mengaktifkan apa pun (jalur geser yang sama
+                    // seperti mode biasa, hanya sasarannya "pilih",
+                    // bukan "tembak" — lihat fireFromSlide).
+                    if (!requireDoubleTap && doubleTapMode && touchSensitivity >= 2) {
+                        val inside = event.x >= 0 && event.x <= width && event.y >= 0 && event.y <= height
+                        if (!inside) {
+                            (parent as? GestureContainer)?.dispatchSlide(event, this)
+                            return true
+                        }
+                    }
+                    return super.dispatchTouchEvent(event)
+                }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     // UP/CANCEL tidak menghapus kunci ketukan pertama
                     // (firstTapAtMs dipertahankan): ketukan yang
                     // tergelincir tetap dihitung sebagai ketukan
-                    // pertama dalam jendela 1000 ms.
+                    // pertama dalam jendela 1000 ms. Penanda pilihan
+                    // juga dipertahankan agar terlihat tombol mana
+                    // yang sedang terpilih.
                     holdingPointers = 0
+                    stopRepeat()
                     isPressed = false
                     return true
                 }
-                // ACTION_MOVE dan lainnya: jangan konsumsi — biarkan
-                // induk (mis. gulir kategori emoji) bekerja seperti
-                // sebelumnya; gerakan tidak memengaruhi kunci kami.
+                // Event lain: jangan konsumsi — biarkan induk (mis.
+                // gulir kategori emoji) bekerja seperti sebelumnya;
+                // gerakan tidak memengaruhi kunci kami.
                 else -> return super.dispatchTouchEvent(event)
             }
         }
@@ -218,20 +302,78 @@ class TwoFingerButton @JvmOverloads constructor(
     override fun onDetachedFromWindow() {
         stopRepeat()
         activePointerIds.clear()
+        if (selectedButton === this) selectedButton = null
+        selectionMarked = false
         super.onDetachedFromWindow()
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         // Untuk mode cepat, semua sudah ditangani di dispatchTouchEvent
-        if (touchSensitivity >= 1 && !requireDoubleTap && isEnabled) return true
+        if (touchSensitivity >= 1 && !needsDoubleTap && isEnabled) return true
         return super.onTouchEvent(event)
     }
 
     fun fireFromSlide() {
         if (!isEnabled || requireDoubleTap) return
+        if (doubleTapMode) {
+            // RONDE 9: geseran dalam Mode Ketuk Dua Kali memindahkan
+            // pilihan ke tombol ini — TIDAK mengaktifkan.
+            selectUniversal(System.currentTimeMillis())
+            return
+        }
         firedOnDown = true
         isPressed = true
         eksekusiAksi()
+    }
+
+    // --- RONDE 9: penolong pilihan Mode Ketuk Dua Kali universal ---
+
+    /**
+     * Jadikan tombol ini yang TERPILIH: tombol terpilih sebelumnya
+     * (bila lain) kehilangan kuncinya, tombol ini dikunci sebagai
+     * ketukan pertama, diberi penanda visual, getar pendek (pola
+     * umpan balik yang sudah ada), dan fokus aksesibilitas diminta
+     * supaya pembaca layar membacakan nama tombol ini. Tanpa
+     * pengumuman suara buatan.
+     */
+    private fun selectUniversal(now: Long) {
+        clearOtherSelection()
+        selectedButton = this
+        // Kedua pelacak diisi: jalur sentuh membaca firstTapAtMs dan
+        // jalur click membaca salah satunya — pilihan yang dibuat lewat
+        // satu jalur tetap dikenali jalur lain dalam jendela yang sama.
+        firstTapAtMs = now
+        lastTapTime = now
+        markSelected()
+        getarPendek()
+        try {
+            performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+        } catch (_: Exception) {}
+    }
+
+    /** Lepaskan pilihan tombol LAIN yang sedang terpilih (bila ada). */
+    private fun clearOtherSelection() {
+        val prev = selectedButton
+        if (prev != null && prev !== this) prev.clearDoubleTapSelection()
+    }
+
+    /** Bersihkan keadaan ketuk-dua + penanda pada tombol ini sendiri. */
+    private fun clearDoubleTapSelection() {
+        firstTapAtMs = 0L
+        lastTapTime = 0L
+        if (selectedButton === this) selectedButton = null
+        if (selectionMarked) {
+            selectionMarked = false
+            isSelected = false
+            try { foreground = null } catch (_: Exception) {}
+        }
+    }
+
+    private fun markSelected() {
+        if (selectionMarked) return
+        selectionMarked = true
+        isSelected = true
+        try { foreground = ColorDrawable(SELECTION_OVERLAY_COLOR) } catch (_: Exception) {}
     }
 
     private fun hasVibrator(): Boolean {
@@ -287,5 +429,15 @@ class TwoFingerButton @JvmOverloads constructor(
     companion object {
         /** Jendela ketuk-dua untuk tombol yang wajib diketuk dua kali. */
         const val DOUBLE_TAP_WINDOW_MS = 1000L
+
+        /** Warna lapisan penanda tombol terpilih pada Mode Ketuk Dua Kali (kuning tembus pandang). */
+        private const val SELECTION_OVERLAY_COLOR = 0x4DFFC107.toInt()
+
+        /**
+         * RONDE 9: satu-satunya tombol yang sedang terpilih dalam Mode
+         * Ketuk Dua Kali di seluruh keyboard. Mengetuk tombol lain
+         * memindahkan pilihan ke tombol itu (pilihan lama dibersihkan).
+         */
+        private var selectedButton: TwoFingerButton? = null
     }
 }
