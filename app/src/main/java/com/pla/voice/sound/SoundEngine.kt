@@ -6,7 +6,9 @@ import android.media.SoundPool
 
 /**
  * Mesin bunyi ketik. Semua contoh suara kini berupa berkas WAV bawaan
- * di res/raw (satu berkas per gaya, nama berkas = ID gaya, durasi 1 detik).
+ * di res/raw (satu berkas per gaya, nama berkas = ID gaya — kecuali gaya
+ * "default" yang berkasnya klik_default.wav karena AAPT melarang nama
+ * sumber daya "default" — durasi 1 detik).
  * Dulu gaya "default" tidak punya contoh sama sekali (loadedId = -2) dan
  * gaya lain disintesis saat runtime lalu diam bila gagal — itu sebabnya
  * bunyi ketik sering mati. Sekarang semua gaya, termasuk default, dimuat
@@ -48,9 +50,16 @@ object SoundEngine {
         initialized = true
     }
 
-    /** ID sumber daya raw untuk gaya ini, atau 0 bila tidak ditemukan. */
-    private fun rawResId(context: Context, styleId: String): Int =
-        context.resources.getIdentifier(styleId, "raw", context.packageName)
+    /**
+     * ID sumber daya raw untuk gaya ini, atau 0 bila tidak ditemukan.
+     * Nama berkas mengikuti ID gaya, kecuali "default": AAPT menolak nama
+     * sumber daya "default" (kata kunci Java), jadi berkasnya bernama
+     * klik_default.wav.
+     */
+    private fun rawResId(context: Context, styleId: String): Int {
+        val fileName = if (styleId == "default") "klik_default" else styleId
+        return context.resources.getIdentifier(fileName, "raw", context.packageName)
+    }
 
     fun loadStyle(context: Context, styleId: String) {
         if (!initialized) init(context)
