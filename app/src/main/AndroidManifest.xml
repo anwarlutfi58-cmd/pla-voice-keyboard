@@ -33,6 +33,20 @@
             android:name=".ui.HistoryActivity"
             android:exported="false"/>
 
+        <!-- RONDE 11: FileProvider untuk membagikan PNG stiker dari
+             cache pribadi aplikasi ke aplikasi tujuan saat stiker
+             dikirim sebagai gambar (commitContent). Tidak diekspor;
+             izin baca diberikan sesaat per pengiriman. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths"/>
+        </provider>
+
         <service
             android:name=".ime.VoiceImeService"
             android:exported="true"

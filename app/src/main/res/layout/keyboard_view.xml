@@ -128,6 +128,32 @@
                             android:textColor="@color/text_primary"
                             android:textSize="18sp"/>
                     </LinearLayout>
+                    <!-- RONDE 11: tab mode panel — Emoji | Stiker -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="40dp"
+                        android:orientation="horizontal">
+                        <com.pla.voice.ime.TwoFingerButton
+                            android:id="@+id/btnModeEmoji"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:layout_margin="4dp"
+                            android:backgroundTint="@color/bg_key_alt"
+                            android:text="😊 Emoji"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14sp"/>
+                        <com.pla.voice.ime.TwoFingerButton
+                            android:id="@+id/btnModeSticker"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:layout_margin="4dp"
+                            android:backgroundTint="@color/bg_key_alt"
+                            android:text="🎨 Stiker"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14sp"/>
+                    </LinearLayout>
                     <HorizontalScrollView
                         android:id="@+id/emojiCatScroll"
                         android:layout_width="match_parent"

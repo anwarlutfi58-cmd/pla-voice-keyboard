@@ -36,6 +36,8 @@ import com.pla.voice.PlaApplication
 import com.pla.voice.R
 import com.pla.voice.data.EmojiRepository
 import com.pla.voice.data.Prefs
+import com.pla.voice.data.StickerRepository
+import com.pla.voice.data.UsageStore
 import com.pla.voice.data.VoiceEntry
 import com.pla.voice.data.VoiceRepository
 import com.pla.voice.smart.AutoCorrect
@@ -83,6 +85,12 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private var emojiCategoryRow: LinearLayout? = null
     private var emojiScroll: ScrollView? = null
     private var currentEmojiCat = -1
+    // RONDE 11: panel emoji punya dua mode — Emoji dan Stiker.
+    private enum class EmojiMode { EMOJI, STICKER }
+    private var emojiMode = EmojiMode.EMOJI
+    private var currentStickerPack = -1
+    private var btnModeEmoji: TwoFingerButton? = null
+    private var btnModeSticker: TwoFingerButton? = null
     private var suggestContainer: LinearLayout? = null
     private var tvSuggestInfo: TextView? = null
     private var recognizer: SpeechRecognizer? = null
@@ -141,6 +149,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         super.onCreate()
         prefs = Prefs(this)
         WordBank.init(this)
+        UsageStore.init(this)
         SoundEngine.init(this)
         SoundEngine.loadStyle(this, prefs.soundStyle)
         val filter = IntentFilter("com.pla.voice.SETTINGS_CHANGED")
@@ -169,8 +178,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             tvStatus?.contentDescription = getString(R.string.status_idle)
             setupTabs()
             buildQwerty()
-            buildEmojiCategories()
-            buildEmojiGrid(currentEmojiCat)
+            refreshEmojiPanel()
             setupVoicePanel()
             setupSettingsPanel()
             applyVisibilitySettings()
@@ -216,6 +224,10 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         // berbeda-beda); bangun ulang agar tampilannya pasti huruf.
         // Ini pekerjaan sekali per sesi, bukan per ketukan.
         if (qwertyContainer != null) buildQwerty()
+        // RONDE 11: urutan "Terakhir Dipakai" dan stiker mengikuti
+        // kebiasaan pada aplikasi yang BARU dibuka ini — bangun ulang
+        // panel emoji/stiker sekali per sesi (bukan per ketukan).
+        if (emojiContainer != null) refreshEmojiPanel()
         if (!restarting) {
             switchPanel(Panel.QWERTY, announce = false)
         }
@@ -249,6 +261,10 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         qwertyContainer = root.findViewById(R.id.qwertyContainer); emojiContainer = root.findViewById(R.id.emojiContainer)
         emojiCategoryRow = root.findViewById(R.id.emojiCategoryRow); emojiScroll = root.findViewById(R.id.emojiScroll)
         suggestContainer = root.findViewById(R.id.suggestContainer); tvSuggestInfo = root.findViewById(R.id.tvSuggestInfo)
+        btnModeEmoji = root.findViewById(R.id.btnModeEmoji)
+        btnModeSticker = root.findViewById(R.id.btnModeSticker)
+        btnModeEmoji?.apply { setupButtonProperties(this); requireDoubleTap = true; contentDescription = "Tab emoji"; onActionClick = { switchEmojiMode(EmojiMode.EMOJI) } }
+        btnModeSticker?.apply { setupButtonProperties(this); requireDoubleTap = true; contentDescription = "Tab stiker"; onActionClick = { switchEmojiMode(EmojiMode.STICKER) } }
         root.findViewById<TwoFingerButton>(R.id.btnEmojiBack)?.apply { setupButtonProperties(this); requireDoubleTap = true; contentDescription = getString(R.string.cd_emoji_back); onActionClick = { switchPanel(Panel.QWERTY) } }
         root.findViewById<TwoFingerButton>(R.id.btnEmojiDelete)?.apply { setupButtonProperties(this); contentDescription = getString(R.string.cd_backspace_char); repeatOnHold = true; onActionClick = { sendBackspace() } }
         root.findViewById<TwoFingerButton>(R.id.btnSuggestBack)?.apply { setupButtonProperties(this); requireDoubleTap = true; contentDescription = getString(R.string.cd_emoji_back); onActionClick = { switchPanel(Panel.QWERTY) } }
@@ -871,18 +887,114 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private fun refreshBackspaceDescription() { val desc = when (prefs.deleteMode) { "word" -> getString(R.string.cd_backspace_word); "paragraph" -> getString(R.string.cd_backspace_paragraph); else -> getString(R.string.cd_backspace_char) }; backspaceButtons.forEach { it.contentDescription = desc } }
     private fun applyVisibilitySettings() { tabBar?.visibility = if (prefs.showTabBar) View.VISIBLE else View.GONE; tabVoice?.visibility = if (prefs.hideMicTab) View.GONE else View.VISIBLE; tabEmoji?.visibility = if (prefs.hideEmojiTab) View.GONE else View.VISIBLE }
 
-    private fun buildEmojiCategories() {
-        val row = emojiCategoryRow ?: return; row.removeAllViews()
-        row.addView(TwoFingerButton(this).apply { text = "🕘"; textSize = 18f; setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, if (currentEmojiCat == -1) activeTheme()?.keyRes ?: R.color.bg_tab_active else activeTheme()?.panelRes ?: R.color.bg_tab_inactive)); setTextColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.textRes ?: R.color.text_primary)); layoutParams = LinearLayout.LayoutParams(dp(52), ViewGroup.LayoutParams.MATCH_PARENT).apply { setMargins(dp(2), dp(3), dp(2), dp(3)) }; contentDescription = "Kategori sering dipakai"; setupButtonProperties(this); requireDoubleTap = true; onActionClick = { selectEmojiCategory(-1) } })
-        EmojiRepository.categories.forEachIndexed { idx, cat -> row.addView(TwoFingerButton(this).apply { text = cat.icon; textSize = 18f; setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, if (currentEmojiCat == idx) activeTheme()?.keyRes ?: R.color.bg_tab_active else activeTheme()?.panelRes ?: R.color.bg_tab_inactive)); setTextColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.textRes ?: R.color.text_primary)); layoutParams = LinearLayout.LayoutParams(dp(52), ViewGroup.LayoutParams.MATCH_PARENT).apply { setMargins(dp(2), dp(3), dp(2), dp(3)) }; contentDescription = "Kategori ${cat.name}"; setupButtonProperties(this); requireDoubleTap = true; onActionClick = { selectEmojiCategory(idx) } }) }
+    /** RONDE 11: bangun ulang tab kategori + kisi panel sesuai mode aktif (Emoji/Stiker). */
+    private fun refreshEmojiPanel() {
+        highlightEmojiModeButtons()
+        buildEmojiCategories()
+        if (emojiMode == EmojiMode.EMOJI) buildEmojiGrid(currentEmojiCat) else buildStickerGrid(currentStickerPack)
     }
 
-    private fun selectEmojiCategory(idx: Int) { currentEmojiCat = idx; buildEmojiCategories(); buildEmojiGrid(idx); emojiScroll?.post { emojiScroll?.fullScroll(View.FOCUS_UP) }; rootView?.announceForAccessibility("Kategori ${if (idx == -1) "Sering dipakai" else EmojiRepository.categories[idx].name}") }
+    private fun highlightEmojiModeButtons() {
+        val activeRes = activeTheme()?.keyRes ?: R.color.bg_tab_active
+        val inactiveRes = activeTheme()?.panelRes ?: R.color.bg_tab_inactive
+        btnModeEmoji?.setBackgroundColor(ContextCompat.getColor(this, if (emojiMode == EmojiMode.EMOJI) activeRes else inactiveRes))
+        btnModeSticker?.setBackgroundColor(ContextCompat.getColor(this, if (emojiMode == EmojiMode.STICKER) activeRes else inactiveRes))
+    }
+
+    private fun switchEmojiMode(mode: EmojiMode) {
+        if (emojiMode == mode) return
+        emojiMode = mode
+        refreshEmojiPanel()
+        emojiScroll?.post { emojiScroll?.fullScroll(View.FOCUS_UP) }
+        rootView?.announceForAccessibility(if (mode == EmojiMode.EMOJI) "Mode emoji" else "Mode stiker")
+    }
+
+    private fun buildEmojiCategories() {
+        val row = emojiCategoryRow ?: return; row.removeAllViews()
+        val selected = if (emojiMode == EmojiMode.EMOJI) currentEmojiCat else currentStickerPack
+        row.addView(TwoFingerButton(this).apply { text = "🕘"; textSize = 18f; setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, if (selected == -1) activeTheme()?.keyRes ?: R.color.bg_tab_active else activeTheme()?.panelRes ?: R.color.bg_tab_inactive)); setTextColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.textRes ?: R.color.text_primary)); layoutParams = LinearLayout.LayoutParams(dp(52), ViewGroup.LayoutParams.MATCH_PARENT).apply { setMargins(dp(2), dp(3), dp(2), dp(3)) }; contentDescription = "Kategori terakhir dipakai"; setupButtonProperties(this); requireDoubleTap = true; onActionClick = { selectEmojiCategory(-1) } })
+        if (emojiMode == EmojiMode.EMOJI) {
+            EmojiRepository.categories.forEachIndexed { idx, cat -> row.addView(TwoFingerButton(this).apply { text = cat.icon; textSize = 18f; setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, if (selected == idx) activeTheme()?.keyRes ?: R.color.bg_tab_active else activeTheme()?.panelRes ?: R.color.bg_tab_inactive)); setTextColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.textRes ?: R.color.text_primary)); layoutParams = LinearLayout.LayoutParams(dp(52), ViewGroup.LayoutParams.MATCH_PARENT).apply { setMargins(dp(2), dp(3), dp(2), dp(3)) }; contentDescription = "Kategori ${cat.name}"; setupButtonProperties(this); requireDoubleTap = true; onActionClick = { selectEmojiCategory(idx) } }) }
+        } else {
+            StickerRepository.packs.forEachIndexed { idx, pack -> row.addView(TwoFingerButton(this).apply { text = pack.icon; textSize = 18f; setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, if (selected == idx) activeTheme()?.keyRes ?: R.color.bg_tab_active else activeTheme()?.panelRes ?: R.color.bg_tab_inactive)); setTextColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.textRes ?: R.color.text_primary)); layoutParams = LinearLayout.LayoutParams(dp(52), ViewGroup.LayoutParams.MATCH_PARENT).apply { setMargins(dp(2), dp(3), dp(2), dp(3)) }; contentDescription = "Paket stiker ${pack.name}"; setupButtonProperties(this); requireDoubleTap = true; onActionClick = { selectEmojiCategory(idx) } }) }
+        }
+    }
+
+    private fun selectEmojiCategory(idx: Int) {
+        if (emojiMode == EmojiMode.EMOJI) {
+            currentEmojiCat = idx; buildEmojiCategories(); buildEmojiGrid(idx)
+            rootView?.announceForAccessibility("Kategori ${if (idx == -1) "Terakhir dipakai" else EmojiRepository.categories[idx].name}")
+        } else {
+            currentStickerPack = idx; buildEmojiCategories(); buildStickerGrid(idx)
+            rootView?.announceForAccessibility(if (idx == -1) "Stiker terakhir dipakai" else "Paket stiker ${StickerRepository.packs[idx].name}")
+        }
+        emojiScroll?.post { emojiScroll?.fullScroll(View.FOCUS_UP) }
+    }
 
     private fun buildEmojiGrid(catIndex: Int) {
         val container = emojiContainer ?: return; container.removeAllViews()
-        if (catIndex == -1) { val recent = prefs.recentEmojis(); if (recent.isEmpty()) { container.addView(TextView(this).apply { text = "Belum ada emoji yang sering dipakai."; setTextColor(ContextCompat.getColor(this@VoiceImeService, R.color.text_secondary)); textSize = 14f; setPadding(dp(12), dp(16), dp(12), dp(16)) }); addEmojiSection(container, "Wajah & perasaan", EmojiRepository.faces) } else { addEmojiSection(container, "Sering dipakai", recent) }; return }
+        if (catIndex == -1) {
+            // RONDE 11: "Terakhir Dipakai" kini dari UsageStore —
+            // diutamakan catatan pada aplikasi yang sedang dibuka,
+            // dengan catatan lama di Prefs sebagai cadangan.
+            val fromStore = UsageStore.recentEmojis(currentPackage, 24)
+            val recent = if (fromStore.isNotEmpty()) fromStore else prefs.recentEmojis()
+            if (recent.isEmpty()) { container.addView(TextView(this).apply { text = "Belum ada emoji yang pernah dipakai."; setTextColor(ContextCompat.getColor(this@VoiceImeService, R.color.text_secondary)); textSize = 14f; setPadding(dp(12), dp(16), dp(12), dp(16)) }); addEmojiSection(container, EmojiRepository.categories[0].name, EmojiRepository.faces) } else { addEmojiSection(container, "Terakhir Dipakai", recent) }; return
+        }
         addEmojiSection(container, EmojiRepository.categories[catIndex].name, EmojiRepository.categories[catIndex].emojis)
+    }
+
+    // --- RONDE 11: panel stiker ---
+
+    private fun buildStickerGrid(packIndex: Int) {
+        val container = emojiContainer ?: return; container.removeAllViews()
+        val pkg = currentPackage
+        if (packIndex == -1) {
+            val recentIds = UsageStore.recentStickers(pkg, 10)
+            val recent = recentIds.mapNotNull { StickerRepository.byId(it) }
+            if (recent.isNotEmpty()) addStickerSection(container, "Terakhir Dipakai", recent)
+            else container.addView(TextView(this).apply { text = "Belum ada stiker yang pernah dipakai. Stiker yang Anda pencet akan tersimpan dan tampil di sini."; setTextColor(ContextCompat.getColor(this@VoiceImeService, R.color.text_secondary)); textSize = 14f; setPadding(dp(12), dp(16), dp(12), dp(16)) })
+            // Semua paket menyusul, isinya diurutkan menurut kebiasaan
+            // pada aplikasi yang sedang dibuka ini.
+            for (pack in StickerRepository.packs) {
+                addStickerSection(container, pack.name, UsageStore.sortStickersForApp(pack.stickers, pkg) { it.id })
+            }
+            return
+        }
+        val pack = StickerRepository.packs[packIndex]
+        addStickerSection(container, pack.name, UsageStore.sortStickersForApp(pack.stickers, pkg) { it.id })
+    }
+
+    private fun addStickerSection(parent: LinearLayout, title: String, stickers: List<StickerRepository.Sticker>) {
+        parent.addView(TextView(this).apply { text = title; setTextColor(ContextCompat.getColor(this@VoiceImeService, R.color.green_primary)); textSize = 13f; setPadding(dp(8), dp(8), dp(8), dp(4)); contentDescription = "Paket stiker $title" })
+        val cols = 5; var i = 0
+        while (i < stickers.size) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64)) }
+            for (j in 0 until cols) { if (i + j < stickers.size) { val sticker = stickers[i + j]; row.addView(TwoFingerButton(this).apply { text = sticker.emoji; textSize = 36f; isAllCaps = false; setTextColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.textRes ?: R.color.text_primary)); setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.panelRes ?: R.color.bg_panel)); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { setMargins(dp(1), 0, dp(1), 0) }; contentDescription = "Stiker ${sticker.name}"; setupButtonProperties(this); requireDoubleTap = true; onActionClick = { sendSticker(sticker) } }) } else row.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) }) }
+            parent.addView(row); i += cols
+        }
+    }
+
+    /**
+     * RONDE 11: pencet stiker -> catat pemakaiannya (memori, tanpa
+     * menyentuh disk di jalur ketukan) lalu kirim sebagai gambar PNG
+     * lewat commitContent; bila aplikasi tujuan tidak menerima
+     * gambar dari keyboard, stiker masuk sebagai emoji teks.
+     * Pengumuman mengikuti pola panel emoji yang sudah ada
+     * ("... disisipkan"), ditambah bentuk "dikirim" untuk gambar.
+     */
+    private fun sendSticker(sticker: StickerRepository.Sticker) {
+        typeGen++; currentWord.setLength(0)
+        UsageStore.recordSticker(sticker.id, currentPackage)
+        val ic = currentInputConnection ?: run { Toast.makeText(this, "Kolom teks tidak aktif", Toast.LENGTH_SHORT).show(); return }
+        val ei = currentInputEditorInfo
+        scope.launch {
+            val result = StickerSender.send(this@VoiceImeService, ic, ei, sticker)
+            rootView?.announceForAccessibility(
+                if (result == StickerSender.Result.IMAGE) "Stiker ${sticker.name} dikirim"
+                else "Stiker ${sticker.name} disisipkan sebagai teks"
+            )
+        }
     }
 
     private fun addEmojiSection(parent: LinearLayout, title: String, emojis: List<String>) {
@@ -890,7 +1002,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         val cols = 7; var i = 0
         while (i < emojis.size) {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)) }
-            for (j in 0 until cols) { if (i + j < emojis.size) { val emoji = emojis[i + j]; row.addView(TwoFingerButton(this).apply { text = emoji; textSize = 22f; isAllCaps = false; setTextColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.textRes ?: R.color.text_primary)); setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.panelRes ?: R.color.bg_panel)); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { setMargins(dp(1), 0, dp(1), 0) }; contentDescription = EmojiRepository.describe(emoji); setupButtonProperties(this); requireDoubleTap = true; onActionClick = { typeGen++; commitPlain(emoji); currentWord.setLength(0); prefs.addRecentEmoji(emoji); rootView?.announceForAccessibility("${EmojiRepository.describe(emoji)} disisipkan") } }) } else row.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) }) }
+            for (j in 0 until cols) { if (i + j < emojis.size) { val emoji = emojis[i + j]; row.addView(TwoFingerButton(this).apply { text = emoji; textSize = 22f; isAllCaps = false; setTextColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.textRes ?: R.color.text_primary)); setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.panelRes ?: R.color.bg_panel)); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { setMargins(dp(1), 0, dp(1), 0) }; contentDescription = EmojiRepository.describe(emoji); setupButtonProperties(this); requireDoubleTap = true; onActionClick = { typeGen++; commitPlain(emoji); currentWord.setLength(0); prefs.addRecentEmoji(emoji); UsageStore.recordEmoji(emoji, currentPackage); rootView?.announceForAccessibility("${EmojiRepository.describe(emoji)} disisipkan") } }) } else row.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) }) }
             parent.addView(row); i += cols
         }
     }

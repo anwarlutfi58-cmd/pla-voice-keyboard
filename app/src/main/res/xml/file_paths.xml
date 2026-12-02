@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- RONDE 11: hanya folder cache stiker yang boleh dibagikan lewat
+     FileProvider (PNG stiker yang dirender di perangkat). -->
+<paths>
+    <cache-path name="stickers" path="stickers/"/>
+</paths>
