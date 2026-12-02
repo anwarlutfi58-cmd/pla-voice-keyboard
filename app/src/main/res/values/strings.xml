@@ -57,6 +57,16 @@
     <string name="settings_show_enter">Tampilkan Tombol Enter</string>
     <string name="settings_show_comma_dot">Tampilkan Tombol Koma &amp; Titik</string>
     <string name="settings_auto_return_abc">Otomatis kembali ke huruf setelah ketik simbol</string>
+    <string name="settings_background_label">Latar Belakang Keyboard</string>
+    <string name="settings_background_none">Latar bawaan (tanpa foto)</string>
+    <string name="settings_background_photo">Foto sendiri terpasang</string>
+    <string name="btn_pick_bg">Pilih Foto Latar</string>
+    <string name="cd_pick_bg">Pilih foto dari galeri untuk latar belakang keyboard</string>
+    <string name="btn_default_bg">Gunakan Latar Bawaan</string>
+    <string name="cd_default_bg">Hapus foto latar dan kembali ke latar bawaan keyboard</string>
+    <string name="bg_applied">Foto latar keyboard dipasang</string>
+    <string name="bg_cleared">Latar keyboard kembali ke bawaan</string>
+    <string name="bg_failed">Foto latar gagal dipasang</string>
 
     <string name="cat_suara_getar">Suara &amp; Getaran</string>
     <string name="settings_sound">Suara Ketukan</string>
@@ -88,6 +98,9 @@
     <string name="settings_source_lang">Bahasa yang kamu ketik</string>
     <string name="settings_target_lang">Bahasa tujuan terjemahan</string>
     <string name="settings_space_fix">Spasi membetulkan kata otomatis</string>
+    <string name="btn_clear_learned">Hapus Kata Hasil Belajar</string>
+    <string name="cd_clear_learned">Hapus semua kata hasil belajar keyboard</string>
+    <string name="learned_cleared">Kata hasil belajar dihapus</string>
 
     <string name="main_title">PLA Voice Keyboard</string>
     <string name="step_1_title">Langkah 1: Aktifkan Keyboard</string>

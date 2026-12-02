@@ -124,4 +124,83 @@ object AutoCorrect {
         // Pertahankan huruf kapital awal
         return if (word.first().isUpperCase()) fixed.replaceFirstChar { it.uppercase() } else fixed
     }
+
+    /** Kandidat kata sah: nilai map singkatan (kata tunggal) + seluruh kamus WordBank. */
+    private fun dictionaryCandidates(): Set<String> {
+        val out = HashSet<String>()
+        fixes.values.forEach { v -> if (!v.contains(' ') && !v.contains('-')) out.add(v) }
+        out.addAll(WordBank.dictionaryWords())
+        return out
+    }
+
+    /**
+     * Koreksi TYPO berdasarkan kemiripan ejaan (Damerau-Levenshtein),
+     * bukan hanya singkatan. Aturan aman:
+     * - kata < 4 huruf tidak dikoreksi di sini (hanya map singkatan persis);
+     * - kata yang sudah ada di kamus/kamus pribadi tidak diubah;
+     * - kata 4-6 huruf: jarak maksimal 1; kata >= 7 huruf: maksimal 2,
+     *   dan hanya bila kandidatnya kata yang dikenal (frekuensi >= 2);
+     * - pasangan koreksi yang sudah ditolak pengguna >= 2 kali dilewati;
+     * - bila dua kandidat sama kuat, TIDAK diganti (daripada salah tebak).
+     */
+    fun fixTypo(word: String): String? {
+        val lower = word.lowercase()
+        if (lower.length < 4) return null
+        if (lower.any { !it.isLetter() }) return null
+        if (WordBank.contains(lower)) return null
+        val maxDist = if (lower.length <= 6) 1 else 2
+        var best: String? = null
+        var bestDist = Int.MAX_VALUE
+        var bestScore = Int.MIN_VALUE
+        var tie = false
+        for (cand in dictionaryCandidates()) {
+            if (cand == lower) continue
+            if (kotlin.math.abs(cand.length - lower.length) > maxDist) continue
+            if (WordBank.correctionPenalty(lower, cand) >= 2) continue
+            val d = damerauLevenshtein(lower, cand, maxDist)
+            if (d > maxDist) continue
+            if (d == 2 && WordBank.frequency(cand) < 2) continue
+            // Skor: frekuensi pengguna paling utama; huruf pertama yang sama
+            // jadi penentu seri (mis. "mkan" -> "makan", bukan "ikan").
+            val score = WordBank.frequency(cand) * 10 +
+                if (cand.firstOrNull() == lower.first()) 5 else 0
+            when {
+                d < bestDist || (d == bestDist && score > bestScore) -> {
+                    best = cand; bestDist = d; bestScore = score; tie = false
+                }
+                d == bestDist && score == bestScore && cand != best -> tie = true
+            }
+        }
+        val winner = best ?: return null
+        if (tie) return null
+        return if (word.first().isUpperCase()) winner.replaceFirstChar { it.uppercase() } else winner
+    }
+
+    /** Damerau-Levenshtein (optimal string alignment) dengan batas jarak. */
+    private fun damerauLevenshtein(a: String, b: String, maxDist: Int): Int {
+        val la = a.length
+        val lb = b.length
+        if (kotlin.math.abs(la - lb) > maxDist) return maxDist + 1
+        val prev2 = IntArray(lb + 1)
+        var prev = IntArray(lb + 1) { it }
+        var cur = IntArray(lb + 1)
+        for (i in 1..la) {
+            cur[0] = i
+            var rowMin = cur[0]
+            for (j in 1..lb) {
+                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+                var v = minOf(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost)
+                if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) {
+                    v = minOf(v, prev2[j - 2] + 1)
+                }
+                cur[j] = v
+                if (v < rowMin) rowMin = v
+            }
+            if (rowMin > maxDist) return maxDist + 1
+            prev.copyInto(prev2)
+            // cur menjadi prev untuk baris berikutnya; tukar buffer
+            val tmp = prev; prev = cur; cur = tmp
+        }
+        return prev[lb]
+    }
 }

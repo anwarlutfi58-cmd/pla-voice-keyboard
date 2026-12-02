@@ -63,6 +63,11 @@
                     <Switch android:id="@+id/swShowEnter" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_show_enter" android:textColor="@color/text_primary"/>
                     <Switch android:id="@+id/swShowCommaDot" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_show_comma_dot" android:textColor="@color/text_primary"/>
                     <Switch android:id="@+id/swAutoReturnAbc" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_auto_return_abc" android:textColor="@color/text_primary"/>
+
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_background_label" android:textColor="@color/text_secondary" android:layout_marginTop="12dp"/>
+                    <TextView android:id="@+id/tvBackgroundStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_background_none" android:textColor="@color/text_primary" android:textSize="14sp" android:layout_marginTop="4dp"/>
+                    <Button android:id="@+id/btnPickBackground" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="8dp" android:backgroundTint="@color/bg_key" android:text="@string/btn_pick_bg" android:textColor="@color/text_primary" android:contentDescription="@string/cd_pick_bg"/>
+                    <Button android:id="@+id/btnDefaultBackground" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="4dp" android:backgroundTint="@color/bg_key" android:text="@string/btn_default_bg" android:textColor="@color/text_primary" android:contentDescription="@string/cd_default_bg"/>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -125,6 +130,8 @@
 
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_target_lang" android:textColor="@color/text_secondary"/>
                     <Spinner android:id="@+id/spTargetLang" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary"/>
+
+                    <Button android:id="@+id/btnClearLearned" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="12dp" android:backgroundTint="@color/bg_key" android:text="@string/btn_clear_learned" android:textColor="@color/text_primary" android:contentDescription="@string/cd_clear_learned"/>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

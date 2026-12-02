@@ -3,6 +3,9 @@ package com.pla.voice
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
@@ -10,14 +13,22 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.SeekBar
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import com.pla.voice.data.Prefs
 import com.pla.voice.databinding.ActivityMainBinding
+import com.pla.voice.smart.WordBank
 import com.pla.voice.sound.SoundEngine
 import com.pla.voice.translate.TranslationManager
 import com.pla.voice.ui.HistoryActivity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
 
 class MainActivity : AppCompatActivity() {
 
@@ -26,11 +37,18 @@ class MainActivity : AppCompatActivity() {
 
     private val micLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { refreshSetupUI() }
 
+    // Pemilih foto sistem untuk latar keyboard: tanpa izin penyimpanan luas,
+    // dan membatalkan pilihan tidak mengubah apa pun.
+    private val pickBackgroundLauncher = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) saveBackgroundPhoto(uri)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
         prefs = Prefs(this)
+        WordBank.init(this)
 
         SoundEngine.init(this)
         SoundEngine.loadStyle(this, prefs.soundStyle)
@@ -47,7 +65,72 @@ class MainActivity : AppCompatActivity() {
         b.btnOpenHistory.setOnClickListener { startActivity(Intent(this, HistoryActivity::class.java)) }
 
         setupPreferences()
+        setupBackgroundMenu()
         refreshSetupUI()
+    }
+
+    private fun setupBackgroundMenu() {
+        b.btnPickBackground.setOnClickListener {
+            pickBackgroundLauncher.launch(
+                ActivityResultContracts.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+            )
+        }
+        b.btnDefaultBackground.setOnClickListener {
+            try { prefs.keyboardBackgroundPath?.let { File(it).delete() } } catch (_: Exception) {}
+            prefs.keyboardBackgroundPath = null
+            refreshBackgroundStatus()
+            b.root.announceForAccessibility(getString(R.string.bg_cleared))
+            Toast.makeText(this, R.string.bg_cleared, Toast.LENGTH_SHORT).show()
+            sendRefreshBroadcast()
+        }
+        b.btnClearLearned.setOnClickListener {
+            WordBank.resetLearned()
+            Toast.makeText(this, R.string.learned_cleared, Toast.LENGTH_SHORT).show()
+            b.root.announceForAccessibility(getString(R.string.learned_cleared))
+        }
+    }
+
+    private fun refreshBackgroundStatus() {
+        val path = prefs.keyboardBackgroundPath
+        val ok = path != null && File(path).exists()
+        b.tvBackgroundStatus.text = getString(
+            if (ok) R.string.settings_background_photo else R.string.settings_background_none
+        )
+    }
+
+    /** Salin foto pilihan ke penyimpanan privat aplikasi dengan downsample aman. */
+    private fun saveBackgroundPhoto(uri: Uri) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            var savedPath: String? = null
+            try {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                var sample = 1
+                while ((bounds.outWidth / sample) > 1440 || (bounds.outHeight / sample) > 1440) sample *= 2
+                val bmp = contentResolver.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+                }
+                if (bmp != null) {
+                    val dir = File(filesDir, "background").apply { mkdirs() }
+                    val outFile = File(dir, "keyboard_bg.jpg")
+                    FileOutputStream(outFile).use { out ->
+                        bmp.compress(Bitmap.CompressFormat.JPEG, 85, out)
+                    }
+                    savedPath = outFile.absolutePath
+                }
+            } catch (_: Exception) {}
+            withContext(Dispatchers.Main) {
+                if (savedPath != null) {
+                    prefs.keyboardBackgroundPath = savedPath
+                    refreshBackgroundStatus()
+                    b.root.announceForAccessibility(getString(R.string.bg_applied))
+                    Toast.makeText(this@MainActivity, R.string.bg_applied, Toast.LENGTH_SHORT).show()
+                    sendRefreshBroadcast()
+                } else {
+                    Toast.makeText(this@MainActivity, R.string.bg_failed, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 
     private fun refreshSetupUI() {
@@ -57,6 +140,7 @@ class MainActivity : AppCompatActivity() {
         val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         b.tvMicStatus.text = getString(if (granted) R.string.step_2_granted else R.string.step_2_denied)
         refreshHeightButtons()
+        refreshBackgroundStatus()
     }
 
     private fun refreshHeightButtons() {

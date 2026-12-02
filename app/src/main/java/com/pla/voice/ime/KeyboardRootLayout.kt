@@ -29,7 +29,15 @@ class KeyboardRootLayout @JvmOverloads constructor(
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-        // Pastikan child layout mengisi penuh area yang sudah diukur
         super.onLayout(changed, left, top, right, bottom)
+        // Tegaskan jangkar bawah secara eksplisit: bila ada child yang tidak
+        // mengisi penuh tinggi root (mis. setelah ganti panel), geser child
+        // ke dasar supaya keyboard selalu menempel di bawah layar dan tidak
+        // "naik" meninggalkan celah.
+        val h = bottom - top
+        for (i in 0 until childCount) {
+            val child = getChildAt(i)
+            if (child.bottom < h) child.offsetTopAndBottom(h - child.bottom)
+        }
     }
 }

@@ -16,6 +16,69 @@ class GestureContainer @JvmOverloads constructor(
     private var lastSlideTime = 0L
     private var cachedButtons: List<TwoFingerButton> = emptyList()
     private var cacheDirty = true
+    private var expandedTarget: TwoFingerButton? = null
+
+    /**
+     * PERBAIKAN zona mati: sentuhan pada celah kecil di sekitar tombol
+     * (margin 2dp antar tombol + padding baris 4dp) diteruskan ke tombol
+     * terdekat, supaya ketukan tidak hilang di antara tombol seperti
+     * keluhan "sentuhan belum sensitif". Sentuhan yang tepat mengenai
+     * tombol tetap diproses normal oleh Android.
+     */
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                expandedTarget = findExpandedTarget(ev.x, ev.y)
+                val target = expandedTarget
+                if (target != null) {
+                    if (forwardTo(target, ev)) return true
+                    expandedTarget = null
+                }
+            }
+            MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val target = expandedTarget
+                if (target != null) {
+                    val handled = forwardTo(target, ev)
+                    if (ev.actionMasked != MotionEvent.ACTION_MOVE) expandedTarget = null
+                    if (handled) return true
+                }
+            }
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    private fun forwardTo(target: TwoFingerButton, ev: MotionEvent): Boolean {
+        val copy = MotionEvent.obtain(ev)
+        return try {
+            copy.setLocation(ev.x - target.left, ev.y - target.top)
+            target.dispatchTouchEvent(copy)
+        } catch (_: Exception) {
+            false
+        } finally {
+            copy.recycle()
+        }
+    }
+
+    private fun findExpandedTarget(x: Float, y: Float): TwoFingerButton? {
+        val density = resources.displayMetrics.density
+        val expandX = 3f * density
+        val expandY = 5f * density
+        var candidate: TwoFingerButton? = null
+        for (i in 0 until childCount) {
+            val child = getChildAt(i)
+            if (child !is TwoFingerButton || child.visibility != View.VISIBLE || !child.isEnabled) continue
+            if (x >= child.left && x < child.right && y >= child.top && y < child.bottom) {
+                return null // kena tombol beneran, biarkan jalur normal
+            }
+            if (candidate == null &&
+                x >= child.left - expandX && x < child.right + expandX &&
+                y >= child.top - expandY && y < child.bottom + expandY
+            ) {
+                candidate = child
+            }
+        }
+        return candidate
+    }
 
     override fun onViewAdded(child: View?) { super.onViewAdded(child); cacheDirty = true }
     override fun onViewRemoved(child: View?) { super.onViewRemoved(child); cacheDirty = true }

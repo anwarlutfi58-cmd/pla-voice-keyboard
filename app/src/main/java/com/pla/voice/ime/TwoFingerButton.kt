@@ -3,6 +3,8 @@ package com.pla.voice.ime
 import android.content.Context
 import android.media.AudioManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.util.AttributeSet
@@ -22,11 +24,17 @@ class TwoFingerButton @JvmOverloads constructor(
     var requireDoubleTap: Boolean = false
     var onActionClick: (() -> Unit)? = null
 
+    /** Bila true (dipakai tombol Backspace), aksi diulang selama tombol ditahan. */
+    var repeatOnHold: Boolean = false
+
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     private val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
 
     private var firedOnDown = false
     private var lastTapTime = 0L
+    private val activePointerIds = mutableSetOf<Int>()
+    private val repeatHandler = Handler(Looper.getMainLooper())
+    private var repeatRunnable: Runnable? = null
     private var cachedVibrationEffect: VibrationEffect? = null
     private var cachedVibDuration = -1
 
@@ -58,15 +66,39 @@ class TwoFingerButton @JvmOverloads constructor(
         if (touchSensitivity >= 1 && isEnabled) {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    activePointerIds.clear()
+                    activePointerIds.add(event.getPointerId(0))
                     firedOnDown = true
                     isPressed = true
                     eksekusiAksi()
+                    startRepeatIfNeeded()
+                    return true
+                }
+                MotionEvent.ACTION_POINTER_DOWN -> {
+                    // PERBAIKAN: jari kedua yang menyentuh tombol ini saat jari
+                    // pertama masih menahan tombol lain harus tetap memicu aksi,
+                    // seperti di Gboard (mengetik dua ibu jari / Shift + huruf).
+                    val pid = event.getPointerId(event.actionIndex)
+                    if (activePointerIds.add(pid)) {
+                        firedOnDown = true
+                        isPressed = true
+                        eksekusiAksi()
+                    }
+                    return true
+                }
+                MotionEvent.ACTION_POINTER_UP -> {
+                    activePointerIds.remove(event.getPointerId(event.actionIndex))
+                    if (activePointerIds.isEmpty()) {
+                        stopRepeat()
+                        isPressed = false
+                    }
                     return true
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val inside = event.x >= 0 && event.x <= width && event.y >= 0 && event.y <= height
                     if (!inside) {
                         isPressed = false
+                        stopRepeat()
                         if (touchSensitivity >= 2) {
                             (parent as? GestureContainer)?.dispatchSlide(event, this)
                         }
@@ -74,6 +106,8 @@ class TwoFingerButton @JvmOverloads constructor(
                     return true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    activePointerIds.clear()
+                    stopRepeat()
                     isPressed = false
                     firedOnDown = false
                     return true
@@ -81,6 +115,32 @@ class TwoFingerButton @JvmOverloads constructor(
             }
         }
         return super.dispatchTouchEvent(event)
+    }
+
+    private fun startRepeatIfNeeded() {
+        if (!repeatOnHold) return
+        stopRepeat()
+        val runnable = object : Runnable {
+            override fun run() {
+                if (!isEnabled) return
+                // Pengulangan tahan tidak perlu bunyi/getar tiap kali
+                onActionClick?.invoke()
+                repeatHandler.postDelayed(this, 60)
+            }
+        }
+        repeatRunnable = runnable
+        repeatHandler.postDelayed(runnable, 400)
+    }
+
+    private fun stopRepeat() {
+        repeatRunnable?.let { repeatHandler.removeCallbacks(it) }
+        repeatRunnable = null
+    }
+
+    override fun onDetachedFromWindow() {
+        stopRepeat()
+        activePointerIds.clear()
+        super.onDetachedFromWindow()
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -118,8 +178,12 @@ class TwoFingerButton @JvmOverloads constructor(
         try {
             if (soundEnabled && soundVolume > 0) {
                 val vol = soundVolume / 100f
-                if (SoundEngine.isCustomStyle(SoundEngine.currentStyle)) { SoundEngine.play(vol) }
-                else { audioManager?.playSoundEffect(AudioManager.FX_KEY_CLICK, vol) }
+                // Semua gaya kini punya contoh WAV bawaan (termasuk default).
+                // Bila SoundPool belum siap/gagal, jatuh ke bunyi sistem supaya
+                // tombol tidak pernah permanen diam.
+                if (!SoundEngine.play(vol)) {
+                    audioManager?.playSoundEffect(AudioManager.FX_KEY_CLICK, vol)
+                }
             }
         } catch (_: Exception) {}
         onActionClick?.invoke()

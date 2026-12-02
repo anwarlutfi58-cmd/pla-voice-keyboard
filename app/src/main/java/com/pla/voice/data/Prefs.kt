@@ -38,7 +38,11 @@ class Prefs(context: Context) {
             "large" -> 0.52f
             else -> 0.45f
         }
-        val px = (screenH * ratio).toInt() + (44 * dm.density).toInt()
+        // Tab bar dihitung eksplisit: tingginya 44dp hanya ditambahkan bila
+        // tab bar memang ditampilkan. Bila disembunyikan, ruang itu kembali
+        // ke area tombol — total keyboard tidak berubah.
+        val tabPx = if (showTabBar) (44 * dm.density).toInt() else 0
+        val px = (screenH * ratio).toInt() + tabPx
         val minPx = (300 * dm.density).toInt()
         val maxPx = (480 * dm.density).toInt()
         return px.coerceIn(minPx, maxPx)
@@ -59,6 +63,13 @@ class Prefs(context: Context) {
     var translateTyping: Boolean
         get() = sp.getBoolean("translate_typing", false)
         set(v) = sp.edit().putBoolean("translate_typing", v).apply()
+
+    /** Path foto latar keyboard pilihan pengguna (di penyimpanan privat aplikasi). */
+    var keyboardBackgroundPath: String?
+        get() = sp.getString("kb_bg_path", null)?.takeIf { it.isNotBlank() }
+        set(v) = sp.edit().apply {
+            if (v.isNullOrBlank()) remove("kb_bg_path") else putString("kb_bg_path", v)
+        }.apply()
 
     var soundStyle: String
         get() = sp.getString("sound_style", "default") ?: "default"

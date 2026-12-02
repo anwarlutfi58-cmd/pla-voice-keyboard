@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.inputmethodservice.InputMethodService
 import android.media.AudioAttributes
@@ -23,6 +24,8 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -46,6 +49,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import java.io.File
 
 class VoiceImeService : InputMethodService(), RecognitionListener {
 
@@ -92,6 +96,15 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private var isTranslatingTyping = false
     private val idleTranslateRunnable = Runnable { maybeTranslateTyping(idle = true) }
 
+    // Pembelajaran koreksi: koreksi terakhir menunggu vonis pengguna.
+    // Diterima bila kata berikutnya selesai; ditolak bila segera dihapus
+    // lalu kata asalnya diketik ulang.
+    private var pendingCorrection: Pair<String, String>? = null
+    private var deletedCorrection: Pair<String, String>? = null
+    // Generasi terjemahan: ketikan baru membatalkan hasil terjemahan lama.
+    private var translateGeneration = 0
+    private var bgImageView: ImageView? = null
+
     private val settingsReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == "com.pla.voice.SETTINGS_CHANGED") {
@@ -118,6 +131,10 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             root.forcedHeightPx = h
             rootView = root
             bindViews(root)
+            // Muat ulang gaya suara aktif tiap input view dibuat (termasuk
+            // setelah pengaturan berubah), bukan hanya saat service dibuat.
+            SoundEngine.loadStyle(this, prefs.soundStyle)
+            applyKeyboardBackground(root)
             panelEmoji?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             panelVoice?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             panelSuggest?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
@@ -188,8 +205,44 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         emojiCategoryRow = root.findViewById(R.id.emojiCategoryRow); emojiScroll = root.findViewById(R.id.emojiScroll)
         suggestContainer = root.findViewById(R.id.suggestContainer); tvSuggestInfo = root.findViewById(R.id.tvSuggestInfo)
         root.findViewById<TwoFingerButton>(R.id.btnEmojiBack)?.apply { setupButtonProperties(this); requireDoubleTap = true; contentDescription = getString(R.string.cd_emoji_back); onActionClick = { switchPanel(Panel.QWERTY) } }
-        root.findViewById<TwoFingerButton>(R.id.btnEmojiDelete)?.apply { setupButtonProperties(this); contentDescription = getString(R.string.cd_backspace_char); onActionClick = { sendBackspace() } }
+        root.findViewById<TwoFingerButton>(R.id.btnEmojiDelete)?.apply { setupButtonProperties(this); contentDescription = getString(R.string.cd_backspace_char); repeatOnHold = true; onActionClick = { sendBackspace() } }
         root.findViewById<TwoFingerButton>(R.id.btnSuggestBack)?.apply { setupButtonProperties(this); requireDoubleTap = true; contentDescription = getString(R.string.cd_emoji_back); onActionClick = { switchPanel(Panel.QWERTY) } }
+    }
+
+    /**
+     * Pasang foto latar pilihan pengguna sebagai lapisan paling belakang
+     * keyboard, dengan lapisan panel semi-transparan di atasnya supaya
+     * tombol tetap terbaca. Bila tidak ada foto / berkas rusak, latar
+     * bawaan @color/bg_panel dari XML dipakai seperti sebelumnya.
+     */
+    private fun applyKeyboardBackground(root: KeyboardRootLayout) {
+        bgImageView = null
+        val path = prefs.keyboardBackgroundPath ?: return
+        val file = File(path)
+        if (!file.exists()) return
+        try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path, bounds)
+            var sample = 1
+            while ((bounds.outWidth / sample) > 1440 || (bounds.outHeight / sample) > 1440) sample *= 2
+            val bmp = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return
+            val iv = ImageView(this).apply {
+                setImageBitmap(bmp)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            val scrim = View(this).apply {
+                setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, R.color.bg_panel))
+                alpha = 0.72f
+                layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            root.addView(iv, 0)
+            root.addView(scrim, 1)
+            root.setBackgroundColor(Color.TRANSPARENT)
+            bgImageView = iv
+        } catch (_: Exception) {}
     }
 
     private fun setupButtonProperties(btn: TwoFingerButton) {
@@ -238,7 +291,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         val ic = currentInputConnection ?: return; val prefix = currentPrefix()
         if (prefix.isNotEmpty()) ic.deleteSurroundingText(prefix.length, 0)
         val out = if (prefs.uppercase) { prefs.uppercase = false; refreshLetterLabels(); word.replaceFirstChar { it.uppercase() } } else word
-        ic.commitText("$out ", 1); scope.launch(Dispatchers.IO) { WordBank.learn(out) }
+        ic.commitText("$out ", 1); scope.launch(Dispatchers.IO) { WordBank.noteSuggestionPicked(out) }
         rootView?.announceForAccessibility("$out disisipkan"); switchPanel(Panel.QWERTY)
     }
 
@@ -258,7 +311,14 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
 
     private fun buildQwerty() {
         val container = qwertyContainer ?: return; container.removeAllViews(); letterButtons.clear(); backspaceButtons.clear()
-        numberRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f); visibility = if (prefs.showNumberRow && symbolPage == 0) View.VISIBLE else View.GONE }
+        // PERBAIKAN TINGGI: slot baris atas SELALU disediakan. Halaman huruf
+        // dan semua halaman simbol kini sama-sama 5 baris (slot atas + 3 baris
+        // isi + baris bawah), jadi tinggi tombol tidak berubah dan baris
+        // bawah tidak melonjak saat membuka tanda baca. Di halaman simbol,
+        // baris simbol pertama menempati slot atas sehingga numberRow GONE;
+        // di halaman huruf tanpa baris angka, slotnya INVISIBLE (dikosongkan,
+        // bukan dihilangkan).
+        numberRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f); visibility = when { symbolPage != 0 -> View.GONE; prefs.showNumberRow -> View.VISIBLE; else -> View.INVISIBLE } }
         for (n in listOf("1","2","3","4","5","6","7","8","9","0")) numberRow?.addView(createButton(n, prefs.textSizeSp.toFloat(), 1f) { typeChar(n) })
         container.addView(numberRow)
         when (symbolPage) {
@@ -274,7 +334,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         val row = GestureContainer(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f); setPadding(dp(2), dp(4), dp(2), dp(4)); slideEnabled = false }
         row.addView(createButton(getString(R.string.btn_shift), prefs.textSizeSp.toFloat(), 1.5f) { toggleShift() })
         row.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 7f) })
-        val bs = createButton(getString(R.string.btn_backspace), prefs.textSizeSp.toFloat(), 1.5f) { sendBackspace() }; backspaceButtons.add(bs); row.addView(bs); return row
+        val bs = createButton(getString(R.string.btn_backspace), prefs.textSizeSp.toFloat(), 1.5f) { sendBackspace() }; bs.repeatOnHold = true; backspaceButtons.add(bs); row.addView(bs); return row
     }
 
     private fun createKeyRow(labels: List<String>, sideSpacerWeight: Float = 0f): GestureContainer {
@@ -282,7 +342,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         if (sideSpacerWeight > 0f) row.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, sideSpacerWeight) })
         for (label in labels) {
             val btn = createButton(label = when (label) { "SHIFT" -> getString(R.string.btn_shift); "BACKSPACE" -> getString(R.string.btn_backspace); else -> label }, textSize = prefs.textSizeSp.toFloat(), weight = 1f, action = { when (label) { "SHIFT" -> toggleShift(); "BACKSPACE" -> sendBackspace(); else -> typeChar(label) } })
-            if (label == "BACKSPACE") backspaceButtons.add(btn) else if (label != "SHIFT" && symbolPage == 0) letterButtons.add(btn)
+            if (label == "BACKSPACE") { btn.repeatOnHold = true; backspaceButtons.add(btn) } else if (label != "SHIFT" && symbolPage == 0) letterButtons.add(btn)
             row.addView(btn)
         }
         if (sideSpacerWeight > 0f) row.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, sideSpacerWeight) }); return row
@@ -310,19 +370,102 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         if (prefs.showCommaDot) row.addView(createButton(",", prefs.textSizeSp + 4f, 1f) { commitPlain(","); noteTyped() })
         val btnSpace = createButton(getString(R.string.btn_space), prefs.textSizeSp.toFloat() - 2, if (prefs.showCommaDot) 4.5f else 5.5f) { commitSpaceWithFix() }
         btnSpace.setOnLongClickListener { switchPanel(Panel.VOICE); true }; row.addView(btnSpace)
-        if (prefs.showCommaDot) row.addView(createButton(".", prefs.textSizeSp + 4f, 1f) { commitPlain("."); maybeTranslateTyping(idle = false) })
+        if (prefs.showCommaDot) row.addView(createButton(".", prefs.textSizeSp + 4f, 1f) { completeWordBeforePunctuation(); commitPlain("."); maybeTranslateTyping(idle = false) })
         if (prefs.showEnterBtn) row.addView(createButton(getString(R.string.btn_enter), prefs.textSizeSp + 2f, 1.5f) { performEnter() })
         return row
     }
 
-    private fun commitSpaceWithFix() {
-        val ic = currentInputConnection ?: run { Toast.makeText(this, "Kolom teks tidak aktif", Toast.LENGTH_SHORT).show(); return }
-        if (!prefs.spaceAutoFix || isPasswordField) { ic.commitText(" ", 1); noteTyped(); return }
-        try { val before = ic.getTextBeforeCursor(40, 0)?.toString() ?: ""; val match = Regex("([A-Za-z]+)$").find(before); if (match != null) { val word = match.groupValues[1]; val fixed = AutoCorrect.fixWord(word); if (fixed != null) { ic.deleteSurroundingText(word.length, 0); ic.commitText("$fixed ", 1); rootView?.announceForAccessibility("$word dibetulkan menjadi $fixed"); noteTyped(); return } } } catch (_: Exception) {}
-        ic.commitText(" ", 1); noteTyped()
+    private fun lastWordBeforeCursor(): String? {
+        val ic = currentInputConnection ?: return null
+        val before = try { ic.getTextBeforeCursor(40, 0)?.toString() ?: "" } catch (_: Exception) { return null }
+        return Regex("([A-Za-z]+)$").find(before)?.groupValues?.get(1)
     }
 
-    private fun noteTyped() { lastTypeTime = System.currentTimeMillis(); if (!prefs.translateTyping || isPasswordField) return; mainHandler.removeCallbacks(idleTranslateRunnable); mainHandler.postDelayed(idleTranslateRunnable, 1500) }
+    /**
+     * Sebuah kata selesai diketik (diakhiri spasi/tanda baca/enter).
+     * Di sinilah memori cerdas belajar sendiri:
+     * - vonis koreksi sebelumnya: diterima di sini, kecuali sudah ditandai
+     *   dihapus (lihat sendBackspace) lalu kata asalnya diketik ulang persis
+     *   -> itu penolakan, versi pengguna diperkuat dan koreksinya dipenalti;
+     * - kata versi pengguna yang dibiarkan apa adanya dicatat frekuensinya.
+     */
+    private fun onWordCompleted(word: String) {
+        val w = word.lowercase()
+        val pending = pendingCorrection
+        if (pending != null) {
+            pendingCorrection = null
+            scope.launch(Dispatchers.IO) { WordBank.noteCorrectionAccepted(pending.first, pending.second) }
+        }
+        val deleted = deletedCorrection
+        if (deleted != null) {
+            deletedCorrection = null
+            if (w == deleted.first) {
+                scope.launch(Dispatchers.IO) { WordBank.noteCorrectionRejected(deleted.first, deleted.second) }
+            }
+        }
+        if (w.length >= 2 && !w.any { it.isDigit() }) {
+            scope.launch(Dispatchers.IO) { WordBank.learnWord(w) }
+        }
+    }
+
+    /** Kata terakhir sebelum tanda baca/enter juga dihitung selesai. */
+    private fun completeWordBeforePunctuation() {
+        if (isPasswordField) return
+        lastWordBeforeCursor()?.let { onWordCompleted(it) }
+    }
+
+    private fun commitSpaceWithFix() {
+        val ic = currentInputConnection ?: run { Toast.makeText(this, "Kolom teks tidak aktif", Toast.LENGTH_SHORT).show(); return }
+        val word = if (isPasswordField) null else lastWordBeforeCursor()
+        // Kasus khusus belajar: pengguna menghapus hasil koreksi lalu
+        // mengetik ulang kata asalnya persis -> itu PENOLAKAN. Jangan
+        // koreksi lagi kata yang sama; catat penolakannya dan perkuat
+        // versi pengguna sebagai kata pribadi.
+        val deleted = deletedCorrection
+        if (word != null && deleted != null && word.lowercase() == deleted.first) {
+            deletedCorrection = null
+            ic.commitText(" ", 1)
+            scope.launch(Dispatchers.IO) {
+                WordBank.noteCorrectionRejected(deleted.first, deleted.second)
+                WordBank.learnWord(deleted.first)
+            }
+            noteTyped()
+            if (!isPasswordField) triggerTypingTranslate()
+            return
+        }
+        var corrected = false
+        if (word != null && prefs.spaceAutoFix) {
+            // Urutan: (a) map singkatan persis lebih dulu, (b) koreksi typo
+            // berdasarkan kemiripan ejaan bila map tidak menemukan padanan.
+            val fixed = AutoCorrect.fixWord(word) ?: AutoCorrect.fixTypo(word)
+            if (fixed != null && fixed != word) {
+                try {
+                    // Koreksi lama yang belum divonis dianggap diterima:
+                    // pengguna sudah lanjut menyelesaikan kata lain.
+                    pendingCorrection?.let { p ->
+                        pendingCorrection = null
+                        scope.launch(Dispatchers.IO) { WordBank.noteCorrectionAccepted(p.first, p.second) }
+                    }
+                    ic.deleteSurroundingText(word.length, 0)
+                    ic.commitText("$fixed ", 1)
+                    rootView?.announceForAccessibility("$word dibetulkan menjadi $fixed")
+                    pendingCorrection = word.lowercase() to fixed.lowercase()
+                    deletedCorrection = null
+                    corrected = true
+                } catch (_: Exception) {}
+            }
+        }
+        if (!corrected) {
+            ic.commitText(" ", 1)
+            if (word != null) onWordCompleted(word)
+        }
+        noteTyped()
+        // PERBAIKAN: spasi adalah pemicu nyata terjemahan ketikan — tidak
+        // lagi hanya menunggu timer diam 1,5 detik.
+        if (!isPasswordField) triggerTypingTranslate()
+    }
+
+    private fun noteTyped() { lastTypeTime = System.currentTimeMillis(); translateGeneration++; if (!prefs.translateTyping || isPasswordField) return; mainHandler.removeCallbacks(idleTranslateRunnable); mainHandler.postDelayed(idleTranslateRunnable, 1500) }
     private fun typingAllowed(): Boolean = prefs.translateTyping && !isPasswordField && !isTranslatingTyping && prefs.sourceLang != prefs.targetLang && currentInputConnection != null
 
     private fun pendingSegment(): Pair<String, Int>? {
@@ -331,16 +474,26 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         if (segment.isBlank() || segment.count { it.isLetter() } < 2) return null; return segment to segment.length
     }
 
-    private fun maybeTranslateTyping(idle: Boolean) {
+    /** Pemicu terjemahan ketikan dari tombol spasi. */
+    private fun triggerTypingTranslate() {
+        if (!typingAllowed()) return
+        maybeTranslateTyping(idle = false, fromSpace = true, explicit = true)
+    }
+
+    private fun maybeTranslateTyping(idle: Boolean, fromSpace: Boolean = false, explicit: Boolean = false) {
         if (!typingAllowed()) return; val (segment, len) = pendingSegment() ?: return; val trimmed = segment.trim()
         val endsSentence = trimmed.lastOrNull() in listOf('.', '!', '?'); val wordCount = trimmed.split(Regex("\\s+")).count { it.isNotBlank() }
-        val should = when { endsSentence -> true; idle && wordCount >= 2 -> true; idle && trimmed.length >= 6 -> true; else -> false }; if (!should) return
+        // Spasi kini memicu terjemahan untuk segmen berjalan (>= 2 kata),
+        // tidak menunggu jeda 1,5 detik seperti sebelumnya.
+        val should = when { endsSentence -> true; fromSpace && wordCount >= 2 -> true; idle && wordCount >= 2 -> true; idle && trimmed.length >= 6 -> true; else -> false }; if (!should) return
         isTranslatingTyping = true; mainHandler.removeCallbacks(idleTranslateRunnable); rootView?.announceForAccessibility("Menerjemahkan ketikan")
-        scope.launch { try { val result = TranslationManager.translate(trimmed, prefs.sourceLang, prefs.targetLang); val ic = currentInputConnection; val nowBefore = try { ic?.getTextBeforeCursor(len, 0)?.toString() ?: "" } catch (_: Exception) { "" }; if (ic != null && result != null && result.isNotBlank() && nowBefore == segment) { val trailing = if (segment.last().isWhitespace()) " " else ""; ic.deleteSurroundingText(len, 0); ic.commitText(result.trim() + trailing, 1); rootView?.announceForAccessibility("Ketikan diterjemahkan: ${result.trim()}") } } catch (_: Exception) {} finally { isTranslatingTyping = false } }
+        val gen = ++translateGeneration
+        scope.launch { try { val result = TranslationManager.translate(trimmed, prefs.sourceLang, prefs.targetLang); if (gen != translateGeneration) return@launch; val ic = currentInputConnection; val nowBefore = try { ic?.getTextBeforeCursor(len, 0)?.toString() ?: "" } catch (_: Exception) { "" }; if (ic != null && nowBefore == segment) { if (result != null && result.isNotBlank()) { val trailing = if (segment.last().isWhitespace()) " " else ""; ic.deleteSurroundingText(len, 0); ic.commitText(result.trim() + trailing, 1); rootView?.announceForAccessibility("Ketikan diterjemahkan: ${result.trim()}") } else if (explicit) { rootView?.announceForAccessibility("Terjemahan gagal, periksa koneksi internet") } } } catch (_: Exception) {} finally { isTranslatingTyping = false } }
     }
 
     private fun performEnter() {
         val ic = currentInputConnection ?: run { Toast.makeText(this, "Kolom teks tidak aktif", Toast.LENGTH_SHORT).show(); return }
+        completeWordBeforePunctuation()
         if (typingAllowed()) { val pending = pendingSegment(); if (pending != null) { val (segment, len) = pending; isTranslatingTyping = true; scope.launch { val result = try { TranslationManager.translate(segment.trim(), prefs.sourceLang, prefs.targetLang) } catch (_: Exception) { null }; val conn = currentInputConnection; val nowBefore = try { conn?.getTextBeforeCursor(len, 0)?.toString() ?: "" } catch (_: Exception) { "" }; if (conn != null && result != null && result.isNotBlank() && nowBefore == segment) { conn.deleteSurroundingText(len, 0); conn.commitText(result.trim(), 1) }; isTranslatingTyping = false; doEnter() }; return } }
         doEnter()
     }
@@ -445,6 +598,13 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
 
     private fun sendBackspace() {
         val ic = currentInputConnection ?: return; mainHandler.removeCallbacks(idleTranslateRunnable)
+        // Bila pengguna langsung menghapus hasil koreksi terakhir, tandai:
+        // bila ia lalu mengetik ulang kata asalnya persis, itu penolakan
+        // (ditangani di onWordCompleted). Sekali hapus = vonis selesai.
+        pendingCorrection?.let { p ->
+            pendingCorrection = null
+            deletedCorrection = p
+        }
         val selected = ic.getSelectedText(0); if (!selected.isNullOrEmpty()) { ic.commitText("", 1); return }
         when (prefs.deleteMode) {
             "word" -> { val before = ic.getTextBeforeCursor(200, 0)?.toString() ?: ""; if (before.isEmpty()) { ic.deleteSurroundingText(1, 0); return }; var i = before.length; while (i > 0 && before[i - 1].isWhitespace()) i--; while (i > 0 && !before[i - 1].isWhitespace() && before[i - 1] !in ".,!?;:()[]{}\"'") i--; ic.deleteSurroundingText((before.length - i).coerceAtLeast(1), 0) }
