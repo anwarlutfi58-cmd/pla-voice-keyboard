@@ -14,9 +14,14 @@ import com.pla.voice.R
  * Berbeda dari tema ronde 6 (satu warna rata untuk semua tombol): bila
  * fitur ini diaktifkan dari saklar "Warna Setiap Tombol", SETIAP tombol
  * mendapat warnanya sendiri dari palet di bawah, dibagi menurut corak
- * yang dipilih pengguna. Palet sengaja hanya berisi warna yang namanya
- * jelas dalam bahasa Indonesia sederhana, karena nama warna itu juga
- * disebut dalam deskripsi TalkBack tiap tombol ("a, warna merah").
+ * yang dipilih pengguna, sehingga tiap tombol bisa dikenali dari
+ * warnanya ("oh, ini tombol yang merah").
+ *
+ * Fitur ini MURNI VISUAL: nama warna dalam palet hanya dokumentasi
+ * pembagian warna di kode. Atas permintaan eksplisit Lutfi, nama warna
+ * TIDAK ditambahkan ke deskripsi TalkBack tombol — penyebutan warna
+ * per tombol akan memperlambat dan menyusahkannya yang suka mengetik
+ * cepat. Deskripsi aksesibilitas tombol tidak berubah sama sekali.
  */
 data class KeyColorEntry(
     /** Nama warna bahasa Indonesia sederhana, mis. "Merah". */

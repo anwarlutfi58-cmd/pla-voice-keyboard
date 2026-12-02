@@ -447,12 +447,11 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
      * (tombol mode, koma, spasi, titik, enter mengikuti coraknya juga).
      *
      * Setiap tombol: latar diganti warna paletnya (tint tema dibersihkan
-     * agar warnanya persis), warna teks menyesuaikan kontras, dan nama
-     * warnanya ditambahkan ke deskripsi TalkBack ("a, warna merah"),
-     * supaya pengguna pembaca layar pun tahu warna tiap tombol. Label
-     * dasar tombol dibaca dari tag (diisi createButton) karena deskripsi
-     * tombol hapus sudah diganti refreshBackspaceDescription menjadi
-     * kalimat lengkap — kalimat itulah yang diberi akhiran warna.
+     * agar warnanya persis) dan warna teks menyesuaikan kontras. Fitur
+     * ini MURNI VISUAL: deskripsi aksesibilitas (contentDescription)
+     * tombol TIDAK diubah sama sekali — Lutfi secara eksplisit meminta
+     * nama warna tidak disebutkan, karena penyebutan per tombol akan
+     * memperlambat dan menyusahkannya yang suka mengetik cepat.
      */
     private fun applyPerKeyColors() {
         if (!prefs.perKeyColors) return
@@ -472,10 +471,8 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
                 btn.backgroundTintList = null
                 btn.setBackgroundColor(colorInt)
                 btn.setTextColor(com.pla.voice.data.KeyColors.readableTextColor(colorInt))
-                val base = btn.contentDescription?.toString()?.takeIf { it.isNotBlank() } ?: btn.text?.toString() ?: ""
-                if (base.isNotBlank()) {
-                    btn.contentDescription = getString(R.string.cd_with_color, base, entry.name.lowercase())
-                }
+                // contentDescription SENGAJA tidak disentuh sama sekali
+                // (koreksi Lutfi: nama warna tidak boleh disebutkan).
                 colIndex++
                 globalIndex++
                 rowHasButton = true
@@ -756,11 +753,11 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         // Tema warna aktif menimpa warna tombol + teks; tema bawaan
         // memakai pemilih Warna Tombol seperti sebelumnya.
         val theme = activeTheme()
-        return TwoFingerButton(this).apply { text = label; this.textSize = textSize; isAllCaps = false; setTextColor(ContextCompat.getColor(this@VoiceImeService, theme?.textRes ?: R.color.text_primary)); backgroundTintList = ContextCompat.getColorStateList(this@VoiceImeService, theme?.keyRes ?: prefs.keyColorResId); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, weight).apply { setMargins(dp(2), 0, dp(2), 0) }; contentDescription = label; tag = label; setupButtonProperties(this); onActionClick = { action() } }
+        return TwoFingerButton(this).apply { text = label; this.textSize = textSize; isAllCaps = false; setTextColor(ContextCompat.getColor(this@VoiceImeService, theme?.textRes ?: R.color.text_primary)); backgroundTintList = ContextCompat.getColorStateList(this@VoiceImeService, theme?.keyRes ?: prefs.keyColorResId); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, weight).apply { setMargins(dp(2), 0, dp(2), 0) }; contentDescription = label; setupButtonProperties(this); onActionClick = { action() } }
     }
 
     private fun toggleShift() { shiftOn = !shiftOn; prefs.uppercase = shiftOn; refreshLetterLabels(); rootView?.announceForAccessibility(if (shiftOn) "Huruf besar" else "Huruf kecil") }
-    private fun refreshLetterLabels() { letterButtons.forEach { b -> val base = (b.tag as? String) ?: b.contentDescription.toString(); b.text = if (shiftOn) base.uppercase() else base } }
+    private fun refreshLetterLabels() { letterButtons.forEach { b -> val base = b.contentDescription.toString(); b.text = if (shiftOn) base.uppercase() else base } }
     private fun refreshBackspaceDescription() { val desc = when (prefs.deleteMode) { "word" -> getString(R.string.cd_backspace_word); "paragraph" -> getString(R.string.cd_backspace_paragraph); else -> getString(R.string.cd_backspace_char) }; backspaceButtons.forEach { it.contentDescription = desc } }
     private fun applyVisibilitySettings() { tabBar?.visibility = if (prefs.showTabBar) View.VISIBLE else View.GONE; tabVoice?.visibility = if (prefs.hideMicTab) View.GONE else View.VISIBLE; tabEmoji?.visibility = if (prefs.hideEmojiTab) View.GONE else View.VISIBLE }
 
