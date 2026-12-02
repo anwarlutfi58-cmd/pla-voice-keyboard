@@ -260,6 +260,19 @@ class MainActivity : AppCompatActivity() {
             override fun onNothingSelected(p0: AdapterView<*>?) {}
         }
 
+        // RONDE 7: warna PER TOMBOL — saklar pengaktif (bawaan mati,
+        // tampilan tidak berubah bagi yang tidak mengaktifkan) dan
+        // pemilih corak pembagian warnanya. Keduanya memicu pembangunan
+        // ulang keyboard lewat siaran yang sama seperti pengaturan lain.
+        b.swPerKeyColors.isChecked = prefs.perKeyColors
+        b.swPerKeyColors.setOnCheckedChangeListener { _, v -> prefs.perKeyColors = v; sendRefreshBroadcast() }
+        b.spPerKeyPattern.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, com.pla.voice.data.KeyColors.patternLabels)
+        b.spPerKeyPattern.setSelection(com.pla.voice.data.KeyColors.patternIds.indexOf(prefs.perKeyPattern).coerceAtLeast(0))
+        b.spPerKeyPattern.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p2: Long) { prefs.perKeyPattern = com.pla.voice.data.KeyColors.patternIds[pos]; sendRefreshBroadcast() }
+            override fun onNothingSelected(p0: AdapterView<*>?) {}
+        }
+
         b.btnHeightSmall.setOnClickListener { prefs.heightPreset = "small"; refreshHeightButtons(); sendRefreshBroadcast() }
         b.btnHeightMedium.setOnClickListener { prefs.heightPreset = "medium"; refreshHeightButtons(); sendRefreshBroadcast() }
         b.btnHeightLarge.setOnClickListener { prefs.heightPreset = "large"; refreshHeightButtons(); sendRefreshBroadcast() }

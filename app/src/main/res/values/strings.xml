@@ -55,6 +55,10 @@
     <string name="settings_key_theme">Tema Warna Keyboard</string>
     <string name="cd_key_theme">Pilih tema warna keyboard: mengatur warna latar panel, warna tombol, dan warna teks tombol sekaligus</string>
     <string name="settings_theme_color">Warna Tombol Keyboard</string>
+    <string name="settings_per_key_colors">Warna Setiap Tombol</string>
+    <string name="settings_per_key_pattern">Corak Warna Tombol</string>
+    <string name="cd_per_key_pattern">Pilih corak pembagian warna untuk setiap tombol keyboard</string>
+    <string name="cd_with_color">%1$s, warna %2$s</string>
     <string name="settings_height">Tinggi Keyboard</string>
     <string name="settings_text_size">Ukuran Huruf</string>
     <string name="settings_show_number">Tampilkan Baris Angka</string>

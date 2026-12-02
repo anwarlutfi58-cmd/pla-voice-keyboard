@@ -77,6 +77,10 @@
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_theme_color" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
                     <Spinner android:id="@+id/spKeyColor" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary" android:layout_marginBottom="8dp"/>
 
+                    <Switch android:id="@+id/swPerKeyColors" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_per_key_colors" android:textColor="@color/text_primary"/>
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_per_key_pattern" android:textColor="@color/text_secondary" android:layout_marginTop="4dp"/>
+                    <Spinner android:id="@+id/spPerKeyPattern" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary" android:layout_marginBottom="8dp" android:contentDescription="@string/cd_per_key_pattern"/>
+
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_height" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginBottom="8dp">
                         <Button android:id="@+id/btnHeightSmall" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:layout_marginEnd="4dp" android:backgroundTint="@color/bg_key" android:text="Kecil" android:textColor="@color/text_primary"/>

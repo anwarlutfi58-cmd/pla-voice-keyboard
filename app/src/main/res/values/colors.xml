@@ -53,4 +53,16 @@
     <color name="theme_abu_terang_panel">#E8E8E8</color>
     <color name="theme_abu_terang_key">#BDBDBD</color>
     <color name="theme_abu_terang_text">#212121</color>
+
+    <!-- Warna per tombol (ronde 7): palet bernama jelas untuk fitur Warna Setiap Tombol -->
+    <color name="key_merah">#E53935</color>
+    <color name="key_oranye">#FB8C00</color>
+    <color name="key_kuning">#FDD835</color>
+    <color name="key_hijau">#43A047</color>
+    <color name="key_toska">#00ACC1</color>
+    <color name="key_biru">#1E88E5</color>
+    <color name="key_ungu">#8E24AA</color>
+    <color name="key_merah_muda">#F48FB1</color>
+    <color name="key_cokelat">#6D4C41</color>
+    <color name="key_abu">#757575</color>
 </resources>

@@ -23,6 +23,16 @@ class Prefs(context: Context) {
         get() = sp.getString("key_theme", "bawaan") ?: "bawaan"
         set(v) = sp.edit().putString("key_theme", v).apply()
 
+    /** Warna per tombol (ronde 7). Bawaan MATI: tampilan keyboard persis seperti sebelumnya. */
+    var perKeyColors: Boolean
+        get() = sp.getBoolean("per_key_colors", false)
+        set(v) = sp.edit().putBoolean("per_key_colors", v).apply()
+
+    /** Corak warna per tombol terpilih (ronde 7): pelangi / selang_seling / per_baris / acak_tetap. */
+    var perKeyPattern: String
+        get() = sp.getString("per_key_pattern", "pelangi") ?: "pelangi"
+        set(v) = sp.edit().putString("per_key_pattern", v).apply()
+
     var heightPreset: String
         get() {
             val saved = sp.getString("height_preset", null)

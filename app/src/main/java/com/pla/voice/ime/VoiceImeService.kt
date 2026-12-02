@@ -430,7 +430,58 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             2 -> { for (r in SymbolPages.page2) container.addView(createKeyRow(r)); container.addView(createSymbolShiftRow()) }
             else -> { for (r in SymbolPages.page3) container.addView(createKeyRow(r)); container.addView(createSymbolShiftRow()) }
         }
-        container.addView(createBottomRow()); refreshLetterLabels(); refreshBackspaceDescription()
+        container.addView(createBottomRow()); refreshLetterLabels(); refreshBackspaceDescription(); applyPerKeyColors()
+    }
+
+    /**
+     * RONDE 7: warna PER TOMBOL (perintah Lutfi). Hanya berjalan bila
+     * saklar "Warna Setiap Tombol" aktif; bila mati, fungsi ini tidak
+     * melakukan apa pun dan tombol mempertahankan warna tema/pemilih
+     * Warna Tombol persis seperti sebelumnya.
+     *
+     * Diterapkan SATU KALI di akhir pembangunan panel (buildQwerty) —
+     * warna dihitung dari posisi tombol, bukan per ketukan, jadi jalur
+     * ketukan anti-delay ronde 6 tidak bertambah pekerjaan apa pun.
+     * Mencakup semua panel yang dibangun buildQwerty: baris angka,
+     * huruf, semua halaman simbol, baris geser simbol, dan baris bawah
+     * (tombol mode, koma, spasi, titik, enter mengikuti coraknya juga).
+     *
+     * Setiap tombol: latar diganti warna paletnya (tint tema dibersihkan
+     * agar warnanya persis), warna teks menyesuaikan kontras, dan nama
+     * warnanya ditambahkan ke deskripsi TalkBack ("a, warna merah"),
+     * supaya pengguna pembaca layar pun tahu warna tiap tombol. Label
+     * dasar tombol dibaca dari tag (diisi createButton) karena deskripsi
+     * tombol hapus sudah diganti refreshBackspaceDescription menjadi
+     * kalimat lengkap — kalimat itulah yang diberi akhiran warna.
+     */
+    private fun applyPerKeyColors() {
+        if (!prefs.perKeyColors) return
+        val container = qwertyContainer ?: return
+        val pattern = prefs.perKeyPattern
+        var rowIndex = 0
+        var globalIndex = 0
+        for (r in 0 until container.childCount) {
+            val row = container.getChildAt(r) as? ViewGroup ?: continue
+            if (row.visibility != View.VISIBLE) continue
+            var colIndex = 0
+            var rowHasButton = false
+            for (c in 0 until row.childCount) {
+                val btn = row.getChildAt(c) as? TwoFingerButton ?: continue
+                val entry = com.pla.voice.data.KeyColors.entryFor(pattern, rowIndex, colIndex, globalIndex)
+                val colorInt = ContextCompat.getColor(this, entry.res)
+                btn.backgroundTintList = null
+                btn.setBackgroundColor(colorInt)
+                btn.setTextColor(com.pla.voice.data.KeyColors.readableTextColor(colorInt))
+                val base = btn.contentDescription?.toString()?.takeIf { it.isNotBlank() } ?: btn.text?.toString() ?: ""
+                if (base.isNotBlank()) {
+                    btn.contentDescription = getString(R.string.cd_with_color, base, entry.name.lowercase())
+                }
+                colIndex++
+                globalIndex++
+                rowHasButton = true
+            }
+            if (rowHasButton) rowIndex++
+        }
     }
 
     private fun createSymbolShiftRow(): GestureContainer {
@@ -705,11 +756,11 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         // Tema warna aktif menimpa warna tombol + teks; tema bawaan
         // memakai pemilih Warna Tombol seperti sebelumnya.
         val theme = activeTheme()
-        return TwoFingerButton(this).apply { text = label; this.textSize = textSize; isAllCaps = false; setTextColor(ContextCompat.getColor(this@VoiceImeService, theme?.textRes ?: R.color.text_primary)); backgroundTintList = ContextCompat.getColorStateList(this@VoiceImeService, theme?.keyRes ?: prefs.keyColorResId); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, weight).apply { setMargins(dp(2), 0, dp(2), 0) }; contentDescription = label; setupButtonProperties(this); onActionClick = { action() } }
+        return TwoFingerButton(this).apply { text = label; this.textSize = textSize; isAllCaps = false; setTextColor(ContextCompat.getColor(this@VoiceImeService, theme?.textRes ?: R.color.text_primary)); backgroundTintList = ContextCompat.getColorStateList(this@VoiceImeService, theme?.keyRes ?: prefs.keyColorResId); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, weight).apply { setMargins(dp(2), 0, dp(2), 0) }; contentDescription = label; tag = label; setupButtonProperties(this); onActionClick = { action() } }
     }
 
     private fun toggleShift() { shiftOn = !shiftOn; prefs.uppercase = shiftOn; refreshLetterLabels(); rootView?.announceForAccessibility(if (shiftOn) "Huruf besar" else "Huruf kecil") }
-    private fun refreshLetterLabels() { letterButtons.forEach { b -> val base = b.contentDescription.toString(); b.text = if (shiftOn) base.uppercase() else base } }
+    private fun refreshLetterLabels() { letterButtons.forEach { b -> val base = (b.tag as? String) ?: b.contentDescription.toString(); b.text = if (shiftOn) base.uppercase() else base } }
     private fun refreshBackspaceDescription() { val desc = when (prefs.deleteMode) { "word" -> getString(R.string.cd_backspace_word); "paragraph" -> getString(R.string.cd_backspace_paragraph); else -> getString(R.string.cd_backspace_char) }; backspaceButtons.forEach { it.contentDescription = desc } }
     private fun applyVisibilitySettings() { tabBar?.visibility = if (prefs.showTabBar) View.VISIBLE else View.GONE; tabVoice?.visibility = if (prefs.hideMicTab) View.GONE else View.VISIBLE; tabEmoji?.visibility = if (prefs.hideEmojiTab) View.GONE else View.VISIBLE }
 
