@@ -105,6 +105,22 @@
     <string name="delete_mode_char">Per karakter</string>
     <string name="delete_mode_word">Per kata</string>
     <string name="delete_mode_paragraph">Per paragraf</string>
+    <string name="delete_mode_all">Semua</string>
+
+    <!-- RONDE 12: cakupan hapus + tombol hapus di panel suara -->
+    <string name="voice_delete_scope_label">Cakupan Hapus</string>
+    <string name="del_scope_char">Karakter</string>
+    <string name="del_scope_word">Kata</string>
+    <string name="del_scope_paragraph">Paragraf</string>
+    <string name="del_scope_all">Semua</string>
+    <string name="cd_del_scope">Cakupan hapus: %1$s</string>
+    <string name="cd_del_scope_selected">Cakupan hapus: %1$s, terpilih</string>
+    <string name="btn_voice_delete">Hapus</string>
+    <string name="cd_voice_delete_char">Hapus per karakter</string>
+    <string name="cd_voice_delete_word">Hapus per kata</string>
+    <string name="cd_voice_delete_paragraph">Hapus per paragraf</string>
+    <string name="cd_voice_delete_all">Hapus semua teks hasil ucapan sesi ini</string>
+    <string name="status_deleted_all">Semua teks hasil ucapan dihapus</string>
     <string name="settings_touch_sensitivity">Sensitivitas Sentuhan Tombol</string>
     <string name="touch_sens_slow">Biasa (ketuk penuh)</string>
     <string name="touch_sens_normal">Cepat (langsung saat disentuh)</string>

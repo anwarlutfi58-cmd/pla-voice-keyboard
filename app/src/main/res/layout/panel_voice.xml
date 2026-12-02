@@ -37,4 +37,76 @@
         android:text="@string/settings_translate"
         android:textColor="@color/text_primary"
         android:textSize="14sp"/>
+
+    <!-- RONDE 12: cakupan hapus bisa diganti langsung di panel suara,
+         memakai preferensi yang sama dengan "Aksi Tombol Hapus (⌫)"
+         di pengaturan Aksesibilitas (satu sumber kebenaran). -->
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:contentDescription="@string/voice_delete_scope_label"
+        android:text="@string/voice_delete_scope_label"
+        android:textColor="@color/text_primary"
+        android:textSize="13sp"/>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="4dp"
+        android:orientation="horizontal">
+
+        <com.pla.voice.ime.TwoFingerButton
+            android:id="@+id/btnDelScopeChar"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:backgroundTint="@color/bg_key_alt"
+            android:text="@string/del_scope_char"
+            android:textColor="@color/text_primary"
+            android:textSize="13sp"/>
+
+        <com.pla.voice.ime.TwoFingerButton
+            android:id="@+id/btnDelScopeWord"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:backgroundTint="@color/bg_key_alt"
+            android:text="@string/del_scope_word"
+            android:textColor="@color/text_primary"
+            android:textSize="13sp"/>
+
+        <com.pla.voice.ime.TwoFingerButton
+            android:id="@+id/btnDelScopePara"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:backgroundTint="@color/bg_key_alt"
+            android:text="@string/del_scope_paragraph"
+            android:textColor="@color/text_primary"
+            android:textSize="13sp"/>
+
+        <com.pla.voice.ime.TwoFingerButton
+            android:id="@+id/btnDelScopeAll"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:backgroundTint="@color/bg_key_alt"
+            android:text="@string/del_scope_all"
+            android:textColor="@color/text_primary"
+            android:textSize="13sp"/>
+    </LinearLayout>
+
+    <com.pla.voice.ime.TwoFingerButton
+        android:id="@+id/btnVoiceDelete"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="6dp"
+        android:backgroundTint="@color/bg_key_alt"
+        android:text="@string/btn_voice_delete"
+        android:textColor="@color/text_primary"
+        android:textSize="15sp"/>
 </LinearLayout>

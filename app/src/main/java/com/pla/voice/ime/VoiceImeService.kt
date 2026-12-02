@@ -24,6 +24,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -77,6 +78,16 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private var tvStatus: TextView? = null
     private var btnMic: TwoFingerButton? = null
     private var btnVoiceTranslate: TwoFingerButton? = null
+    // RONDE 12: pemilih cakupan hapus + tombol hapus di panel suara.
+    private var btnDelScopeChar: TwoFingerButton? = null
+    private var btnDelScopeWord: TwoFingerButton? = null
+    private var btnDelScopePara: TwoFingerButton? = null
+    private var btnDelScopeAll: TwoFingerButton? = null
+    private var btnVoiceDelete: TwoFingerButton? = null
+    // Teks yang dihasilkan sesi ucapan pada sesi masukan ini, diakumulasi
+    // dari setiap commitAndSave. Dipakai cakupan hapus "Semua" di panel
+    // suara untuk menghapus tepat teks sesi ini (bukan teks lain).
+    private val voiceSessionText = StringBuilder()
     private var qwertyContainer: LinearLayout? = null
     private var numberRow: LinearLayout? = null
     private val letterButtons = mutableListOf<TwoFingerButton>()
@@ -207,6 +218,9 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         propButtons.forEach { setupButtonProperties(it) }
         shiftOn = prefs.uppercase
         currentWord.setLength(0)
+        // RONDE 12: konteks "hapus semua" hanya berlaku untuk teks yang
+        // dihasilkan sesi ucapan pada sesi masukan ini.
+        voiceSessionText.setLength(0)
         currentPackage = attribute?.packageName
         val variation = (attribute?.inputType ?: 0) and InputType.TYPE_MASK_VARIATION
         isPasswordField = variation == InputType.TYPE_TEXT_VARIATION_PASSWORD || variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD || variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD || variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
@@ -258,6 +272,9 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         tabVoice = root.findViewById(R.id.tabVoice); tabSuggest = root.findViewById(R.id.tabSuggest)
         tabSettings = root.findViewById(R.id.tabSettings); tvStatus = root.findViewById(R.id.tvStatus)
         btnMic = root.findViewById(R.id.btnMic); btnVoiceTranslate = root.findViewById(R.id.btnVoiceTranslate)
+        btnDelScopeChar = root.findViewById(R.id.btnDelScopeChar); btnDelScopeWord = root.findViewById(R.id.btnDelScopeWord)
+        btnDelScopePara = root.findViewById(R.id.btnDelScopePara); btnDelScopeAll = root.findViewById(R.id.btnDelScopeAll)
+        btnVoiceDelete = root.findViewById(R.id.btnVoiceDelete)
         qwertyContainer = root.findViewById(R.id.qwertyContainer); emojiContainer = root.findViewById(R.id.emojiContainer)
         emojiCategoryRow = root.findViewById(R.id.emojiCategoryRow); emojiScroll = root.findViewById(R.id.emojiScroll)
         suggestContainer = root.findViewById(R.id.suggestContainer); tvSuggestInfo = root.findViewById(R.id.tvSuggestInfo)
@@ -475,6 +492,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         panelSettings?.apply { visibility = if (panel == Panel.SETTINGS) View.VISIBLE else View.GONE; importantForAccessibility = if (panel == Panel.SETTINGS) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
         highlightTab(tabQwerty, panel == Panel.QWERTY); highlightTab(tabEmoji, panel == Panel.EMOJI)
         highlightTab(tabVoice, panel == Panel.VOICE); highlightTab(tabSuggest, panel == Panel.SUGGEST); highlightTab(tabSettings, panel == Panel.SETTINGS)
+        if (panel == Panel.VOICE) refreshDeleteScopeUi()
         if (announce) { rootView?.announceForAccessibility(when (panel) { Panel.QWERTY -> "Panel huruf"; Panel.EMOJI -> "Panel emoji"; Panel.VOICE -> "Panel suara"; Panel.SUGGEST -> "Panel saran kata"; Panel.SETTINGS -> "Panel pengaturan" }) }
     }
 
@@ -1010,6 +1028,93 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private fun setupVoicePanel() {
         btnMic?.apply { setupButtonProperties(this); onActionClick = { if (isPasswordField) setStatus(getString(R.string.status_password)) else if (isRecording) stopListeningManually() else startRecording() } }
         btnVoiceTranslate?.apply { setupButtonProperties(this); onActionClick = { prefs.translate = !prefs.translate; refreshVoiceTranslateBtn() } }; refreshVoiceTranslateBtn()
+        // RONDE 12: cakupan hapus diganti di panel ini juga. Nilainya
+        // ditulis ke prefs.deleteMode — preferensi yang sama dengan
+        // pemilih "Aksi Tombol Hapus (⌫)" di pengaturan Aksesibilitas,
+        // jadi tidak ada dua pengaturan yang bertengkar.
+        btnDelScopeChar?.apply { setupButtonProperties(this); onActionClick = { setDeleteScope("char") } }
+        btnDelScopeWord?.apply { setupButtonProperties(this); onActionClick = { setDeleteScope("word") } }
+        btnDelScopePara?.apply { setupButtonProperties(this); onActionClick = { setDeleteScope("paragraph") } }
+        btnDelScopeAll?.apply { setupButtonProperties(this); onActionClick = { setDeleteScope("all") } }
+        btnVoiceDelete?.apply { setupButtonProperties(this); onActionClick = { sendVoiceDelete() } }
+        refreshDeleteScopeUi()
+    }
+
+    private fun setDeleteScope(scope: String) {
+        prefs.deleteMode = scope
+        refreshDeleteScopeUi()
+        refreshBackspaceDescription()
+    }
+
+    /** Tandai cakupan terpilih di panel suara (✔ + deskripsi "terpilih")
+     *  dan sesuaikan deskripsi tombol Hapus dengan cakupannya. */
+    private fun refreshDeleteScopeUi() {
+        val scope = prefs.deleteMode
+        fun mark(btn: TwoFingerButton?, label: String, active: Boolean) {
+            btn?.text = label + if (active) " ✔" else ""
+            btn?.contentDescription = getString(if (active) R.string.cd_del_scope_selected else R.string.cd_del_scope, label)
+        }
+        mark(btnDelScopeChar, getString(R.string.del_scope_char), scope == "char")
+        mark(btnDelScopeWord, getString(R.string.del_scope_word), scope == "word")
+        mark(btnDelScopePara, getString(R.string.del_scope_paragraph), scope == "paragraph")
+        mark(btnDelScopeAll, getString(R.string.del_scope_all), scope == "all")
+        btnVoiceDelete?.contentDescription = getString(when (scope) {
+            "word" -> R.string.cd_voice_delete_word
+            "paragraph" -> R.string.cd_voice_delete_paragraph
+            "all" -> R.string.cd_voice_delete_all
+            else -> R.string.cd_voice_delete_char
+        })
+    }
+
+    /**
+     * RONDE 12: tombol Hapus di panel suara. Menghapus teks di editor
+     * sesuai cakupan terpilih (prefs.deleteMode — sumber kebenaran yang
+     * sama dengan pengaturan):
+     * - "char": 1 karakter terakhir.
+     * - "word": kata terakhir beserta spasi pengiringnya.
+     * - "paragraph": paragraf terakhir (sampai baris baru sebelumnya).
+     * - "all": tepat teks yang dihasilkan sesi ucapan pada sesi masukan
+     *   ini (terverifikasi masih menempel di depan kursor); bila konteks
+     *   sesi itu tidak ditemukan (teks sudah disunting di antaranya),
+     *   jatuh ke semua teks sebelum kursor di kolom ini — sesuai nama
+     *   tombolnya, dan hanya terjadi atas pilihan sadar pengguna.
+     * Semua penghapusan dibungkus batch edit; tidak ada pekerjaan berat.
+     */
+    private fun sendVoiceDelete() {
+        val ic = currentInputConnection ?: return
+        mainHandler.removeCallbacks(idleTranslateRunnable)
+        typeGen++
+        val selected = ic.getSelectedText(0)
+        if (!selected.isNullOrEmpty()) { ic.beginBatchEdit(); ic.commitText("", 1); ic.endBatchEdit(); return }
+        when (prefs.deleteMode) {
+            "all" -> {
+                ic.beginBatchEdit()
+                val session = voiceSessionText.toString()
+                val before = ic.getTextBeforeCursor(10000, 0)?.toString() ?: ""
+                val n = when {
+                    session.isNotEmpty() && before.endsWith(session) -> session.length
+                    else -> before.length
+                }
+                if (n > 0) ic.deleteSurroundingText(n, 0)
+                ic.endBatchEdit()
+                voiceSessionText.setLength(0)
+                currentWord.setLength(0)
+                setStatus(getString(R.string.status_deleted_all))
+            }
+            else -> { ic.beginBatchEdit(); deleteBeforeCursorByScope(ic, prefs.deleteMode); ic.endBatchEdit() }
+        }
+    }
+
+    /** Inti penghapusan sebelum kursor per cakupan (dipakai tombol ⌫
+     *  dan tombol Hapus panel suara). Cakupan selain "word"/"paragraph"
+     *  — termasuk "all" — jatuh ke 1 karakter: tombol ⌫ yang menahan-
+     *  ulang tidak pernah boleh menghapus semua teks. */
+    private fun deleteBeforeCursorByScope(ic: InputConnection, scope: String) {
+        when (scope) {
+            "word" -> { val before = ic.getTextBeforeCursor(200, 0)?.toString() ?: ""; if (before.isEmpty()) { ic.deleteSurroundingText(1, 0); return }; var i = before.length; while (i > 0 && before[i - 1].isWhitespace()) i--; while (i > 0 && !before[i - 1].isWhitespace() && before[i - 1] !in ".,!?;:()[]{}\"'") i--; ic.deleteSurroundingText((before.length - i).coerceAtLeast(1), 0) }
+            "paragraph" -> { val before = ic.getTextBeforeCursor(2000, 0)?.toString() ?: ""; if (before.isEmpty()) { ic.deleteSurroundingText(1, 0); return }; val body = before.trimEnd('\n'); val lastNewline = body.lastIndexOf('\n'); ic.deleteSurroundingText((body.length - (lastNewline + 1)).coerceAtLeast(1), 0) }
+            else -> ic.deleteSurroundingText(1, 0)
+        }
     }
 
     private fun refreshVoiceTranslateBtn() { btnVoiceTranslate?.text = getString(R.string.settings_translate) + if (prefs.translate) " ✔" else " ✘"; btnVoiceTranslate?.contentDescription = getString(R.string.settings_translate) + if (prefs.translate) " aktif" else " mati" }
@@ -1056,7 +1161,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
 
     private fun commitAndSave(raw: String, finalText: String, isQuestion: Boolean, translated: Boolean, targetLang: String?) {
         val ic = currentInputConnection ?: run { Toast.makeText(this, "Kolom teks tidak aktif", Toast.LENGTH_SHORT).show(); setStatus(getString(R.string.status_error, "kolom input tidak aktif")); return }
-        ic.commitText(finalText, 1); currentWord.setLength(0); typeGen++; setStatus("✔ $finalText")
+        ic.commitText(finalText, 1); currentWord.setLength(0); typeGen++; voiceSessionText.append(finalText); setStatus("✔ $finalText")
         scope.launch(Dispatchers.IO) { try { repo.save(VoiceEntry(timestamp = System.currentTimeMillis(), rawText = raw, finalText = finalText, isQuestion = isQuestion, translated = translated, targetLang = targetLang, committedToPackage = currentPackage)) } catch (_: Exception) {} }
     }
 
@@ -1079,11 +1184,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             deletedCorrection = p
         }
         val selected = ic.getSelectedText(0); if (!selected.isNullOrEmpty()) { ic.commitText("", 1); return }
-        when (prefs.deleteMode) {
-            "word" -> { val before = ic.getTextBeforeCursor(200, 0)?.toString() ?: ""; if (before.isEmpty()) { ic.deleteSurroundingText(1, 0); return }; var i = before.length; while (i > 0 && before[i - 1].isWhitespace()) i--; while (i > 0 && !before[i - 1].isWhitespace() && before[i - 1] !in ".,!?;:()[]{}\"'") i--; ic.deleteSurroundingText((before.length - i).coerceAtLeast(1), 0) }
-            "paragraph" -> { val before = ic.getTextBeforeCursor(2000, 0)?.toString() ?: ""; if (before.isEmpty()) { ic.deleteSurroundingText(1, 0); return }; val body = before.trimEnd('\n'); val lastNewline = body.lastIndexOf('\n'); ic.deleteSurroundingText((body.length - (lastNewline + 1)).coerceAtLeast(1), 0) }
-            else -> ic.deleteSurroundingText(1, 0)
-        }
+        deleteBeforeCursorByScope(ic, prefs.deleteMode)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()

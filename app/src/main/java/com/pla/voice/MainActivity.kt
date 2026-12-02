@@ -578,11 +578,13 @@ class MainActivity : AppCompatActivity() {
             override fun onNothingSelected(p0: AdapterView<*>?) {}
         }
 
-        val delOptions = listOf(getString(R.string.delete_mode_char), getString(R.string.delete_mode_word), getString(R.string.delete_mode_paragraph))
+        // RONDE 12: pilihan keempat "Semua" — nilai yang sama ("all")
+        // yang bisa dipilih dari pemilih cakupan di panel suara.
+        val delOptions = listOf(getString(R.string.delete_mode_char), getString(R.string.delete_mode_word), getString(R.string.delete_mode_paragraph), getString(R.string.delete_mode_all))
         pgAkses.spDeleteMode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, delOptions)
-        pgAkses.spDeleteMode.setSelection(when (prefs.deleteMode) { "word" -> 1; "paragraph" -> 2; else -> 0 })
+        pgAkses.spDeleteMode.setSelection(when (prefs.deleteMode) { "word" -> 1; "paragraph" -> 2; "all" -> 3; else -> 0 })
         pgAkses.spDeleteMode.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p2: Long) { prefs.deleteMode = when (pos) { 1 -> "word"; 2 -> "paragraph"; else -> "char" }; sendRefreshBroadcast() }
+            override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p2: Long) { prefs.deleteMode = when (pos) { 1 -> "word"; 2 -> "paragraph"; 3 -> "all"; else -> "char" }; sendRefreshBroadcast() }
             override fun onNothingSelected(p0: AdapterView<*>?) {}
         }
 
