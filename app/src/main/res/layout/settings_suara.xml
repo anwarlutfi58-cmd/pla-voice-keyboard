@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- RONDE 8: halaman menu Suara (dulu Kartu 1 Suara & Getaran).
+     Kontrol dan ID persis sama seperti sebelumnya. -->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:id="@+id/tvPageTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/cat_suara_getar"
+            android:textColor="@color/text_primary"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="16dp"
+            android:accessibilityHeading="true"
+            android:focusable="true"/>
+
+        <Switch android:id="@+id/swSound" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_sound" android:textColor="@color/text_primary"/>
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_sound_style" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
+        <Spinner android:id="@+id/spSoundStyle" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary" android:layout_marginBottom="8dp"/>
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_sound_volume" android:textColor="@color/text_secondary"/>
+        <SeekBar android:id="@+id/sbSoundVolume" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100" android:layout_marginBottom="8dp"/>
+
+        <Button android:id="@+id/btnTestSound" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="4dp" android:layout_marginBottom="8dp" android:backgroundTint="@color/bg_key" android:text="@string/btn_test_sound" android:textColor="@color/text_primary" android:contentDescription="@string/cd_test_sound"/>
+
+        <Switch android:id="@+id/swVibrate" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_vibrate" android:textColor="@color/text_primary"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_vibrate_duration" android:textColor="@color/text_secondary"/>
+        <Spinner android:id="@+id/spVibrateDuration" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary"/>
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

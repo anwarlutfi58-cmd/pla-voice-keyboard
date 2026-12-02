@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- RONDE 8: halaman menu Terjemahan (dulu Kartu 4 Terjemahan).
+     Tombol unduh/hapus paket PINDAH ke halaman Unduhan; di sini tinggal
+     saklar, pemilih bahasa, dan Uji Terjemahan. ID kontrol yang tinggal
+     persis sama seperti sebelumnya. -->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:id="@+id/tvPageTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/cat_terjemahan"
+            android:textColor="@color/text_primary"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="16dp"
+            android:accessibilityHeading="true"
+            android:focusable="true"/>
+
+        <Switch android:id="@+id/swTranslate" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_translate" android:textColor="@color/text_primary"/>
+        <Switch android:id="@+id/swTranslateTyping" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_translate_typing" android:textColor="@color/text_primary"/>
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_source_lang" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
+        <Spinner android:id="@+id/spSourceLang" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary" android:layout_marginBottom="8dp"/>
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_target_lang" android:textColor="@color/text_secondary"/>
+        <Spinner android:id="@+id/spTargetLang" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary"/>
+
+        <Button android:id="@+id/btnTestTranslate" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="12dp" android:backgroundTint="@color/bg_key" android:text="@string/btn_test_translate" android:textColor="@color/text_primary" android:contentDescription="@string/cd_test_translate"/>
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

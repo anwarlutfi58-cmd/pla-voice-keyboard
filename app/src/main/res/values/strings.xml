@@ -146,6 +146,39 @@
     <string name="btn_finish_setup">Selesai &amp; Lanjut ke Pengaturan</string>
     <string name="btn_back_setup">Kembali ke Panduan Awal</string>
 
+    <!-- RONDE 8: daftar menu pengaturan gaya WhatsApp/Facebook -->
+    <string name="menu_suara">Suara</string>
+    <string name="menu_suara_summary">Bunyi ketik, volume, gaya bunyi, uji bunyi, getaran</string>
+    <string name="cd_menu_suara">Menu Suara. Bunyi ketik, volume, gaya bunyi, uji bunyi, dan getaran</string>
+    <string name="menu_tampilan">Tampilan</string>
+    <string name="menu_tampilan_summary">Tema warna, warna tombol, foto latar, tinggi keyboard</string>
+    <string name="cd_menu_tampilan">Menu Tampilan. Tema warna, warna setiap tombol, foto latar, dan tinggi keyboard</string>
+    <string name="menu_pengetikan">Pengetikan</string>
+    <string name="menu_pengetikan_summary">Koreksi kata otomatis dan kata hasil belajar</string>
+    <string name="cd_menu_pengetikan">Menu Pengetikan. Koreksi kata otomatis dan kata hasil belajar</string>
+    <string name="menu_suara_teks">Suara ke Teks</string>
+    <string name="menu_suara_teks_summary">Emoji otomatis, tanda baca otomatis, sensitivitas mikrofon</string>
+    <string name="cd_menu_suara_teks">Menu Suara ke Teks. Emoji otomatis, tanda baca otomatis, dan sensitivitas mikrofon</string>
+    <string name="menu_terjemahan">Terjemahan</string>
+    <string name="menu_terjemahan_summary">Terjemahan suara dan ketikan, pilihan bahasa, uji terjemahan</string>
+    <string name="cd_menu_terjemahan">Menu Terjemahan. Terjemahan suara dan ketikan, pilihan bahasa, dan uji terjemahan</string>
+    <string name="menu_unduhan">Unduhan</string>
+    <string name="menu_unduhan_summary">Paket bahasa terjemahan yang diunduh dan dihapus</string>
+    <string name="cd_menu_unduhan">Menu Unduhan. Unduh dan hapus paket bahasa terjemahan lokal</string>
+    <string name="menu_aksesibilitas">Aksesibilitas</string>
+    <string name="menu_aksesibilitas_summary">Sensitivitas sentuh, mode dua jari, aksi tombol hapus</string>
+    <string name="cd_menu_aksesibilitas">Menu Aksesibilitas. Sensitivitas sentuh, mode dua jari, dan aksi tombol hapus</string>
+    <string name="menu_riwayat_summary">Lihat riwayat hasil rekaman suara</string>
+
+    <!-- RONDE 8: halaman Unduhan (paket bahasa) -->
+    <string name="dl_pair_downloaded">Paket %1$s ke %2$s sudah diunduh</string>
+    <string name="dl_pair_not_downloaded">Paket %1$s ke %2$s belum diunduh</string>
+    <string name="dl_downloaded_title">Model yang Sudah Diunduh</string>
+    <string name="dl_downloaded_empty">Belum ada model yang diunduh.</string>
+    <string name="dl_storage_note">Paket bahasa hanya tersimpan di ruang pribadi aplikasi ini, tidak masuk memori telepon umum. Bila aplikasi dihapus, semua paket ikut terhapus bersih tanpa meninggalkan jejak.</string>
+    <string name="dl_delete_one">Hapus</string>
+    <string name="cd_dl_delete_one">Hapus paket bahasa %1$s</string>
+
     <string name="open_history">Riwayat Rekaman</string>
     <string name="history_title">Riwayat Rekaman</string>
     <string name="history_empty">Belum ada riwayat.</string>

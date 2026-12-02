@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- RONDE 8: halaman menu Pengetikan (dulu Kartu 3 Pengetikan & Koreksi).
+     Kontrol dan ID persis sama seperti sebelumnya. -->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:id="@+id/tvPageTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/cat_pengetikan"
+            android:textColor="@color/text_primary"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="16dp"
+            android:accessibilityHeading="true"
+            android:focusable="true"/>
+
+        <Switch android:id="@+id/swSpaceFix" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_space_fix" android:textColor="@color/text_primary"/>
+        <Button android:id="@+id/btnClearLearned" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="12dp" android:backgroundTint="@color/bg_key" android:text="@string/btn_clear_learned" android:textColor="@color/text_primary" android:contentDescription="@string/cd_clear_learned"/>
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

@@ -8,19 +8,36 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.view.Gravity
 import android.view.View
+import android.view.accessibility.AccessibilityEvent
 import android.view.inputmethod.InputMethodManager
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
+import android.widget.Button
+import android.widget.LinearLayout
 import android.widget.SeekBar
+import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.common.model.RemoteModelManager
+import com.google.mlkit.nl.translate.TranslateRemoteModel
 import com.pla.voice.data.Prefs
 import com.pla.voice.databinding.ActivityMainBinding
+import com.pla.voice.databinding.SettingsAksesibilitasBinding
+import com.pla.voice.databinding.SettingsHomeBinding
+import com.pla.voice.databinding.SettingsPengetikanBinding
+import com.pla.voice.databinding.SettingsSuaraBinding
+import com.pla.voice.databinding.SettingsSuaraTeksBinding
+import com.pla.voice.databinding.SettingsTampilanBinding
+import com.pla.voice.databinding.SettingsTerjemahanBinding
+import com.pla.voice.databinding.SettingsUnduhanBinding
 import com.pla.voice.smart.WordBank
 import com.pla.voice.sound.SoundEngine
 import com.pla.voice.translate.TranslationManager
@@ -31,10 +48,38 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 
+/**
+ * RONDE 8: Pengaturan ditata ulang gaya WhatsApp/Facebook atas perintah
+ * Lutfi — halaman utama kini DAFTAR MENU saja (Suara, Tampilan,
+ * Pengetikan, Suara ke Teks, Terjemahan, Unduhan, Aksesibilitas), dan
+ * setiap menu membuka halaman khususnya sendiri. Membuka Pengaturan
+ * selalu mulai dari daftar menu; tombol Kembali dari halaman mana pun
+ * pulang ke daftar menu dulu.
+ *
+ * Semua kontrol dari 6 kartu lama dipindah UTUH ke halaman masing-masing:
+ * ID, kunci preferensi, pendengar, dan perilaku persis sama — termasuk
+ * kedua tombol uji dan pengumumannya. Yang berubah hanya tempatnya.
+ * Tombol unduh/hapus paket bahasa pindah ke halaman Unduhan dan kini
+ * menyesuaikan keadaan unduhan pasangan terpilih.
+ */
 class MainActivity : AppCompatActivity() {
 
     private lateinit var b: ActivityMainBinding
+    private lateinit var home: SettingsHomeBinding
+    private lateinit var pgSuara: SettingsSuaraBinding
+    private lateinit var pgTampilan: SettingsTampilanBinding
+    private lateinit var pgPengetikan: SettingsPengetikanBinding
+    private lateinit var pgSuaraTeks: SettingsSuaraTeksBinding
+    private lateinit var pgTerjemahan: SettingsTerjemahanBinding
+    private lateinit var pgUnduhan: SettingsUnduhanBinding
+    private lateinit var pgAkses: SettingsAksesibilitasBinding
     private lateinit var prefs: Prefs
+
+    /** Halaman yang sedang tampil; null = daftar menu (home). */
+    private var currentPage: View? = null
+
+    /** Penjaga agar sinkronisasi pemilih bahasa antar halaman tidak berputar. */
+    private var syncingLang = false
 
     private val micLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { refreshSetupUI() }
 
@@ -54,6 +99,9 @@ class MainActivity : AppCompatActivity() {
         SoundEngine.init(this)
         SoundEngine.loadStyle(this, prefs.soundStyle)
 
+        inflateSettingsPages()
+        setupNavigation()
+
         b.btnOpenImeSettings.setOnClickListener { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
         b.btnPickIme.setOnClickListener { getSystemService(InputMethodManager::class.java)?.showInputMethodPicker() }
         b.btnRequestMic.setOnClickListener {
@@ -62,14 +110,75 @@ class MainActivity : AppCompatActivity() {
             }
         }
         b.btnFinishSetup.setOnClickListener { prefs.isSetupComplete = true; refreshSetupUI() }
-        b.btnBackSetup.setOnClickListener { prefs.isSetupComplete = false; refreshSetupUI() }
-        b.btnOpenHistory.setOnClickListener { startActivity(Intent(this, HistoryActivity::class.java)) }
+        home.btnBackSetup.setOnClickListener { prefs.isSetupComplete = false; refreshSetupUI() }
+        home.btnOpenHistory.setOnClickListener { startActivity(Intent(this, HistoryActivity::class.java)) }
+
+        // Kembali dari halaman menu mana pun pulang ke daftar menu dulu;
+        // dari daftar menu / panduan awal, Kembali berperilaku bawaan.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (b.viewSettings.visibility == View.VISIBLE && currentPage != null) {
+                    showPage(null, home.tvPageTitle)
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                }
+            }
+        })
 
         setupPreferences()
         setupBackgroundMenu()
         setupTestButtons()
         setupModelButtons()
         refreshSetupUI()
+    }
+
+    /** Inflate semua layar pengaturan ke wadah; yang tampil awal hanya daftar menu. */
+    private fun inflateSettingsPages() {
+        val container = b.viewSettings
+        home = SettingsHomeBinding.inflate(layoutInflater, container, false)
+        pgSuara = SettingsSuaraBinding.inflate(layoutInflater, container, false)
+        pgTampilan = SettingsTampilanBinding.inflate(layoutInflater, container, false)
+        pgPengetikan = SettingsPengetikanBinding.inflate(layoutInflater, container, false)
+        pgSuaraTeks = SettingsSuaraTeksBinding.inflate(layoutInflater, container, false)
+        pgTerjemahan = SettingsTerjemahanBinding.inflate(layoutInflater, container, false)
+        pgUnduhan = SettingsUnduhanBinding.inflate(layoutInflater, container, false)
+        pgAkses = SettingsAksesibilitasBinding.inflate(layoutInflater, container, false)
+        container.addView(home.root)
+        listOf(pgSuara.root, pgTampilan.root, pgPengetikan.root, pgSuaraTeks.root,
+            pgTerjemahan.root, pgUnduhan.root, pgAkses.root).forEach {
+            it.visibility = View.GONE
+            container.addView(it)
+        }
+    }
+
+    private fun setupNavigation() {
+        home.menuSuara.setOnClickListener { showPage(pgSuara.root, pgSuara.tvPageTitle) }
+        home.menuTampilan.setOnClickListener { showPage(pgTampilan.root, pgTampilan.tvPageTitle) }
+        home.menuPengetikan.setOnClickListener { showPage(pgPengetikan.root, pgPengetikan.tvPageTitle) }
+        home.menuSuaraTeks.setOnClickListener { showPage(pgSuaraTeks.root, pgSuaraTeks.tvPageTitle) }
+        home.menuTerjemahan.setOnClickListener { showPage(pgTerjemahan.root, pgTerjemahan.tvPageTitle) }
+        home.menuUnduhan.setOnClickListener { showPage(pgUnduhan.root, pgUnduhan.tvPageTitle) }
+        home.menuAksesibilitas.setOnClickListener { showPage(pgAkses.root, pgAkses.tvPageTitle) }
+    }
+
+    /**
+     * Tampilkan satu halaman (null = daftar menu) dan pindahkan fokus
+     * TalkBack ke judul halaman itu, supaya pengguna pembaca layar
+     * langsung tahu berada di menu apa.
+     */
+    private fun showPage(page: View?, title: TextView) {
+        val target = page ?: home.root
+        listOf(home.root, pgSuara.root, pgTampilan.root, pgPengetikan.root,
+            pgSuaraTeks.root, pgTerjemahan.root, pgUnduhan.root, pgAkses.root)
+            .forEach { it.visibility = if (it === target) View.VISIBLE else View.GONE }
+        currentPage = page
+        if (page === pgUnduhan.root) refreshDownloadPage()
+        if (page === pgTerjemahan.root) syncLangSpinnerSelections()
+        title.post {
+            title.requestFocus()
+            title.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_FOCUSED)
+        }
     }
 
     /**
@@ -80,7 +189,7 @@ class MainActivity : AppCompatActivity() {
      * jalur terjemahan di luar IME dan melaporkan hasilnya dengan tepat.
      */
     private fun setupTestButtons() {
-        b.btnTestSound.setOnClickListener {
+        pgSuara.btnTestSound.setOnClickListener {
             val p = Prefs(this)
             when {
                 !p.soundEnabled -> announceTest(getString(R.string.test_sound_off))
@@ -92,7 +201,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        b.btnTestTranslate.setOnClickListener {
+        pgTerjemahan.btnTestTranslate.setOnClickListener {
             val p = Prefs(this)
             if (p.sourceLang == p.targetLang) {
                 announceTest(getString(R.string.test_translate_same))
@@ -111,12 +220,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * RONDE 5: unduh/hapus paket bahasa ML Kit. Unduhan HANYA terjadi
-     * dari ketukan eksplisit tombol ini (syarat Lutfi: pengguna sendiri
-     * yang mendownload). Semua hasil diumumkan di layar pengaturan ini.
+     * RONDE 5 + 8: unduh/hapus paket bahasa ML Kit, kini di halaman
+     * Unduhan. Unduhan HANYA terjadi dari ketukan eksplisit tombol ini
+     * (syarat Lutfi: pengguna sendiri yang mendownload). Semua hasil
+     * diumumkan di layar pengaturan ini, lalu keadaan halaman disegarkan
+     * (tombol menyesuaikan keadaan + daftar model dibangun ulang).
      */
     private fun setupModelButtons() {
-        b.btnDownloadLangPack.setOnClickListener {
+        pgUnduhan.btnDownloadLangPack.setOnClickListener {
             val p = Prefs(this)
             if (p.sourceLang == p.targetLang) {
                 announceTest(getString(R.string.test_translate_same))
@@ -130,9 +241,10 @@ class MainActivity : AppCompatActivity() {
                     is TranslationManager.ModelResult.Error -> getString(R.string.model_download_fail, r.message ?: "-")
                 }
                 announceTest(msg)
+                refreshDownloadPage()
             }
         }
-        b.btnDeleteLangPack.setOnClickListener {
+        pgUnduhan.btnDeleteLangPack.setOnClickListener {
             val p = Prefs(this)
             if (p.sourceLang == p.targetLang) {
                 announceTest(getString(R.string.test_translate_same))
@@ -145,6 +257,7 @@ class MainActivity : AppCompatActivity() {
                     is TranslationManager.ModelResult.Error -> getString(R.string.model_delete_fail, r.message ?: "-")
                 }
                 announceTest(msg)
+                refreshDownloadPage()
             }
         }
     }
@@ -154,13 +267,119 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     }
 
+    // ==================== HALAMAN UNDUHAN ====================
+
+    private fun langName(code: String): String =
+        TranslationManager.languages.firstOrNull { it.first == code }?.second ?: code
+
+    /**
+     * Kode bahasa yang modelnya BENAR-BENAR terunduh di perangkat ini,
+     * dibaca langsung dari daftar model ML Kit (RemoteModelManager) —
+     * bukan dari catatan manual aplikasi.
+     */
+    private suspend fun fetchDownloadedCodes(): Set<String> = withContext(Dispatchers.IO) {
+        try {
+            Tasks.await(
+                RemoteModelManager.getInstance()
+                    .getDownloadedModels(TranslateRemoteModel::class.java)
+            ).map { it.language }.toSet()
+        } catch (_: Exception) {
+            emptySet()
+        }
+    }
+
+    /** Segarkan seluruh keadaan halaman Unduhan dari keadaan perangkat terkini. */
+    private fun refreshDownloadPage() {
+        syncLangSpinnerSelections()
+        lifecycleScope.launch {
+            val downloaded = fetchDownloadedCodes()
+            updatePairButtons(downloaded)
+            buildDownloadedList(downloaded)
+        }
+    }
+
+    /**
+     * Tombol menyesuaikan keadaan (perintah Lutfi): pasangan terpilih
+     * belum terunduh -> hanya tombol Unduh yang tampil; sudah terunduh ->
+     * tombol Unduh hilang, hanya tombol Hapus yang tampil.
+     */
+    private fun updatePairButtons(downloaded: Set<String>) {
+        val src = prefs.sourceLang
+        val tgt = prefs.targetLang
+        val isDownloaded = src in downloaded && tgt in downloaded
+        pgUnduhan.btnDownloadLangPack.visibility = if (isDownloaded) View.GONE else View.VISIBLE
+        pgUnduhan.btnDeleteLangPack.visibility = if (isDownloaded) View.VISIBLE else View.GONE
+        pgUnduhan.tvPairStatus.text = getString(
+            if (isDownloaded) R.string.dl_pair_downloaded else R.string.dl_pair_not_downloaded,
+            langName(src), langName(tgt)
+        )
+    }
+
+    /** Daftar "Model yang Sudah Diunduh": satu baris per bahasa, masing-masing dengan tombol hapus sendiri. */
+    private fun buildDownloadedList(downloaded: Set<String>) {
+        val container = pgUnduhan.llDownloadedModels
+        container.removeAllViews()
+        pgUnduhan.tvDownloadedEmpty.visibility = if (downloaded.isEmpty()) View.VISIBLE else View.GONE
+        val nameColor = ContextCompat.getColor(this, R.color.text_primary)
+        val keyColor = ContextCompat.getColor(this, R.color.bg_key)
+        for (code in downloaded.sortedBy { langName(it) }) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, 8, 0, 8)
+            }
+            val label = TextView(this).apply {
+                text = "${langName(code)} ($code)"
+                setTextColor(nameColor)
+                textSize = 15f
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val del = Button(this).apply {
+                text = getString(R.string.dl_delete_one)
+                contentDescription = getString(R.string.cd_dl_delete_one, langName(code))
+                setBackgroundColor(keyColor)
+                setTextColor(nameColor)
+                setOnClickListener { deleteSingleModel(code) }
+            }
+            row.addView(label)
+            row.addView(del)
+            container.addView(row)
+        }
+    }
+
+    /** Hapus SATU model bahasa dari daftar yang sudah diunduh. */
+    private fun deleteSingleModel(code: String) {
+        lifecycleScope.launch {
+            var error: String? = null
+            val ok = withContext(Dispatchers.IO) {
+                try {
+                    Tasks.await(
+                        RemoteModelManager.getInstance()
+                            .deleteDownloadedModel(TranslateRemoteModel.Builder(code).build())
+                    )
+                    true
+                } catch (e: Exception) {
+                    error = e.message
+                    false
+                }
+            }
+            announceTest(
+                if (ok) getString(R.string.model_delete_ok)
+                else getString(R.string.model_delete_fail, error ?: "-")
+            )
+            refreshDownloadPage()
+        }
+    }
+
+    // ==================== LATAR & BELAJAR ====================
+
     private fun setupBackgroundMenu() {
-        b.btnPickBackground.setOnClickListener {
+        pgTampilan.btnPickBackground.setOnClickListener {
             pickBackgroundLauncher.launch(
                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
             )
         }
-        b.btnDefaultBackground.setOnClickListener {
+        pgTampilan.btnDefaultBackground.setOnClickListener {
             try { prefs.keyboardBackgroundPath?.let { File(it).delete() } } catch (_: Exception) {}
             prefs.keyboardBackgroundPath = null
             refreshBackgroundStatus()
@@ -171,9 +390,9 @@ class MainActivity : AppCompatActivity() {
         // TAMBAHAN RONDE 7: warna menyesuaikan foto latar (bawaan mati).
         // Mengaktifkan/mematikan memicu pembangunan ulang keyboard;
         // warna turunan dihitung service dari foto yang terpasang.
-        b.swMatchPhotoColors.isChecked = prefs.matchPhotoColors
-        b.swMatchPhotoColors.setOnCheckedChangeListener { _, v -> prefs.matchPhotoColors = v; sendRefreshBroadcast() }
-        b.btnClearLearned.setOnClickListener {
+        pgTampilan.swMatchPhotoColors.isChecked = prefs.matchPhotoColors
+        pgTampilan.swMatchPhotoColors.setOnCheckedChangeListener { _, v -> prefs.matchPhotoColors = v; sendRefreshBroadcast() }
+        pgPengetikan.btnClearLearned.setOnClickListener {
             WordBank.resetLearned()
             Toast.makeText(this, R.string.learned_cleared, Toast.LENGTH_SHORT).show()
             b.root.announceForAccessibility(getString(R.string.learned_cleared))
@@ -183,7 +402,7 @@ class MainActivity : AppCompatActivity() {
     private fun refreshBackgroundStatus() {
         val path = prefs.keyboardBackgroundPath
         val ok = path != null && File(path).exists()
-        b.tvBackgroundStatus.text = getString(
+        pgTampilan.tvBackgroundStatus.text = getString(
             if (ok) R.string.settings_background_photo else R.string.settings_background_none
         )
     }
@@ -236,21 +455,34 @@ class MainActivity : AppCompatActivity() {
     private fun refreshHeightButtons() {
         val active = ContextCompat.getColor(this, R.color.green_primary)
         val normal = ContextCompat.getColor(this, R.color.bg_key)
-        b.btnHeightSmall.setBackgroundColor(if (prefs.heightPreset == "small") active else normal)
-        b.btnHeightMedium.setBackgroundColor(if (prefs.heightPreset == "medium") active else normal)
-        b.btnHeightLarge.setBackgroundColor(if (prefs.heightPreset == "large") active else normal)
+        pgTampilan.btnHeightSmall.setBackgroundColor(if (prefs.heightPreset == "small") active else normal)
+        pgTampilan.btnHeightMedium.setBackgroundColor(if (prefs.heightPreset == "medium") active else normal)
+        pgTampilan.btnHeightLarge.setBackgroundColor(if (prefs.heightPreset == "large") active else normal)
     }
 
     private fun sendRefreshBroadcast() {
         sendBroadcast(Intent("com.pla.voice.SETTINGS_CHANGED").setPackage(packageName))
     }
 
+    /** Samakan posisi keempat pemilih bahasa (Terjemahan + Unduhan) dengan preferensi saat ini. */
+    private fun syncLangSpinnerSelections() {
+        val langs = TranslationManager.languages
+        val s = langs.indexOfFirst { it.first == prefs.sourceLang }.coerceAtLeast(0)
+        val t = langs.indexOfFirst { it.first == prefs.targetLang }.coerceAtLeast(0)
+        syncingLang = true
+        pgTerjemahan.spSourceLang.setSelection(s)
+        pgTerjemahan.spTargetLang.setSelection(t)
+        pgUnduhan.spDlSourceLang.setSelection(s)
+        pgUnduhan.spDlTargetLang.setSelection(t)
+        syncingLang = false
+    }
+
     private fun setupPreferences() {
         val colorOptions = listOf("Abu Gelap", "Abu Terang", "Biru", "Hijau", "Merah", "Ungu", "Oranye")
         val colorIds = listOf(R.color.palette_1, R.color.palette_2, R.color.palette_3, R.color.palette_4, R.color.palette_5, R.color.palette_6, R.color.palette_7)
-        b.spKeyColor.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, colorOptions)
-        b.spKeyColor.setSelection(colorIds.indexOf(prefs.keyColorResId).coerceAtLeast(0))
-        b.spKeyColor.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+        pgTampilan.spKeyColor.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, colorOptions)
+        pgTampilan.spKeyColor.setSelection(colorIds.indexOf(prefs.keyColorResId).coerceAtLeast(0))
+        pgTampilan.spKeyColor.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p2: Long) { prefs.keyColorResId = colorIds[pos]; sendRefreshBroadcast() }
             override fun onNothingSelected(p0: AdapterView<*>?) {}
         }
@@ -258,9 +490,9 @@ class MainActivity : AppCompatActivity() {
         // RONDE 6: pemilih tema warna keyboard (preset latar + tombol +
         // teks). "bawaan" = tampilan lama persis; nilai tersimpan lama
         // di luar daftar diperlakukan sebagai bawaan oleh KeyThemes.
-        b.spKeyTheme.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, com.pla.voice.data.KeyThemes.pickerLabels)
-        b.spKeyTheme.setSelection(com.pla.voice.data.KeyThemes.pickerIds.indexOf(prefs.keyTheme).coerceAtLeast(0))
-        b.spKeyTheme.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+        pgTampilan.spKeyTheme.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, com.pla.voice.data.KeyThemes.pickerLabels)
+        pgTampilan.spKeyTheme.setSelection(com.pla.voice.data.KeyThemes.pickerIds.indexOf(prefs.keyTheme).coerceAtLeast(0))
+        pgTampilan.spKeyTheme.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p2: Long) { prefs.keyTheme = com.pla.voice.data.KeyThemes.pickerIds[pos]; sendRefreshBroadcast() }
             override fun onNothingSelected(p0: AdapterView<*>?) {}
         }
@@ -269,32 +501,32 @@ class MainActivity : AppCompatActivity() {
         // tampilan tidak berubah bagi yang tidak mengaktifkan) dan
         // pemilih corak pembagian warnanya. Keduanya memicu pembangunan
         // ulang keyboard lewat siaran yang sama seperti pengaturan lain.
-        b.swPerKeyColors.isChecked = prefs.perKeyColors
-        b.swPerKeyColors.setOnCheckedChangeListener { _, v -> prefs.perKeyColors = v; sendRefreshBroadcast() }
-        b.spPerKeyPattern.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, com.pla.voice.data.KeyColors.patternLabels)
-        b.spPerKeyPattern.setSelection(com.pla.voice.data.KeyColors.patternIds.indexOf(prefs.perKeyPattern).coerceAtLeast(0))
-        b.spPerKeyPattern.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+        pgTampilan.swPerKeyColors.isChecked = prefs.perKeyColors
+        pgTampilan.swPerKeyColors.setOnCheckedChangeListener { _, v -> prefs.perKeyColors = v; sendRefreshBroadcast() }
+        pgTampilan.spPerKeyPattern.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, com.pla.voice.data.KeyColors.patternLabels)
+        pgTampilan.spPerKeyPattern.setSelection(com.pla.voice.data.KeyColors.patternIds.indexOf(prefs.perKeyPattern).coerceAtLeast(0))
+        pgTampilan.spPerKeyPattern.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p2: Long) { prefs.perKeyPattern = com.pla.voice.data.KeyColors.patternIds[pos]; sendRefreshBroadcast() }
             override fun onNothingSelected(p0: AdapterView<*>?) {}
         }
 
-        b.btnHeightSmall.setOnClickListener { prefs.heightPreset = "small"; refreshHeightButtons(); sendRefreshBroadcast() }
-        b.btnHeightMedium.setOnClickListener { prefs.heightPreset = "medium"; refreshHeightButtons(); sendRefreshBroadcast() }
-        b.btnHeightLarge.setOnClickListener { prefs.heightPreset = "large"; refreshHeightButtons(); sendRefreshBroadcast() }
+        pgTampilan.btnHeightSmall.setOnClickListener { prefs.heightPreset = "small"; refreshHeightButtons(); sendRefreshBroadcast() }
+        pgTampilan.btnHeightMedium.setOnClickListener { prefs.heightPreset = "medium"; refreshHeightButtons(); sendRefreshBroadcast() }
+        pgTampilan.btnHeightLarge.setOnClickListener { prefs.heightPreset = "large"; refreshHeightButtons(); sendRefreshBroadcast() }
 
-        b.swNumberRow.isChecked = prefs.showNumberRow
-        b.swNumberRow.setOnCheckedChangeListener { _, v -> prefs.showNumberRow = v; sendRefreshBroadcast() }
-        b.swShowTabBar.isChecked = prefs.showTabBar
-        b.swShowTabBar.setOnCheckedChangeListener { _, v -> prefs.showTabBar = v; sendRefreshBroadcast() }
-        b.swShowEnter.isChecked = prefs.showEnterBtn
-        b.swShowEnter.setOnCheckedChangeListener { _, v -> prefs.showEnterBtn = v; sendRefreshBroadcast() }
-        b.swShowCommaDot.isChecked = prefs.showCommaDot
-        b.swShowCommaDot.setOnCheckedChangeListener { _, v -> prefs.showCommaDot = v; sendRefreshBroadcast() }
+        pgTampilan.swNumberRow.isChecked = prefs.showNumberRow
+        pgTampilan.swNumberRow.setOnCheckedChangeListener { _, v -> prefs.showNumberRow = v; sendRefreshBroadcast() }
+        pgTampilan.swShowTabBar.isChecked = prefs.showTabBar
+        pgTampilan.swShowTabBar.setOnCheckedChangeListener { _, v -> prefs.showTabBar = v; sendRefreshBroadcast() }
+        pgTampilan.swShowEnter.isChecked = prefs.showEnterBtn
+        pgTampilan.swShowEnter.setOnCheckedChangeListener { _, v -> prefs.showEnterBtn = v; sendRefreshBroadcast() }
+        pgTampilan.swShowCommaDot.isChecked = prefs.showCommaDot
+        pgTampilan.swShowCommaDot.setOnCheckedChangeListener { _, v -> prefs.showCommaDot = v; sendRefreshBroadcast() }
 
-        b.swSound.isChecked = prefs.soundEnabled
-        b.swSound.setOnCheckedChangeListener { _, v -> prefs.soundEnabled = v; sendRefreshBroadcast() }
-        b.sbSoundVolume.progress = prefs.soundVolume
-        b.sbSoundVolume.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+        pgSuara.swSound.isChecked = prefs.soundEnabled
+        pgSuara.swSound.setOnCheckedChangeListener { _, v -> prefs.soundEnabled = v; sendRefreshBroadcast() }
+        pgSuara.sbSoundVolume.progress = prefs.soundVolume
+        pgSuara.sbSoundVolume.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(p0: SeekBar?, progress: Int, p1: Boolean) { prefs.soundVolume = progress }
             override fun onStartTrackingTouch(p0: SeekBar?) {}
             override fun onStopTrackingTouch(p0: SeekBar?) { sendRefreshBroadcast() }
@@ -302,9 +534,9 @@ class MainActivity : AppCompatActivity() {
 
         val soundLabels = SoundEngine.styles.map { it.label }
         val soundIds = SoundEngine.styles.map { it.id }
-        b.spSoundStyle.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, soundLabels)
-        b.spSoundStyle.setSelection(soundIds.indexOf(prefs.soundStyle).coerceAtLeast(0))
-        b.spSoundStyle.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+        pgSuara.spSoundStyle.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, soundLabels)
+        pgSuara.spSoundStyle.setSelection(soundIds.indexOf(prefs.soundStyle).coerceAtLeast(0))
+        pgSuara.spSoundStyle.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p2: Long) {
                 val id = soundIds[pos]
                 prefs.soundStyle = id
@@ -314,64 +546,67 @@ class MainActivity : AppCompatActivity() {
             override fun onNothingSelected(p0: AdapterView<*>?) {}
         }
 
-        b.swVibrate.isChecked = prefs.vibrate
-        b.swVibrate.setOnCheckedChangeListener { _, v -> prefs.vibrate = v; sendRefreshBroadcast() }
+        pgSuara.swVibrate.isChecked = prefs.vibrate
+        pgSuara.swVibrate.setOnCheckedChangeListener { _, v -> prefs.vibrate = v; sendRefreshBroadcast() }
         val vibOptions = listOf(getString(R.string.vib_short), getString(R.string.vib_medium), getString(R.string.vib_long))
         val vibValues = listOf(10, 25, 50)
-        b.spVibrateDuration.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, vibOptions)
-        b.spVibrateDuration.setSelection(vibValues.indexOf(prefs.vibrateDurationMs).coerceAtLeast(0))
-        b.spVibrateDuration.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+        pgSuara.spVibrateDuration.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, vibOptions)
+        pgSuara.spVibrateDuration.setSelection(vibValues.indexOf(prefs.vibrateDurationMs).coerceAtLeast(0))
+        pgSuara.spVibrateDuration.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p2: Long) { prefs.vibrateDurationMs = vibValues[pos]; sendRefreshBroadcast() }
             override fun onNothingSelected(p0: AdapterView<*>?) {}
         }
 
-        b.swTwoFingerMode.isChecked = prefs.twoFingerMode
-        b.swTwoFingerMode.setOnCheckedChangeListener { _, v -> prefs.twoFingerMode = v; sendRefreshBroadcast() }
+        pgAkses.swTwoFingerMode.isChecked = prefs.twoFingerMode
+        pgAkses.swTwoFingerMode.setOnCheckedChangeListener { _, v -> prefs.twoFingerMode = v; sendRefreshBroadcast() }
 
         val touchOptions = listOf(getString(R.string.touch_sens_slow), getString(R.string.touch_sens_normal), getString(R.string.touch_sens_fast))
-        b.spTouchSensitivity.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, touchOptions)
-        b.spTouchSensitivity.setSelection(prefs.touchSensitivity.coerceIn(0, 2))
-        b.spTouchSensitivity.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+        pgAkses.spTouchSensitivity.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, touchOptions)
+        pgAkses.spTouchSensitivity.setSelection(prefs.touchSensitivity.coerceIn(0, 2))
+        pgAkses.spTouchSensitivity.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p2: Long) { prefs.touchSensitivity = pos; sendRefreshBroadcast() }
             override fun onNothingSelected(p0: AdapterView<*>?) {}
         }
 
         val sensOptions = listOf("Rendah (tahan jeda)", "Sedang (standar)", "Tinggi (cepat putus)")
-        b.spSensitivity.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, sensOptions)
-        b.spSensitivity.setSelection(prefs.micSensitivity.coerceIn(0, 2))
-        b.spSensitivity.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+        pgSuaraTeks.spSensitivity.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, sensOptions)
+        pgSuaraTeks.spSensitivity.setSelection(prefs.micSensitivity.coerceIn(0, 2))
+        pgSuaraTeks.spSensitivity.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p2: Long) { prefs.micSensitivity = pos; sendRefreshBroadcast() }
             override fun onNothingSelected(p0: AdapterView<*>?) {}
         }
 
         val delOptions = listOf(getString(R.string.delete_mode_char), getString(R.string.delete_mode_word), getString(R.string.delete_mode_paragraph))
-        b.spDeleteMode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, delOptions)
-        b.spDeleteMode.setSelection(when (prefs.deleteMode) { "word" -> 1; "paragraph" -> 2; else -> 0 })
-        b.spDeleteMode.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+        pgAkses.spDeleteMode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, delOptions)
+        pgAkses.spDeleteMode.setSelection(when (prefs.deleteMode) { "word" -> 1; "paragraph" -> 2; else -> 0 })
+        pgAkses.spDeleteMode.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p2: Long) { prefs.deleteMode = when (pos) { 1 -> "word"; 2 -> "paragraph"; else -> "char" }; sendRefreshBroadcast() }
             override fun onNothingSelected(p0: AdapterView<*>?) {}
         }
 
-        b.swAutoEmoji.isChecked = prefs.autoEmoji
-        b.swAutoEmoji.setOnCheckedChangeListener { _, v -> prefs.autoEmoji = v }
-        b.swAutoPunct.isChecked = prefs.autoPunct
-        b.swAutoPunct.setOnCheckedChangeListener { _, v -> prefs.autoPunct = v }
-        b.swTranslate.isChecked = prefs.translate
-        b.swTranslate.setOnCheckedChangeListener { _, v -> prefs.translate = v }
+        pgSuaraTeks.swAutoEmoji.isChecked = prefs.autoEmoji
+        pgSuaraTeks.swAutoEmoji.setOnCheckedChangeListener { _, v -> prefs.autoEmoji = v }
+        pgSuaraTeks.swAutoPunct.isChecked = prefs.autoPunct
+        pgSuaraTeks.swAutoPunct.setOnCheckedChangeListener { _, v -> prefs.autoPunct = v }
+        pgTerjemahan.swTranslate.isChecked = prefs.translate
+        pgTerjemahan.swTranslate.setOnCheckedChangeListener { _, v -> prefs.translate = v }
 
-        b.swSpaceFix.isChecked = prefs.spaceAutoFix
-        b.swSpaceFix.setOnCheckedChangeListener { _, v -> prefs.spaceAutoFix = v; sendRefreshBroadcast() }
+        pgPengetikan.swSpaceFix.isChecked = prefs.spaceAutoFix
+        pgPengetikan.swSpaceFix.setOnCheckedChangeListener { _, v -> prefs.spaceAutoFix = v; sendRefreshBroadcast() }
 
         // RONDE 4: terjemahan ketikan hanya dari saklar khususnya ini
         // (bawaan mati), tidak lagi ikut saklar terjemahan suara.
-        b.swTranslateTyping.isChecked = prefs.translateTyping
-        b.swTranslateTyping.setOnCheckedChangeListener { _, v -> prefs.translateTyping = v; sendRefreshBroadcast() }
+        pgTerjemahan.swTranslateTyping.isChecked = prefs.translateTyping
+        pgTerjemahan.swTranslateTyping.setOnCheckedChangeListener { _, v -> prefs.translateTyping = v; sendRefreshBroadcast() }
 
         // BARU: auto-kembali ke ABC setelah ketik simbol
-        b.swAutoReturnAbc.isChecked = prefs.autoReturnAbc
-        b.swAutoReturnAbc.setOnCheckedChangeListener { _, v -> prefs.autoReturnAbc = v; sendRefreshBroadcast() }
+        pgTampilan.swAutoReturnAbc.isChecked = prefs.autoReturnAbc
+        pgTampilan.swAutoReturnAbc.setOnCheckedChangeListener { _, v -> prefs.autoReturnAbc = v; sendRefreshBroadcast() }
 
         // Pilihan bahasa sumber & tujuan: SELURUH bahasa ML Kit (ronde 5).
+        // Pemilih yang sama tampil di menu Terjemahan DAN menu Unduhan —
+        // keduanya membaca/menulis preferensi yang sama (satu sumber
+        // kebenaran) dan saling disamakan posisinya.
         val langs = TranslationManager.languages
         // Nilai lama yang tidak didukung ML Kit dikembalikan dengan aman
         // ke bawaan (id->en) agar pemilih dan mesin selalu sepakat.
@@ -379,19 +614,42 @@ class MainActivity : AppCompatActivity() {
         if (langs.none { it.first == prefs.targetLang }) prefs.targetLang = "en"
         val labels = langs.map { "${it.second} (${it.first})" }
 
-        b.spSourceLang.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
-        b.spSourceLang.setSelection(langs.indexOfFirst { it.first == prefs.sourceLang }.coerceAtLeast(0))
-        b.spSourceLang.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p2: Long) { prefs.sourceLang = langs[pos].first; sendRefreshBroadcast() }
-            override fun onNothingSelected(p0: AdapterView<*>?) {}
-        }
+        pgTerjemahan.spSourceLang.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
+        pgTerjemahan.spTargetLang.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
+        pgUnduhan.spDlSourceLang.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
+        pgUnduhan.spDlTargetLang.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
 
-        b.spTargetLang.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
-        b.spTargetLang.setSelection(langs.indexOfFirst { it.first == prefs.targetLang }.coerceAtLeast(0))
-        b.spTargetLang.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p2: Long) { prefs.targetLang = langs[pos].first }
+        pgTerjemahan.spSourceLang.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p2: Long) {
+                if (syncingLang) return
+                prefs.sourceLang = langs[pos].first; syncLangSpinnerSelections(); sendRefreshBroadcast()
+            }
             override fun onNothingSelected(p0: AdapterView<*>?) {}
         }
+        pgTerjemahan.spTargetLang.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p2: Long) {
+                if (syncingLang) return
+                prefs.targetLang = langs[pos].first; syncLangSpinnerSelections()
+            }
+            override fun onNothingSelected(p0: AdapterView<*>?) {}
+        }
+        pgUnduhan.spDlSourceLang.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p2: Long) {
+                if (syncingLang) return
+                prefs.sourceLang = langs[pos].first; syncLangSpinnerSelections(); sendRefreshBroadcast()
+                refreshDownloadPage()
+            }
+            override fun onNothingSelected(p0: AdapterView<*>?) {}
+        }
+        pgUnduhan.spDlTargetLang.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p2: Long) {
+                if (syncingLang) return
+                prefs.targetLang = langs[pos].first; syncLangSpinnerSelections()
+                refreshDownloadPage()
+            }
+            override fun onNothingSelected(p0: AdapterView<*>?) {}
+        }
+        syncLangSpinnerSelections()
     }
 
     override fun onResume() { super.onResume(); refreshSetupUI() }

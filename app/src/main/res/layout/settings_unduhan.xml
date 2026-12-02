@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- RONDE 8: halaman menu Unduhan — halaman khusus paket bahasa.
+     Pemilih pasangan bahasa memakai nilai preferensi yang sama dengan
+     menu Terjemahan (satu sumber kebenaran). Tombol Unduh/Hapus
+     menyesuaikan keadaan unduhan pasangan terpilih (diatur dari kode):
+     belum terunduh -> hanya Unduh; sudah terunduh -> hanya Hapus.
+     Di bawahnya daftar model yang sudah diunduh (dibangun dari kode
+     berdasarkan daftar model ML Kit yang benar-benar ada di perangkat). -->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:id="@+id/tvPageTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/menu_unduhan"
+            android:textColor="@color/text_primary"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="16dp"
+            android:accessibilityHeading="true"
+            android:focusable="true"/>
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_source_lang" android:textColor="@color/text_secondary" android:layout_marginTop="4dp"/>
+        <Spinner android:id="@+id/spDlSourceLang" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary" android:layout_marginBottom="8dp"/>
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_target_lang" android:textColor="@color/text_secondary"/>
+        <Spinner android:id="@+id/spDlTargetLang" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary"/>
+
+        <TextView android:id="@+id/tvPairStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/text_primary" android:textSize="14sp" android:layout_marginTop="8dp"/>
+
+        <Button android:id="@+id/btnDownloadLangPack" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="12dp" android:backgroundTint="@color/bg_key" android:text="@string/btn_download_lang_pack" android:textColor="@color/text_primary" android:contentDescription="@string/cd_download_lang_pack"/>
+        <Button android:id="@+id/btnDeleteLangPack" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="12dp" android:backgroundTint="@color/bg_key" android:text="@string/btn_delete_lang_pack" android:textColor="@color/text_primary" android:contentDescription="@string/cd_delete_lang_pack"/>
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/dl_downloaded_title" android:textColor="@color/green_primary" android:textStyle="bold" android:textSize="14sp" android:layout_marginTop="24dp" android:accessibilityHeading="true"/>
+        <TextView android:id="@+id/tvDownloadedEmpty" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/dl_downloaded_empty" android:textColor="@color/text_secondary" android:textSize="14sp" android:layout_marginTop="8dp"/>
+        <LinearLayout android:id="@+id/llDownloadedModels" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="4dp"/>
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/dl_storage_note" android:textColor="@color/text_secondary" android:textSize="13sp" android:layout_marginTop="24dp"/>
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

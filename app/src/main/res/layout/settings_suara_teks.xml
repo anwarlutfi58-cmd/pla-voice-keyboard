@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- RONDE 8: halaman menu Suara ke Teks (dulu Kartu 5 Panel Suara).
+     Kontrol dan ID persis sama seperti sebelumnya. -->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:id="@+id/tvPageTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/menu_suara_teks"
+            android:textColor="@color/text_primary"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="16dp"
+            android:accessibilityHeading="true"
+            android:focusable="true"/>
+
+        <Switch android:id="@+id/swAutoEmoji" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_auto_emoji" android:textColor="@color/text_primary"/>
+        <Switch android:id="@+id/swAutoPunct" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_auto_punct" android:textColor="@color/text_primary"/>
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_sensitivity" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
+        <Spinner android:id="@+id/spSensitivity" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary" android:layout_marginBottom="8dp"/>
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

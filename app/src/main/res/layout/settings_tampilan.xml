@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- RONDE 8: halaman menu Tampilan (dulu Kartu 2 Tampilan).
+     Kontrol dan ID persis sama seperti sebelumnya. -->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:id="@+id/tvPageTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/cat_tampilan"
+            android:textColor="@color/text_primary"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="16dp"
+            android:accessibilityHeading="true"
+            android:focusable="true"/>
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_key_theme" android:textColor="@color/text_secondary" android:layout_marginTop="4dp"/>
+        <Spinner android:id="@+id/spKeyTheme" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary" android:layout_marginBottom="8dp" android:contentDescription="@string/cd_key_theme"/>
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_theme_color" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
+        <Spinner android:id="@+id/spKeyColor" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary" android:layout_marginBottom="8dp"/>
+
+        <Switch android:id="@+id/swPerKeyColors" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_per_key_colors" android:textColor="@color/text_primary"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_per_key_pattern" android:textColor="@color/text_secondary" android:layout_marginTop="4dp"/>
+        <Spinner android:id="@+id/spPerKeyPattern" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary" android:layout_marginBottom="8dp" android:contentDescription="@string/cd_per_key_pattern"/>
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_height" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginBottom="8dp">
+            <Button android:id="@+id/btnHeightSmall" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:layout_marginEnd="4dp" android:backgroundTint="@color/bg_key" android:text="Kecil" android:textColor="@color/text_primary"/>
+            <Button android:id="@+id/btnHeightMedium" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:layout_marginEnd="4dp" android:backgroundTint="@color/bg_key" android:text="Sedang" android:textColor="@color/text_primary"/>
+            <Button android:id="@+id/btnHeightLarge" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:backgroundTint="@color/bg_key" android:text="Besar" android:textColor="@color/text_primary"/>
+        </LinearLayout>
+
+        <Switch android:id="@+id/swNumberRow" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_show_number" android:textColor="@color/text_primary"/>
+        <Switch android:id="@+id/swShowTabBar" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_show_tab_bar" android:textColor="@color/text_primary"/>
+        <Switch android:id="@+id/swShowEnter" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_show_enter" android:textColor="@color/text_primary"/>
+        <Switch android:id="@+id/swShowCommaDot" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_show_comma_dot" android:textColor="@color/text_primary"/>
+        <Switch android:id="@+id/swAutoReturnAbc" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_auto_return_abc" android:textColor="@color/text_primary"/>
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_background_label" android:textColor="@color/text_secondary" android:layout_marginTop="12dp"/>
+        <TextView android:id="@+id/tvBackgroundStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_background_none" android:textColor="@color/text_primary" android:textSize="14sp" android:layout_marginTop="4dp"/>
+        <Button android:id="@+id/btnPickBackground" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="8dp" android:backgroundTint="@color/bg_key" android:text="@string/btn_pick_bg" android:textColor="@color/text_primary" android:contentDescription="@string/cd_pick_bg"/>
+        <Button android:id="@+id/btnDefaultBackground" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="4dp" android:backgroundTint="@color/bg_key" android:text="@string/btn_default_bg" android:textColor="@color/text_primary" android:contentDescription="@string/cd_default_bg"/>
+
+        <Switch android:id="@+id/swMatchPhotoColors" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="8dp" android:text="@string/settings_match_photo_colors" android:textColor="@color/text_primary"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_match_photo_colors_desc" android:textColor="@color/text_secondary" android:textSize="13sp"/>
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>
