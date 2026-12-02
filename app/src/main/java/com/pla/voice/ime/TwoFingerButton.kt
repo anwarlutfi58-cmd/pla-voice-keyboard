@@ -53,6 +53,21 @@ class TwoFingerButton @JvmOverloads constructor(
     private var repeatRunnable: Runnable? = null
     private var cachedVibrationEffect: VibrationEffect? = null
     private var cachedVibDuration = -1
+
+    // --- ATURAN KERAS LUTFI: bunyi & getar TIDAK BOLEH memperlambat sentuhan ---
+    // vibrate() adalah IPC ke layanan sistem dan SoundPool.play()
+    // panggilan native. Keduanya TIDAK PERNAH dipanggil sinkron di
+    // dalam rantai dispatch sentuh: eksekusiAksi() dan getarPendek()
+    // hanya MENGANTREKAN pekerjaan efek ke handler ini (fire-and-
+    // forget). Antrean berjalan SETELAH dispatch sentuh dan commit
+    // selesai, di sela sebelum event sentuh berikutnya diproses —
+    // jadi dengan bunyi DAN getar menyala bersamaan pun, jalur
+    // sentuh tidak menunggu keduanya sama sekali. Runnable yang sama
+    // boleh diantrekan berkali-kali (satu antrean per ketukan), jadi
+    // mengetik cepat tidak menghilangkan bunyi ketukan mana pun.
+    private val effectHandler = Handler(Looper.getMainLooper())
+    private val effectsRunnable = Runnable { jalankanEfekKetukan() }
+    private val shortVibRunnable = Runnable { jalankanGetarPendek() }
     // hasVibrator() adalah panggilan layanan sistem; hasilnya tidak
     // berubah selama proses hidup, jadi cukup ditanya sekali (dulu
     // ditanya pada SETIAP ketukan, sebelum karakter terkirim).
@@ -301,6 +316,8 @@ class TwoFingerButton @JvmOverloads constructor(
 
     override fun onDetachedFromWindow() {
         stopRepeat()
+        effectHandler.removeCallbacks(effectsRunnable)
+        effectHandler.removeCallbacks(shortVibRunnable)
         activePointerIds.clear()
         if (selectedButton === this) selectedButton = null
         selectionMarked = false
@@ -384,7 +401,12 @@ class TwoFingerButton @JvmOverloads constructor(
         return v
     }
 
+    /** Getar penanda singkat — hanya MENGANTREKAN, tidak pernah memanggil vibrator di jalur sentuh. */
     private fun getarPendek() {
+        effectHandler.post(shortVibRunnable)
+    }
+
+    private fun jalankanGetarPendek() {
         try {
             if (vibrator != null && hasVibrator()) {
                 if (Build.VERSION.SDK_INT >= 26) { vibrator.vibrate(VibrationEffect.createOneShot(8, VibrationEffect.DEFAULT_AMPLITUDE)) }
@@ -395,14 +417,22 @@ class TwoFingerButton @JvmOverloads constructor(
 
     private fun eksekusiAksi() {
         if (!isEnabled) return
-        // RONDE 6 (anti-delay): AKSI DULU, bunyi/getar SESUDAHNYA.
-        // vibrator.vibrate() adalah panggilan IPC ke layanan sistem
-        // dan SoundPool.play() panggilan native — keduanya dulu
-        // berjalan SEBELUM karakter terkirim ke editor, jadi setiap
-        // milidetik mereka adalah delay yang dirasakan jari. Sekarang
-        // commit karakter terjadi lebih dulu; bunyi dan getar menyusul
-        // pada ketukan yang sama.
+        // ATURAN KERAS (penegasan Lutfi): jalur sentuh hanya melakukan
+        // COMMIT, lalu selesai. Bunyi dan getar BUKAN bagian dari
+        // rantai ini — keduanya diantrekan sebagai fire-and-forget dan
+        // berjalan setelah dispatch sentuh berakhir (lihat
+        // effectHandler di atas). Urutan per ketukan sekarang:
+        //   1) onActionClick: karakter terkirim ke editor (commit);
+        //   2) post antrean efek: kembali seketika, tanpa menunggu
+        //      SoundPool/Vibrator sama sekali;
+        //   3) dispatchTouchEvent selesai dan mengembalikan true.
+        // Efek menyusul di antrean utama sebelum event berikutnya.
         onActionClick?.invoke()
+        effectHandler.post(effectsRunnable)
+    }
+
+    /** Isi antrean efek ketukan: getar + bunyi. Berjalan DI LUAR jalur sentuh. */
+    private fun jalankanEfekKetukan() {
         try {
             if (vibrateEnabled && vibrator != null && hasVibrator()) {
                 if (Build.VERSION.SDK_INT >= 26) {
