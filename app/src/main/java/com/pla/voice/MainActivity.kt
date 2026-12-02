@@ -557,8 +557,10 @@ class MainActivity : AppCompatActivity() {
             override fun onNothingSelected(p0: AdapterView<*>?) {}
         }
 
-        pgAkses.swTwoFingerMode.isChecked = prefs.twoFingerMode
-        pgAkses.swTwoFingerMode.setOnCheckedChangeListener { _, v -> prefs.twoFingerMode = v; sendRefreshBroadcast() }
+        // RONDE 9: saklar Mode 2 Jari DIGANTI Mode Ketuk Dua Kali
+        // (kunci preferensi baru; bawaan mati, tidak memaksa aktif).
+        pgAkses.swDoubleTapMode.isChecked = prefs.doubleTapMode
+        pgAkses.swDoubleTapMode.setOnCheckedChangeListener { _, v -> prefs.doubleTapMode = v; sendRefreshBroadcast() }
 
         val touchOptions = listOf(getString(R.string.touch_sens_slow), getString(R.string.touch_sens_normal), getString(R.string.touch_sens_fast))
         pgAkses.spTouchSensitivity.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, touchOptions)

@@ -172,9 +172,17 @@ class Prefs(context: Context) {
         get() = sp.getInt("vibrate_duration", 25)
         set(v) = sp.edit().putInt("vibrate_duration", v.coerceIn(5, 200)).apply()
 
-    var twoFingerMode: Boolean
-        get() = false
-        set(_) {}
+    /**
+     * Mode Ketuk Dua Kali (ronde 9, MENGGANTIKAN Mode 2 Jari).
+     * Kunci BARU "double_tap_mode", bawaan MATI: nilai saklar dua jari
+     * lama tidak pernah memaksa mode ini aktif — pengguna harus
+     * menyalakannya sendiri dari halaman Aksesibilitas. Bila aktif,
+     * semua tombol keyboard bekerja dengan ketuk dua kali (ketukan
+     * pertama memilih, ketukan kedua mengaktifkan).
+     */
+    var doubleTapMode: Boolean
+        get() = sp.getBoolean("double_tap_mode", false)
+        set(v) = sp.edit().putBoolean("double_tap_mode", v).apply()
 
     var micSensitivity: Int
         get() = sp.getInt("mic_sensitivity", 1)

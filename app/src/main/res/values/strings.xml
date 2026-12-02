@@ -95,7 +95,8 @@
     <string name="vib_long">Panjang (50ms)</string>
 
     <string name="cat_aksesibilitas">Aksesibilitas</string>
-    <string name="settings_two_finger">Mode 2 Sentuhan (Wajib 2 Jari)</string>
+    <string name="settings_double_tap_mode">Mode Ketuk Dua Kali</string>
+    <string name="settings_double_tap_mode_desc">Ketuk pertama memilih tombol, ketuk kedua mengaktifkannya. Berlaku untuk semua tombol keyboard — huruf, angka, simbol, spasi, hapus, dan tab. Cocok dipakai dengan TalkBack atau pembaca layar lain, tanpa perlu dua jari.</string>
     <string name="settings_sensitivity">Sensitivitas Mikrofon</string>
     <string name="settings_delete_mode">Aksi Tombol Hapus (⌫)</string>
     <string name="delete_mode_char">Per karakter</string>
