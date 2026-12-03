@@ -43,8 +43,13 @@ class TwoFingerButton @JvmOverloads constructor(
     /** Bila true (dipakai tombol Backspace), aksi diulang selama tombol ditahan. */
     var repeatOnHold: Boolean = false
 
-    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-    private val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+    // RONDE 16: layanan sistem diambil dari cache bersama (companion),
+    // bukan getSystemService() per tombol. Membangun panel = membangun
+    // puluhan-ratusan tombol; dulu SETIAP tombol membayar panggilan
+    // layanan sistem sendiri saat konstruksi, ikut memperlambat
+    // kemunculan keyboard.
+    private val audioManager: AudioManager? get() = sharedAudioManager(context)
+    private val vibrator: Vibrator? get() = sharedVibrator(context)
 
     private var firedOnDown = false
     private var lastTapTime = 0L
@@ -408,9 +413,10 @@ class TwoFingerButton @JvmOverloads constructor(
 
     private fun jalankanGetarPendek() {
         try {
-            if (vibrator != null && hasVibrator()) {
-                if (Build.VERSION.SDK_INT >= 26) { vibrator.vibrate(VibrationEffect.createOneShot(8, VibrationEffect.DEFAULT_AMPLITUDE)) }
-                else { @Suppress("DEPRECATION") vibrator.vibrate(8) }
+            val vib = vibrator
+            if (vib != null && hasVibrator()) {
+                if (Build.VERSION.SDK_INT >= 26) { vib.vibrate(VibrationEffect.createOneShot(8, VibrationEffect.DEFAULT_AMPLITUDE)) }
+                else { @Suppress("DEPRECATION") vib.vibrate(8) }
             }
         } catch (_: Exception) {}
     }
@@ -434,11 +440,12 @@ class TwoFingerButton @JvmOverloads constructor(
     /** Isi antrean efek ketukan: getar + bunyi. Berjalan DI LUAR jalur sentuh. */
     private fun jalankanEfekKetukan() {
         try {
-            if (vibrateEnabled && vibrator != null && hasVibrator()) {
+            val vib2 = vibrator
+            if (vibrateEnabled && vib2 != null && hasVibrator()) {
                 if (Build.VERSION.SDK_INT >= 26) {
                     if (cachedVibDuration != vibrateDuration) { cachedVibrationEffect = VibrationEffect.createOneShot(vibrateDuration.toLong(), VibrationEffect.DEFAULT_AMPLITUDE); cachedVibDuration = vibrateDuration }
-                    cachedVibrationEffect?.let { vibrator.vibrate(it) }
-                } else { @Suppress("DEPRECATION") vibrator.vibrate(vibrateDuration.toLong()) }
+                    cachedVibrationEffect?.let { vib2.vibrate(it) }
+                } else { @Suppress("DEPRECATION") vib2.vibrate(vibrateDuration.toLong()) }
             }
         } catch (_: Exception) {}
         try {
@@ -459,6 +466,24 @@ class TwoFingerButton @JvmOverloads constructor(
     companion object {
         /** Jendela ketuk-dua untuk tombol yang wajib diketuk dua kali. */
         const val DOUBLE_TAP_WINDOW_MS = 1000L
+
+        // RONDE 16: cache layanan sistem bersama seluruh tombol.
+        @Volatile private var cachedAudioManager: AudioManager? = null
+        @Volatile private var cachedVibrator: Vibrator? = null
+
+        private fun sharedAudioManager(context: Context): AudioManager? {
+            cachedAudioManager?.let { return it }
+            val v = context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            cachedAudioManager = v
+            return v
+        }
+
+        private fun sharedVibrator(context: Context): Vibrator? {
+            cachedVibrator?.let { return it }
+            val v = context.applicationContext.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            cachedVibrator = v
+            return v
+        }
 
         /** Warna lapisan penanda tombol terpilih pada Mode Ketuk Dua Kali (kuning tembus pandang). */
         private const val SELECTION_OVERLAY_COLOR = 0x4DFFC107.toInt()

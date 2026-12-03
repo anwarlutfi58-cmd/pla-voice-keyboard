@@ -1,8 +1,6 @@
 package com.pla.voice.data
 
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.Executors
@@ -50,11 +48,13 @@ object UsageStore {
     @Volatile private var file: File? = null
     @Volatile private var loaded = false
 
-    private val saveExecutor = Executors.newSingleThreadExecutor { r ->
+    // RONDE 16: executor TERJADWAL — penyimpanan tidak lagi lewat
+    // Handler thread utama sama sekali (dulu writeSnapshot berjalan di
+    // main thread: menyalin dua peta + menyiapkan tulis di jalur UI).
+    private val saveExecutor = Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, "usagestore-save").apply { isDaemon = true }
     }
-    private val saveHandler = Handler(Looper.getMainLooper())
-    private val saveRunnable = Runnable { writeSnapshot() }
+    @Volatile private var pendingSave: java.util.concurrent.ScheduledFuture<*>? = null
 
     fun init(context: Context) {
         if (file != null) return
@@ -139,8 +139,13 @@ object UsageStore {
     }
 
     private fun scheduleSave() {
-        saveHandler.removeCallbacks(saveRunnable)
-        saveHandler.postDelayed(saveRunnable, 800)
+        // RONDE 16: debounce 800 ms -> 5 detik dan seluruhnya di latar:
+        // pencatatan emoji/stiker yang beruntun menyatu jadi SATU
+        // penulisan, dan thread utama tidak tersentuh sama sekali.
+        try {
+            pendingSave?.cancel(false)
+            pendingSave = saveExecutor.schedule({ writeSnapshot() }, 5, java.util.concurrent.TimeUnit.SECONDS)
+        } catch (_: Exception) {}
     }
 
     private fun record(map: java.util.concurrent.ConcurrentHashMap<String, Stat>, id: String, pkg: String?) {

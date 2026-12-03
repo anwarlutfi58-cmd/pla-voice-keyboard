@@ -171,6 +171,56 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     // Prefs setiap keyboard dibuka — bukan hanya saat input view dibuat.
     private val propButtons = mutableListOf<TwoFingerButton>()
 
+    // --- RONDE 16 (kecepatan): snapshot preferensi untuk jalur panas ---
+    // Dulu setupButtonProperties membaca SharedPreferences 6x PER TOMBOL
+    // (ratusan bacaan per pembangunan panel, dan panel dibangun ulang
+    // tiap sesi). Sekarang nilai yang dipakai tombol dibaca SEKALI per
+    // sesi ke field-field ini; tombol hanya menyalin field.
+    private var cSoundEnabled = true
+    private var cSoundVolume = 50
+    private var cVibrate = true
+    private var cVibrateDuration = 25
+    private var cTouchSensitivity = 1
+    private var cDoubleTapMode = false
+    private var cTranslateTyping = false
+
+    private fun refreshPropsCache() {
+        cSoundEnabled = prefs.soundEnabled
+        cSoundVolume = prefs.soundVolume
+        cVibrate = prefs.vibrate
+        cVibrateDuration = prefs.vibrateDurationMs
+        cTouchSensitivity = prefs.touchSensitivity
+        cDoubleTapMode = prefs.doubleTapMode
+        cTranslateTyping = prefs.translateTyping
+    }
+
+    // --- RONDE 16: panel emoji/stiker MALAS (lazy) ---
+    // Dulu kisi emoji (100+ tombol) + stiker dibangun di
+    // onCreateInputView DAN dibangun ulang di SETIAP onStartInput,
+    // walau panelnya tidak pernah dibuka — pekerjaan terberat di jalur
+    // kemunculan. Sekarang panel hanya dibangun saat benar-benar
+    // dibuka, dan dibangun ulang hanya bila kotor (aplikasi berganti
+    // atau ada pemakaian baru sejak terakhir dibangun).
+    private var emojiBuilt = false
+    private var emojiDirty = true
+    private var emojiBuiltPackage: String? = null
+
+    // --- RONDE 16: tanda tangan pembangunan panel huruf ---
+    // onStartInput dulu membangun ulang SELURUH panel huruf tanpa
+    // syarat. Sekarang pembangunan dilewati bila tidak ada yang
+    // berubah sejak pembangunan terakhir (mode, jenis kolom, dan
+    // preferensi tampilan yang memengaruhi panel semuanya sama).
+    private var qwertyBuiltSignature: String? = null
+    private var lastLabelShift: Boolean? = null
+
+    private fun qwertySignature(): String = listOf(
+        symbolPage, numericPadActive, numericField,
+        prefs.showNumberRow, prefs.showCommaDot, prefs.showEnterBtn,
+        prefs.textSizeSp, prefs.keyTheme, prefs.keyColorResId,
+        prefs.perKeyColors, prefs.perKeyPattern, prefs.matchPhotoColors,
+        prefs.photoDerivedStamp, prefs.deleteMode
+    ).joinToString("|")
+
     private val settingsReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == "com.pla.voice.SETTINGS_CHANGED") {
@@ -182,6 +232,9 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     override fun onCreate() {
         super.onCreate()
         prefs = Prefs(this)
+        refreshPropsCache()
+        // RONDE 16: WordBank.init kini memuat di latar (lihat WordBank)
+        // — tidak ada lagi baca-disk/parse JSON di thread utama sini.
         WordBank.init(this)
         UsageStore.init(this)
         SoundEngine.init(this)
@@ -199,6 +252,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             rootView = root
             propButtons.clear()
             bindViews(root)
+            refreshPropsCache()
             // Muat ulang gaya suara aktif tiap input view dibuat (termasuk
             // setelah pengaturan berubah), bukan hanya saat service dibuat.
             SoundEngine.loadStyle(this, prefs.soundStyle)
@@ -212,7 +266,10 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             tvStatus?.contentDescription = getString(R.string.status_idle)
             setupTabs()
             buildQwerty()
-            refreshEmojiPanel()
+            // RONDE 16: panel emoji/stiker TIDAK dibangun di sini —
+            // dibangun malas saat panelnya pertama dibuka (switchPanel).
+            emojiBuilt = false
+            emojiDirty = true
             setupVoicePanel()
             setupSettingsPanel()
             applyVisibilitySettings()
@@ -238,6 +295,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         // kebenaran tunggal yang sama dengan yang ditulis layar
         // pengaturan): saklar/volume/gaya bunyi yang diubah pengguna
         // tidak mungkin basi di tombol.
+        refreshPropsCache()
         propButtons.forEach { setupButtonProperties(it) }
         shiftOn = prefs.uppercase
         currentWord.setLength(0)
@@ -264,15 +322,29 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         // karena Lutfi menegaskan keyboard yang dibuka lagi tidak
         // boleh langsung membuka di tanda baca tempat ia berhenti.
         symbolPage = 0
-        // Panel huruf mungkin sudah terlanjur dibangun dengan halaman
-        // simbol dari sesi sebelumnya (urutan panggilan sistem bisa
-        // berbeda-beda); bangun ulang agar tampilannya pasti huruf.
-        // Ini pekerjaan sekali per sesi, bukan per ketukan.
-        if (qwertyContainer != null) buildQwerty()
-        // RONDE 11: urutan "Terakhir Dipakai" dan stiker mengikuti
-        // kebiasaan pada aplikasi yang BARU dibuka ini — bangun ulang
-        // panel emoji/stiker sekali per sesi (bukan per ketukan).
-        if (emojiContainer != null) refreshEmojiPanel()
+        // RONDE 16: panel huruf dibangun ulang HANYA bila tanda tangan
+        // pembangunannya berubah (reset ke huruf mengubah symbolPage,
+        // kolom angka mengubah numericPadActive, dst.). Bila sama
+        // persis dengan yang sudah tampil — keadaan paling umum saat
+        // berpindah kolom/aplikasi sejenis — pembangunan dilewati
+        // seluruhnya; cukup samakan label huruf dengan keadaan shift.
+        // (Ronde 10 tetap ditegakkan: symbolPage SELALU direset di
+        // atas, jadi sesi baru pasti mulai dari huruf; bila panel
+        // sedang menampilkan simbol, tanda tangannya beda dan panel
+        // memang dibangun ulang ke huruf.)
+        if (qwertyContainer != null) {
+            if (qwertyContainer!!.childCount == 0 || qwertyBuiltSignature != qwertySignature()) {
+                buildQwerty()
+            } else {
+                if (lastLabelShift != shiftOn) refreshLetterLabels()
+                refreshBackspaceDescription()
+            }
+        }
+        // RONDE 16: panel emoji/stiker TIDAK dibangun ulang di sini.
+        // Aplikasi yang baru dibuka hanya menandai panel kotor;
+        // urutan per aplikasi diterapkan saat panel benar-benar
+        // dibuka berikutnya (switchPanel), bukan di jalur kemunculan.
+        if (currentPackage != emojiBuiltPackage) emojiDirty = true
         if (!restarting) {
             switchPanel(Panel.QWERTY, announce = false)
         }
@@ -376,22 +448,45 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         val path = prefs.keyboardBackgroundPath ?: return
         val file = File(path)
         if (!file.exists()) return
+        val stamp = "${file.lastModified()}:${file.length()}"
+        val cached = cachedBgBitmap
+        if (cached != null && cachedBgPath == path && cachedBgStamp == stamp && !cached.isRecycled) {
+            installBackgroundBitmap(root, file, cached)
+            return
+        }
+        // RONDE 16: decode foto TIDAK lagi sinkron di thread utama.
+        // Dulu BitmapFactory.decodeFile berjalan di onCreateInputView,
+        // jadi keyboard yang memakai foto latar membayar decode gambar
+        // penuh SEBELUM tampil. Sekarang keyboard tampil seketika
+        // dengan latar bawaan; foto ter-decode di latar dan dipasang
+        // begitu siap (biasanya sekejap, dan sesudah itu selalu dari
+        // cache bitmap di atas). Ekstraksi warna turunan foto ikut di
+        // latar; warna tombol disegarkan saat foto terpasang.
+        scope.launch {
+            val bmp = withContext(Dispatchers.Default) {
+                try {
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(path, bounds)
+                    var sample = 1
+                    while ((bounds.outWidth / sample) > 1440 || (bounds.outHeight / sample) > 1440) sample *= 2
+                    BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
+                } catch (_: Exception) { null }
+            } ?: return@launch
+            if (rootView !== root) return@launch
+            if (prefs.keyboardBackgroundPath != path) return@launch
+            cachedBgPath = path
+            cachedBgBitmap = bmp
+            cachedBgStamp = stamp
+            installBackgroundBitmap(root, file, bmp)
+            // Warna per tombol / turunan foto mungkin terlewat pada
+            // pembangunan panel pertama (foto belum siap saat itu).
+            applyPerKeyColors()
+        }
+    }
+
+    /** Pasang bitmap latar + scrim ke root (dipakai jalur cache sinkron dan jalur decode latar ronde 16). */
+    private fun installBackgroundBitmap(root: KeyboardRootLayout, file: File, bmp: android.graphics.Bitmap) {
         try {
-            val bmp: android.graphics.Bitmap
-            val stamp = "${file.lastModified()}:${file.length()}"
-            val cached = cachedBgBitmap
-            if (cached != null && cachedBgPath == path && cachedBgStamp == stamp && !cached.isRecycled) {
-                bmp = cached
-            } else {
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeFile(path, bounds)
-                var sample = 1
-                while ((bounds.outWidth / sample) > 1440 || (bounds.outHeight / sample) > 1440) sample *= 2
-                bmp = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return
-                cachedBgPath = path
-                cachedBgBitmap = bmp
-                cachedBgStamp = stamp
-            }
             // Warna menyesuaikan foto hanya dihitung bila saklarnya
             // aktif; selain itu tidak ada biaya apa pun dari fitur ini.
             if (prefs.matchPhotoColors) {
@@ -447,15 +542,17 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     }
 
     private fun setupButtonProperties(btn: TwoFingerButton) {
-        btn.soundEnabled = prefs.soundEnabled; btn.soundVolume = prefs.soundVolume
-        btn.vibrateEnabled = prefs.vibrate; btn.vibrateDuration = prefs.vibrateDurationMs
-        btn.touchSensitivity = prefs.touchSensitivity
+        // RONDE 16: dari snapshot refreshPropsCache() — tanpa bacaan
+        // SharedPreferences per tombol sama sekali.
+        btn.soundEnabled = cSoundEnabled; btn.soundVolume = cSoundVolume
+        btn.vibrateEnabled = cVibrate; btn.vibrateDuration = cVibrateDuration
+        btn.touchSensitivity = cTouchSensitivity
         // RONDE 9: Mode Ketuk Dua Kali dibaca dari Prefs yang sama untuk
         // SEMUA tombol (huruf, angka, simbol, spasi, hapus, enter, tab,
         // saran, emoji, mikrofon) — dan disegarkan di onStartInput lewat
         // daftar propButtons, jadi perubahan saklar di pengaturan
         // langsung berlaku tanpa membangun ulang service.
-        btn.doubleTapMode = prefs.doubleTapMode
+        btn.doubleTapMode = cDoubleTapMode
         if (btn !in propButtons) propButtons.add(btn)
     }
 
@@ -526,6 +623,11 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     }
 
     private fun switchPanel(panel: Panel, announce: Boolean = true) {
+        // RONDE 16: bangun panel emoji/stiker tepat saat akan dibuka,
+        // hanya bila belum dibangun / kotor / aplikasi berganti.
+        if (panel == Panel.EMOJI && (!emojiBuilt || emojiDirty || emojiBuiltPackage != currentPackage)) {
+            refreshEmojiPanel()
+        }
         currentPanel = panel
         panelQwerty?.visibility = if (panel == Panel.QWERTY) View.VISIBLE else View.GONE
         panelEmoji?.apply { visibility = if (panel == Panel.EMOJI) View.VISIBLE else View.GONE; importantForAccessibility = if (panel == Panel.EMOJI) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
@@ -594,6 +696,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         }
         assemblePanel(container, contentRows, bottomRow)
         refreshLetterLabels(); refreshBackspaceDescription(); applyPerKeyColors()
+        qwertyBuiltSignature = qwertySignature()
     }
 
     /**
@@ -912,7 +1015,10 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             }
         }
         if (w.length >= 2 && !w.any { it.isDigit() }) {
-            scope.launch(Dispatchers.IO) { WordBank.learnWord(w) }
+            // RONDE 16: learnWord kini hanya mencatat ke antrean batch
+            // konkuren WordBank (tanpa coroutine, tanpa I/O, tanpa
+            // kunci) — aman dan murah dipanggil langsung di sini.
+            WordBank.learnWord(w)
         }
     }
 
@@ -1007,7 +1113,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
      * dan itupun sepenuhnya DIAM — tanpa pengumuman apa pun saat
      * mengetik (lihat maybeTranslateTyping).
      */
-    private fun typingTranslateEnabled(): Boolean = prefs.translateTyping
+    private fun typingTranslateEnabled(): Boolean = cTranslateTyping // RONDE 16: snapshot per sesi, tanpa bacaan Prefs per ketukan (noteTyped memanggil ini tiap karakter)
 
     private fun noteTyped() { lastTypeTime = System.currentTimeMillis(); translateGeneration++; if (!typingTranslateEnabled() || isPasswordField) return; mainHandler.removeCallbacks(idleTranslateRunnable); mainHandler.postDelayed(idleTranslateRunnable, 1500) }
     private fun typingAllowed(): Boolean = typingTranslateEnabled() && !isPasswordField && !isTranslatingTyping && prefs.sourceLang != prefs.targetLang && currentInputConnection != null
@@ -1102,7 +1208,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     }
 
     private fun toggleShift() { shiftOn = !shiftOn; prefs.uppercase = shiftOn; refreshLetterLabels(); rootView?.announceForAccessibility(if (shiftOn) "Huruf besar" else "Huruf kecil") }
-    private fun refreshLetterLabels() { letterButtons.forEach { b -> val base = b.contentDescription.toString(); b.text = if (shiftOn) base.uppercase() else base } }
+    private fun refreshLetterLabels() { lastLabelShift = shiftOn; letterButtons.forEach { b -> val base = b.contentDescription.toString(); b.text = if (shiftOn) base.uppercase() else base } }
     private fun refreshBackspaceDescription() { val desc = when (prefs.deleteMode) { "word" -> getString(R.string.cd_backspace_word); "paragraph" -> getString(R.string.cd_backspace_paragraph); else -> getString(R.string.cd_backspace_char) }; backspaceButtons.forEach { it.contentDescription = desc } }
     private fun applyVisibilitySettings() { tabBar?.visibility = if (prefs.showTabBar) View.VISIBLE else View.GONE; tabVoice?.visibility = if (prefs.hideMicTab) View.GONE else View.VISIBLE; tabEmoji?.visibility = if (prefs.hideEmojiTab) View.GONE else View.VISIBLE }
 
@@ -1111,6 +1217,9 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         highlightEmojiModeButtons()
         buildEmojiCategories()
         if (emojiMode == EmojiMode.EMOJI) buildEmojiGrid(currentEmojiCat) else buildStickerGrid(currentStickerPack)
+        emojiBuilt = true
+        emojiDirty = false
+        emojiBuiltPackage = currentPackage
     }
 
     private fun highlightEmojiModeButtons() {
@@ -1205,6 +1314,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private fun sendSticker(sticker: StickerRepository.Sticker) {
         typeGen++; currentWord.setLength(0)
         UsageStore.recordSticker(sticker.id, currentPackage)
+        emojiDirty = true
         val ic = currentInputConnection ?: run { Toast.makeText(this, "Kolom teks tidak aktif", Toast.LENGTH_SHORT).show(); return }
         val ei = currentInputEditorInfo
         scope.launch {
@@ -1221,7 +1331,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         val cols = 7; var i = 0
         while (i < emojis.size) {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)) }
-            for (j in 0 until cols) { if (i + j < emojis.size) { val emoji = emojis[i + j]; row.addView(TwoFingerButton(this).apply { text = emoji; textSize = 22f; isAllCaps = false; setTextColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.textRes ?: R.color.text_primary)); setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.panelRes ?: R.color.bg_panel)); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { setMargins(dp(1), 0, dp(1), 0) }; contentDescription = EmojiRepository.describe(emoji); setupButtonProperties(this); requireDoubleTap = true; onActionClick = { typeGen++; commitPlain(emoji); currentWord.setLength(0); prefs.addRecentEmoji(emoji); UsageStore.recordEmoji(emoji, currentPackage); rootView?.announceForAccessibility("${EmojiRepository.describe(emoji)} disisipkan") } }) } else row.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) }) }
+            for (j in 0 until cols) { if (i + j < emojis.size) { val emoji = emojis[i + j]; row.addView(TwoFingerButton(this).apply { text = emoji; textSize = 22f; isAllCaps = false; setTextColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.textRes ?: R.color.text_primary)); setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.panelRes ?: R.color.bg_panel)); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { setMargins(dp(1), 0, dp(1), 0) }; contentDescription = EmojiRepository.describe(emoji); setupButtonProperties(this); requireDoubleTap = true; onActionClick = { typeGen++; commitPlain(emoji); currentWord.setLength(0); UsageStore.recordEmoji(emoji, currentPackage); emojiDirty = true; scope.launch(Dispatchers.IO) { prefs.addRecentEmoji(emoji) }; rootView?.announceForAccessibility("${EmojiRepository.describe(emoji)} disisipkan") } }) } else row.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) }) }
             parent.addView(row); i += cols
         }
     }

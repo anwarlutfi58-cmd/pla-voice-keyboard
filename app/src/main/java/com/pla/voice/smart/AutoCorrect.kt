@@ -146,6 +146,14 @@ object AutoCorrect {
     private var cachedVersion: Int = -1
     @Volatile
     private var rebuildScheduled = false
+    // RONDE 16: pembangunan ulang indeks kandidat dibatasi paling
+    // sering 10 detik sekali. Indeks terbit terakhir tetap dipakai
+    // selama jeda itu — kata yang baru dipelajari masuk koreksi
+    // paling lambat 10 detik kemudian, bukan dengan membangun ulang
+    // indeks (pindai ±4.000 kata) pada hampir setiap spasi seperti
+    // sebelumnya. Inilah "lebih cerdas, tidak selalu mengingat".
+    @Volatile
+    private var lastRebuildAtMs = 0L
 
     private val rebuildExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
         Thread(r, "autocorrect-candidates").apply { isDaemon = true }
@@ -154,7 +162,10 @@ object AutoCorrect {
     private fun ensureCandidates() {
         val v = WordBank.dataVersion
         if (v == cachedVersion || rebuildScheduled) return
+        if (candidateBuckets.isNotEmpty() &&
+            System.currentTimeMillis() - lastRebuildAtMs < 10_000L) return
         rebuildScheduled = true
+        lastRebuildAtMs = System.currentTimeMillis()
         rebuildExecutor.execute {
             try {
                 val out = HashSet<String>()

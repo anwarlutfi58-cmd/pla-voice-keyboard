@@ -33,7 +33,8 @@ object WordBank {
     // pembangunan JSON. Penulisan majemuk tetap @Synchronized.
     private var stats = java.util.concurrent.ConcurrentHashMap<String, WordStats>()
     private val pairRejections = java.util.concurrent.ConcurrentHashMap<String, Int>()
-    private var loaded = false
+    @Volatile private var loaded = false
+    @Volatile private var loading = false
     private lateinit var file: java.io.File
 
     /**
@@ -86,40 +87,95 @@ object WordBank {
     )
     private val baseSet = baseWords.map { it.lowercase() }.toSet()
 
-    @Synchronized
+    // RONDE 16 (kecepatan): init TIDAK lagi membaca + mem-parse
+    // wordbank.json (sampai 4.000 kata) secara SINKRON di thread utama.
+    // Dulu VoiceImeService.onCreate memanggil init ini di main thread,
+    // jadi SETIAP kemunculan pertama keyboard membayar baca-disk +
+    // parse JSON penuh sebelum satu tombol pun tampil — salah satu
+    // penyebab terbukti keyboard lama muncul. Sekarang berkas dimuat
+    // di executor latar; selama muatan belum selesai, saran/koreksi
+    // cukup memakai keadaan kosong (contains/suggest sudah aman pada
+    // peta kosong) dan kata yang dipelajari masuk antrean batch di
+    // bawah, diterapkan begitu muatan selesai — tidak ada yang hilang,
+    // tidak ada yang menunggu disk.
     fun init(context: Context) {
-        if (loaded) return
+        if (loaded || loading) return
+        loading = true
         file = java.io.File(context.applicationContext.filesDir, "wordbank.json")
-        try {
-            if (file.exists()) {
-                val root = JSONObject(file.readText())
-                val words = root.optJSONObject("words")
-                if (words != null) {
-                    words.keys().forEach { k ->
-                        val o = words.optJSONObject(k)
-                        if (o != null) {
-                            stats[k] = WordStats(
-                                o.optInt("c", 0), o.optInt("p", 0), o.optInt("a", 0),
-                                o.optInt("r", 0), o.optLong("t", 0L), o.optBoolean("u", false)
-                            )
+        saveExecutor.execute {
+            try {
+                if (file.exists()) {
+                    val root = JSONObject(file.readText())
+                    val words = root.optJSONObject("words")
+                    if (words != null) {
+                        words.keys().forEach { k ->
+                            val o = words.optJSONObject(k)
+                            if (o != null) {
+                                stats[k] = WordStats(
+                                    o.optInt("c", 0), o.optInt("p", 0), o.optInt("a", 0),
+                                    o.optInt("r", 0), o.optLong("t", 0L), o.optBoolean("u", false)
+                                )
+                            }
+                        }
+                        val pairs = root.optJSONObject("pairReject")
+                        pairs?.keys()?.forEach { k -> pairRejections[k] = pairs.optInt(k) }
+                    } else {
+                        root.keys().forEach { k ->
+                            val lk = k.lowercase()
+                            stats[lk] = WordStats(count = root.optInt(k, 1), personal = lk !in baseSet)
                         }
                     }
-                    val pairs = root.optJSONObject("pairReject")
-                    pairs?.keys()?.forEach { k -> pairRejections[k] = pairs.optInt(k) }
-                } else {
-                    // Format lama: objek datar kata -> frekuensi
-                    root.keys().forEach { k ->
-                        val lk = k.lowercase()
-                        stats[lk] = WordStats(count = root.optInt(k, 1), personal = lk !in baseSet)
-                    }
                 }
+            } catch (_: Exception) {}
+            for (w in baseWords) {
+                val lw = w.lowercase()
+                if (!stats.containsKey(lw)) stats[lw] = WordStats(count = 1)
             }
-        } catch (_: Exception) {}
-        for (w in baseWords) {
-            val lw = w.lowercase()
-            if (!stats.containsKey(lw)) stats[lw] = WordStats(count = 1)
+            loaded = true
+            loading = false
+            dataVersion++
+            flushPendingLearn()
         }
-        loaded = true
+    }
+
+    // --- RONDE 16: pembelajaran BATCH (permintaan Lutfi: "buat lebih
+    // cerdas, jangan selalu mengingat terus") ---
+    // Dulu SETIAP kata selesai langsung: bump di bawah kunci + dataVersion++
+    // (memicu pembangunan ulang indeks kandidat AutoCorrect) + salinan
+    // HashMap seluruh kamus untuk save(). Mengetik cepat = pekerjaan
+    // mengingat terus-menerus menyaingi CPU jalur ketik.
+    // Sekarang kata selesai hanya DICATAT RINGAN ke peta antrean
+    // konkuren (tanpa kunci, tanpa I/O, tanpa salinan); antrean
+    // diterapkan sekaligus tiap jeda mengetik (4 detik) atau tiap 32
+    // kata, dataVersion naik SEKALI per batch, dan save cukup SATU kali
+    // per batch. Hasil belajarnya sama, bebannya menyatu.
+    private val pendingLearn = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    @Volatile private var flushScheduled = false
+
+    private fun queueLearn(word: String, weight: Int) {
+        pendingLearn.merge(word, weight) { a, b -> a + b }
+        if (pendingLearn.size >= 32) {
+            saveExecutor.execute { flushPendingLearn() }
+        } else if (!flushScheduled) {
+            flushScheduled = true
+            try {
+                saveExecutor.schedule({
+                    flushScheduled = false
+                    flushPendingLearn()
+                }, 4, java.util.concurrent.TimeUnit.SECONDS)
+            } catch (_: Exception) { flushScheduled = false }
+        }
+    }
+
+    @Synchronized
+    private fun flushPendingLearn() {
+        if (!loaded || pendingLearn.isEmpty()) return
+        val batch = HashMap(pendingLearn)
+        pendingLearn.clear()
+        for ((w, weight) in batch) bump(w, weight)
+        dataVersion++
+        trimIfNeeded()
+        save()
     }
 
     private fun scoreOf(s: WordStats): Int =
@@ -133,25 +189,19 @@ object WordBank {
     }
 
     /** Catat teks bebas (hasil suara / saran lama) sebagai bahan belajar. */
-    @Synchronized
     fun learn(text: String) {
-        if (!loaded) return
+        // RONDE 16: masuk antrean batch — berlaku juga sebelum muatan
+        // awal selesai (diterapkan flush saat loaded, lihat init).
         Regex("[A-Za-z]{2,}").findAll(text.lowercase()).forEach { m ->
-            bump(m.value, 1)
+            queueLearn(m.value, 1)
         }
-        trimIfNeeded()
-        save()
     }
 
     /** Sinyal 1: kata selesai diketik dan dibiarkan apa adanya. */
-    @Synchronized
     fun learnWord(word: String, weight: Int = 1) {
-        if (!loaded) return
         val w = word.lowercase()
         if (w.length < 2 || w.any { it.isDigit() }) return
-        bump(w, weight)
-        trimIfNeeded()
-        save()
+        queueLearn(w, weight)
     }
 
     private fun bump(w: String, weight: Int) {
@@ -235,6 +285,7 @@ object WordBank {
         stats = java.util.concurrent.ConcurrentHashMap()
         for (w in baseWords) stats[w.lowercase()] = WordStats(count = 1)
         pairRejections.clear()
+        pendingLearn.clear()
         dataVersion++
         save(delayMs = 0)
     }
@@ -251,18 +302,22 @@ object WordBank {
     }
 
     /**
-     * Jadwalkan penyimpanan. Yang diambil saat ini hanya salinan dangkal
-     * kedua peta; pembangunan JSON dan penulisan ke disk dilakukan
-     * thread latar setelah jeda [delayMs], seluruhnya di luar kunci —
-     * perubahan yang beruntun menyatu menjadi satu penulisan.
+     * RONDE 16: Jadwalkan penyimpanan. Versi lama menyalin SELURUH
+     * kedua peta (sampai 4.000 entri) pada SETIAP kata selesai, di
+     * thread pemanggil dan di bawah kunci belajar — itulah "selalu
+     * mengingat" yang membebani. Sekarang pemanggil hanya menjadwalkan
+     * (membatalkan jadwal sebelumnya); salinan, pembangunan JSON, dan
+     * penulisan disk seluruhnya terjadi di thread latar saat jadwal
+     * jatuh tempo (debounce diperpanjang 800 ms -> 5 detik, dan flush
+     * batch belajar sudah menyatukan banyak kata jadi satu save).
      */
-    private fun save(delayMs: Long = 800) {
-        val statsCopy = HashMap(stats)
-        val pairsCopy = HashMap(pairRejections)
+    private fun save(delayMs: Long = 5000) {
         try {
             pendingSave?.cancel(false)
             pendingSave = saveExecutor.schedule({
                 try {
+                    val statsCopy = HashMap(stats)
+                    val pairsCopy = HashMap(pairRejections)
                     val words = JSONObject()
                     statsCopy.forEach { (k, v) ->
                         words.put(k, JSONObject()
