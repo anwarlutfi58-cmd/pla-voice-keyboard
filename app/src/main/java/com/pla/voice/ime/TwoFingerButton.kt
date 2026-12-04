@@ -449,7 +449,15 @@ class TwoFingerButton @JvmOverloads constructor(
                     // RONDE 17: efek dari gaya getaran terpilih (pola
                     // halus VibrationStyles), di-cache per gaya+durasi.
                     if (cachedVibDuration != vibrateDuration || cachedVibStyle != vibrateStyle) {
-                        cachedVibrationEffect = com.pla.voice.data.VibrationStyles.effect(vibrateStyle, vibrateDuration)
+                        // PERBAIKAN getar mati ronde 17: pembuatan efek
+                        // dibungkus sendiri — bila suatu gaya gagal
+                        // dibuat, jatuh ke getar satu ketuk biasa
+                        // supaya getaran TIDAK PERNAH mati diam-diam.
+                        cachedVibrationEffect = try {
+                            com.pla.voice.data.VibrationStyles.effect(vibrateStyle, vibrateDuration)
+                        } catch (_: Exception) {
+                            VibrationEffect.createOneShot(vibrateDuration.toLong().coerceIn(5, 200), VibrationEffect.DEFAULT_AMPLITUDE)
+                        }
                         cachedVibDuration = vibrateDuration
                         cachedVibStyle = vibrateStyle
                     }

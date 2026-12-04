@@ -37,18 +37,30 @@ object VibrationStyles {
         Style("turun", "Turun Bertahap")
     )
 
-    /** (timings, amplitudos) satu gaya; timings mulai dengan jeda 0. */
+    /**
+     * (timings, amplitudos) satu gaya. timings mulai dengan jeda 0.
+     *
+     * PERBAIKAN (laporan Lutfi: getar mati total sesudah ronde 17):
+     * VibrationEffect.createWaveform MENOLAK pasangan yang panjang
+     * timings dan amplitudosnya tidak sama (IllegalArgumentException).
+     * Di ronde 17 amplitudo ditulis tanpa unsur untuk segmen jeda,
+     * jadi SEMUA gaya — termasuk klasik — melempar pengecualian itu,
+     * yang tertelan diam-diam oleh penangkap pengecualian di tombol,
+     * sehingga getaran tidak pernah terjadi sama sekali. Sekarang
+     * kedua larik selalu sama panjang: amplitudo segmen jeda adalah
+     * 0 (diam), lalu tiap segmen nyala membawa amplitudonya sendiri.
+     */
     private fun pattern(styleId: String, durationMs: Int): Pair<LongArray, IntArray> = when (styleId) {
-        "halus_sekali" -> longArrayOf(0, 30) to intArrayOf(45)
-        "lembut" -> longArrayOf(0, 45) to intArrayOf(70)
-        "panjang_halus" -> longArrayOf(0, 95) to intArrayOf(55)
-        "ketuk_ganda" -> longArrayOf(0, 25, 45, 25) to intArrayOf(60, 0, 60)
-        "detak" -> longArrayOf(0, 18, 32, 18) to intArrayOf(110, 0, 80)
-        "denyut" -> longArrayOf(0, 35, 35) to intArrayOf(35, 80)
-        "gelombang" -> longArrayOf(0, 40, 40, 40) to intArrayOf(30, 70, 40)
-        "naik" -> longArrayOf(0, 25, 25, 25) to intArrayOf(30, 60, 95)
-        "turun" -> longArrayOf(0, 25, 25, 25) to intArrayOf(95, 60, 30)
-        else -> longArrayOf(0, durationMs.toLong().coerceIn(5, 200)) to intArrayOf(100) // klasik
+        "halus_sekali" -> longArrayOf(0, 30) to intArrayOf(0, 45)
+        "lembut" -> longArrayOf(0, 45) to intArrayOf(0, 70)
+        "panjang_halus" -> longArrayOf(0, 95) to intArrayOf(0, 55)
+        "ketuk_ganda" -> longArrayOf(0, 25, 45, 25) to intArrayOf(0, 60, 0, 60)
+        "detak" -> longArrayOf(0, 18, 32, 18) to intArrayOf(0, 110, 0, 80)
+        "denyut" -> longArrayOf(0, 35, 35) to intArrayOf(0, 35, 80)
+        "gelombang" -> longArrayOf(0, 40, 40, 40) to intArrayOf(0, 30, 70, 40)
+        "naik" -> longArrayOf(0, 25, 25, 25) to intArrayOf(0, 30, 60, 95)
+        "turun" -> longArrayOf(0, 25, 25, 25) to intArrayOf(0, 95, 60, 30)
+        else -> longArrayOf(0, durationMs.toLong().coerceIn(5, 200)) to intArrayOf(0, 100) // klasik
     }
 
     /** Efek getaran modern untuk gaya ini. Hanya dipanggil pada API 26+ (semua pemanggil menjaga dengan cek SDK). */
