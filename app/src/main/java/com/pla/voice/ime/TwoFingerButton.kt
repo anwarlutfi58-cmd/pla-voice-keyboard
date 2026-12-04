@@ -440,6 +440,24 @@ class TwoFingerButton @JvmOverloads constructor(
         effectHandler.post(effectsRunnable)
     }
 
+    /**
+     * Posisi tombol ini di papan, diskalakan -1 (paling kiri) sampai
+     * +1 (paling kanan): titik tengah tombol dibagi lebar papan.
+     * Tombol lebar seperti spasi jatuh wajar di tengah. Mengembalikan
+     * 0 (tengah) bila letak belum terukur.
+     */
+    private fun posisiPan(): Float {
+        return try {
+            val root = rootView ?: return 0f
+            val rootW = root.width
+            if (rootW <= 0 || width <= 0) return 0f
+            val rootLoc = IntArray(2); root.getLocationInWindow(rootLoc)
+            val myLoc = IntArray(2); getLocationInWindow(myLoc)
+            val center = (myLoc[0] - rootLoc[0]) + width / 2f
+            ((center / rootW.toFloat()).coerceIn(0f, 1f) * 2f - 1f)
+        } catch (_: Exception) { 0f }
+    }
+
     /** Isi antrean efek ketukan: getar + bunyi. Berjalan DI LUAR jalur sentuh. */
     private fun jalankanEfekKetukan() {
         try {
@@ -468,12 +486,17 @@ class TwoFingerButton @JvmOverloads constructor(
         try {
             if (soundEnabled && soundVolume > 0) {
                 val vol = soundVolume / 100f
+                // STEREO POSISI TOMBOL: pan dihitung dari letak tombol
+                // ini sendiri di papan (dihitung di sini, di luar
+                // jalur sentuh). Hanya keluarga stereo yang memakai
+                // nilainya; gaya lain tetap mono seperti sebelumnya.
+                val pan = posisiPan()
                 // Semua gaya punya contoh WAV bawaan (termasuk default).
                 // SoundEngine.play kini memulihkan diri (muat ulang contoh
                 // + putar tertunda) dan hanya mengembalikan FAILED bila
                 // SoundPool benar-benar tidak ada — hanya saat itu tombol
                 // memakai fallback bunyi sistem.
-                if (SoundEngine.play(vol) == SoundEngine.PlayResult.FAILED) {
+                if (SoundEngine.play(vol, pan) == SoundEngine.PlayResult.FAILED) {
                     audioManager?.playSoundEffect(AudioManager.FX_KEY_CLICK, vol)
                 }
             }
