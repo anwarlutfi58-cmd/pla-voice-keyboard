@@ -87,7 +87,11 @@ object SoundEngine {
         SoundStyle("kalkulator", "Tombol Kalkulator"),
         SoundStyle("tik_listrik", "Mesin Tik Listrik"),
         SoundStyle("model_m", "Pegas Jadul (Buckling Spring)"),
-        SoundStyle("spasi", "Tombol Spasi Lebar")
+        SoundStyle("spasi", "Tombol Spasi Lebar"),
+        // Suara stereo yang BERGESER kanan-kiri selagi mengetik
+        // (terasa jelas saat memakai handset): contoh bunyinya saklar
+        // biru, arahnya berpindah tiap ketukan — lihat play().
+        SoundStyle("stereo_geser", "Stereo Geser Kanan-Kiri (Handset)")
     )
 
     enum class PlayResult { PLAYED, QUEUED, FAILED }
@@ -213,6 +217,7 @@ object SoundEngine {
         "tik_listrik" -> R.raw.tik_listrik
         "model_m" -> R.raw.model_m
         "spasi" -> R.raw.spasi
+        "stereo_geser" -> R.raw.saklar_biru
         else -> R.raw.klik_default
     }
 
@@ -252,13 +257,30 @@ object SoundEngine {
      * - FAILED: SoundPool tidak ada sama sekali; pemanggil boleh memakai
      *   fallback bunyi sistem.
      */
+    // Stereo geser: posisi arah bunyi berpindah tiap ketukan
+    // mengikuti tangga ini lalu memantul balik (kanan-kiri terus
+    // bergantian selagi mengetik, seperti permintaan Lutfi).
+    private val stereoSteps = floatArrayOf(-1f, -0.6f, -0.2f, 0.2f, 0.6f, 1f, 0.6f, 0.2f, -0.2f, -0.6f)
+    private var stereoStep = 0
+
+    /** (volume kiri, volume kanan) untuk satu ketukan gaya aktif. */
+    private fun stereoVolumes(volume01: Float, styleId: String): Pair<Float, Float> {
+        if (styleId != "stereo_geser") return volume01 to volume01
+        val pan = stereoSteps[stereoStep % stereoSteps.size]
+        stereoStep++
+        val left = if (pan < 0f) volume01 else volume01 * (1f - pan)
+        val right = if (pan > 0f) volume01 else volume01 * (1f + pan)
+        return left to right
+    }
+
     fun play(volume01: Float): PlayResult {
         if (volume01 <= 0f) return PlayResult.FAILED
         val pool = soundPool ?: return PlayResult.FAILED
         val styleId = currentStyle.ifEmpty { "default" }
         val id = sampleIds[styleId] ?: -1
         if (id > 0 && styleId in readyStyles) {
-            val streamId = try { pool.play(id, volume01, volume01, 1, 0, 1f) } catch (_: Exception) { 0 }
+            val (lv, rv) = stereoVolumes(volume01, styleId)
+            val streamId = try { pool.play(id, lv, rv, 1, 0, 1f) } catch (_: Exception) { 0 }
             if (streamId != 0) return PlayResult.PLAYED
             // streamId 0 = putar ditolak: pulihkan dengan memuat ulang
             // contoh dan menyimpan ketukan ini untuk diputar saat siap.
@@ -288,6 +310,21 @@ object SoundEngine {
         if (!initialized) init(context)
         if (volume01 <= 0f) { onResult(false); return }
         loadStyle(context, styleId)
+        if (styleId == "stereo_geser") {
+            // Uji stereo: bunyikan sapuan kiri -> kanan 7 ketukan
+            // berjeda supaya perpindahan arahnya terdengar jelas di
+            // handset, bukan satu ketukan yang arahnya acak.
+            stereoStep = 0
+            val handler = android.os.Handler(android.os.Looper.getMainLooper())
+            var played = false
+            for (i in 0 until 7) {
+                handler.postDelayed({
+                    if (play(volume01) == PlayResult.PLAYED) played = true
+                    if (i == 6) onResult(played)
+                }, i * 140L)
+            }
+            return
+        }
         when (play(volume01)) {
             PlayResult.PLAYED -> onResult(true)
             PlayResult.FAILED -> onResult(false)
