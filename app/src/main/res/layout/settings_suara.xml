@@ -34,7 +34,10 @@
         <Button android:id="@+id/btnTestSound" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="4dp" android:layout_marginBottom="8dp" android:backgroundTint="@color/bg_key" android:text="@string/btn_test_sound" android:textColor="@color/text_primary" android:contentDescription="@string/cd_test_sound"/>
 
         <Switch android:id="@+id/swVibrate" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_vibrate" android:textColor="@color/text_primary"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_vibrate_style" android:textColor="@color/text_secondary"/>
+        <Spinner android:id="@+id/spVibrateStyle" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary"/>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_vibrate_duration" android:textColor="@color/text_secondary"/>
         <Spinner android:id="@+id/spVibrateDuration" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary"/>
+        <Button android:id="@+id/btnTestVibrate" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="4dp" android:backgroundTint="@color/bg_key" android:text="@string/btn_test_vibrate" android:textColor="@color/text_primary"/>
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

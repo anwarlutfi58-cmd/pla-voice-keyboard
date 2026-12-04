@@ -64,7 +64,30 @@ object SoundEngine {
         SoundStyle("rain", "Hujan 🌧"),
         SoundStyle("pop", "Pop"),
         SoundStyle("paper", "Kertas"),
-        SoundStyle("marble", "Kelereng")
+        SoundStyle("marble", "Kelereng"),
+        // RONDE 17: 16 gaya NYATA tambahan (permintaan Lutfi: lebih
+        // banyak, semuanya seperti bunyi benda aslinya — bukan gimik).
+        // Semuanya bunyi ketikan/peralatan tulis sungguhan: keluarga
+        // saklar keyboard mekanik, thock/creamy, membran, laptop,
+        // sampai pulpen, pensil, dan pegas jadul. Berkasnya disintesis
+        // mengikuti ciri fisik bunyi aslinya (klik saklar, resonansi
+        // badan, bunyi pegas) dan diverifikasi spektrumnya satu-satu.
+        SoundStyle("saklar_biru", "Saklar Biru (Klik Nyaring)"),
+        SoundStyle("saklar_cokelat", "Saklar Cokelat (Sentuh Lembut)"),
+        SoundStyle("saklar_merah", "Saklar Merah (Linear Halus)"),
+        SoundStyle("saklar_hitam", "Saklar Hitam (Berat Dalam)"),
+        SoundStyle("saklar_kuning", "Saklar Kuning (Cepat Ringan)"),
+        SoundStyle("thock", "Thock Dalam"),
+        SoundStyle("creamy", "Creamy Lembut"),
+        SoundStyle("membran", "Membran Karet"),
+        SoundStyle("laptop", "Laptop Tipis"),
+        SoundStyle("kaca", "Ketuk Layar Kaca"),
+        SoundStyle("pulpen", "Klik Pulpen"),
+        SoundStyle("pensil", "Pensil di Kertas"),
+        SoundStyle("kalkulator", "Tombol Kalkulator"),
+        SoundStyle("tik_listrik", "Mesin Tik Listrik"),
+        SoundStyle("model_m", "Pegas Jadul (Buckling Spring)"),
+        SoundStyle("spasi", "Tombol Spasi Lebar")
     )
 
     enum class PlayResult { PLAYED, QUEUED, FAILED }
@@ -174,6 +197,22 @@ object SoundEngine {
         "pop" -> R.raw.pop
         "paper" -> R.raw.paper
         "marble" -> R.raw.marble
+        "saklar_biru" -> R.raw.saklar_biru
+        "saklar_cokelat" -> R.raw.saklar_cokelat
+        "saklar_merah" -> R.raw.saklar_merah
+        "saklar_hitam" -> R.raw.saklar_hitam
+        "saklar_kuning" -> R.raw.saklar_kuning
+        "thock" -> R.raw.thock
+        "creamy" -> R.raw.creamy
+        "membran" -> R.raw.membran
+        "laptop" -> R.raw.laptop
+        "kaca" -> R.raw.kaca
+        "pulpen" -> R.raw.pulpen
+        "pensil" -> R.raw.pensil
+        "kalkulator" -> R.raw.kalkulator
+        "tik_listrik" -> R.raw.tik_listrik
+        "model_m" -> R.raw.model_m
+        "spasi" -> R.raw.spasi
         else -> R.raw.klik_default
     }
 

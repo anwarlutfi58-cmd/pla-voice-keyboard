@@ -173,6 +173,27 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putInt("vibrate_duration", v.coerceIn(5, 200)).apply()
 
     /**
+     * Gaya getaran (ronde 17). Bawaan "klasik" = getaran satu ketuk
+     * seperti sebelumnya (lamanya dari vibrateDurationMs). Gaya lain
+     * adalah pola halus dari VibrationStyles — tidak ada yang kasar.
+     */
+    var vibrateStyle: String
+        get() = sp.getString("vibrate_style", "klasik") ?: "klasik"
+        set(v) = sp.edit().putString("vibrate_style", v).apply()
+
+    /**
+     * Mode terjemahan ketikan (ronde 17, pilihan pengguna):
+     * "kata" = setiap kata diterjemahkan begitu selesai (di spasi);
+     * "paragraf" = teks diterjemahkan SATU PARAGRAF penuh sekaligus
+     * saat paragraf selesai (tombol enter, atau paragraf berakhir
+     * tanda titik/seru/tanya lalu pengguna berhenti mengetik).
+     * Bawaan "paragraf".
+     */
+    var translateMode: String
+        get() = sp.getString("translate_mode", "paragraf") ?: "paragraf"
+        set(v) = sp.edit().putString("translate_mode", v).apply()
+
+    /**
      * Mode Ketuk Dua Kali (ronde 9, MENGGANTIKAN Mode 2 Jari).
      * Kunci BARU "double_tap_mode", bawaan MATI: nilai saklar dua jari
      * lama tidak pernah memaksa mode ini aktif — pengguna harus

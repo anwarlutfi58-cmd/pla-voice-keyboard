@@ -557,6 +557,25 @@ class MainActivity : AppCompatActivity() {
             override fun onNothingSelected(p0: AdapterView<*>?) {}
         }
 
+        // RONDE 17: pemilih Gaya Getaran (10 pola halus) + tombol ujinya.
+        val vibStyleLabels = com.pla.voice.data.VibrationStyles.styles.map { it.label }
+        val vibStyleIds = com.pla.voice.data.VibrationStyles.styles.map { it.id }
+        pgSuara.spVibrateStyle.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, vibStyleLabels)
+        pgSuara.spVibrateStyle.setSelection(vibStyleIds.indexOf(prefs.vibrateStyle).coerceAtLeast(0))
+        pgSuara.spVibrateStyle.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p2: Long) { prefs.vibrateStyle = vibStyleIds[pos]; sendRefreshBroadcast() }
+            override fun onNothingSelected(p0: AdapterView<*>?) {}
+        }
+        pgSuara.btnTestVibrate.setOnClickListener {
+            try {
+                val vib = getSystemService(android.os.Vibrator::class.java)
+                if (vib != null && vib.hasVibrator()) {
+                    if (android.os.Build.VERSION.SDK_INT >= 26) vib.vibrate(com.pla.voice.data.VibrationStyles.effect(prefs.vibrateStyle, prefs.vibrateDurationMs))
+                    else @Suppress("DEPRECATION") vib.vibrate(com.pla.voice.data.VibrationStyles.legacyPattern(prefs.vibrateStyle, prefs.vibrateDurationMs), -1)
+                }
+            } catch (_: Exception) {}
+        }
+
         // RONDE 9: saklar Mode 2 Jari DIGANTI Mode Ketuk Dua Kali
         // (kunci preferensi baru; bawaan mati, tidak memaksa aktif).
         pgAkses.swDoubleTapMode.isChecked = prefs.doubleTapMode
@@ -609,6 +628,16 @@ class MainActivity : AppCompatActivity() {
         // (bawaan mati), tidak lagi ikut saklar terjemahan suara.
         pgTerjemahan.swTranslateTyping.isChecked = prefs.translateTyping
         pgTerjemahan.swTranslateTyping.setOnCheckedChangeListener { _, v -> prefs.translateTyping = v; sendRefreshBroadcast() }
+
+        // RONDE 17: pemilih Mode Terjemahan Ketikan — Per Kata / Per Paragraf.
+        val trModeLabels = listOf("Per Kata", "Per Paragraf")
+        val trModeIds = listOf("kata", "paragraf")
+        pgTerjemahan.spTranslateMode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, trModeLabels)
+        pgTerjemahan.spTranslateMode.setSelection(trModeIds.indexOf(prefs.translateMode).coerceAtLeast(0))
+        pgTerjemahan.spTranslateMode.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p2: Long) { prefs.translateMode = trModeIds[pos]; sendRefreshBroadcast() }
+            override fun onNothingSelected(p0: AdapterView<*>?) {}
+        }
 
         // BARU: auto-kembali ke ABC setelah ketik simbol
         pgTampilan.swAutoReturnAbc.isChecked = prefs.autoReturnAbc

@@ -137,7 +137,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var lastTypeTime = 0L
     private var isTranslatingTyping = false
-    private val idleTranslateRunnable = Runnable { maybeTranslateTyping(idle = true) }
+    private val idleTranslateRunnable = Runnable { onTypingIdleForTranslate() }
 
     // --- RONDE 6: jalur ketukan seminimal mungkin ---
     // Keadaan shift disimpan di field ini (disegarkan dari Prefs saat
@@ -183,6 +183,8 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private var cTouchSensitivity = 1
     private var cDoubleTapMode = false
     private var cTranslateTyping = false
+    private var cVibrateStyle = "klasik"
+    private var cTranslateMode = "paragraf"
 
     private fun refreshPropsCache() {
         cSoundEnabled = prefs.soundEnabled
@@ -192,6 +194,8 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         cTouchSensitivity = prefs.touchSensitivity
         cDoubleTapMode = prefs.doubleTapMode
         cTranslateTyping = prefs.translateTyping
+        cVibrateStyle = prefs.vibrateStyle
+        cTranslateMode = prefs.translateMode
     }
 
     // --- RONDE 16: panel emoji/stiker MALAS (lazy) ---
@@ -546,6 +550,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         // SharedPreferences per tombol sama sekali.
         btn.soundEnabled = cSoundEnabled; btn.soundVolume = cSoundVolume
         btn.vibrateEnabled = cVibrate; btn.vibrateDuration = cVibrateDuration
+        btn.vibrateStyle = cVibrateStyle
         btn.touchSensitivity = cTouchSensitivity
         // RONDE 9: Mode Ketuk Dua Kali dibaca dari Prefs yang sama untuk
         // SEMUA tombol (huruf, angka, simbol, spasi, hapus, enter, tab,
@@ -887,12 +892,17 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
      */
     private fun createSymbolRow4(symbols: List<String>, toNextPage: Boolean): GestureContainer {
         val row = GestureContainer(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f); setPadding(dp(2), dp(4), dp(2), dp(4)); slideEnabled = false }
+        // RONDE 17 (pola Gboard, permintaan Lutfi): tombol pengalih di
+        // posisi bekas SHIFT berpindah ANTAR halaman tanda baca —
+        // halaman 1 -> halaman 2 (label "=\\<"), halaman 2 -> kembali
+        // ke halaman 1 (label "?123"). Ke huruf lewat tombol mode di
+        // baris bawah, seperti Gboard.
         val switchBtn = createButton(SymbolPages.switchLabel(if (toNextPage) 1 else 2), prefs.textSizeSp.toFloat() - 2, 1.3f) {
-            symbolPage = if (toNextPage) 2 else 0
+            symbolPage = if (toNextPage) 2 else 1
             buildQwerty()
-            rootView?.announceForAccessibility(if (toNextPage) "Tanda baca 2" else "Mode huruf")
+            rootView?.announceForAccessibility(if (toNextPage) "Tanda baca 2" else "Tanda baca 1")
         }
-        switchBtn.contentDescription = getString(if (toNextPage) R.string.cd_symbol_page2 else R.string.cd_symbol_abc)
+        switchBtn.contentDescription = getString(if (toNextPage) R.string.cd_symbol_page2 else R.string.cd_symbol_page1)
         row.addView(switchBtn)
         for (s in symbols) {
             val b = createButton(s, prefs.textSizeSp.toFloat(), 0.8f) { typeChar(s) }
@@ -970,10 +980,10 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         }
         modeBtn.contentDescription = getString(when (symbolPage) { 0 -> R.string.cd_symbol_open; 1 -> R.string.cd_symbol_page2; else -> if (numericField) R.string.cd_number_pad else R.string.cd_symbol_abc })
         row.addView(modeBtn)
-        if (prefs.showCommaDot) row.addView(createButton(",", prefs.textSizeSp + 4f, 1f) { typeGen++; commitPlain(","); currentWord.setLength(0); noteTyped() })
+        if (prefs.showCommaDot) row.addView(createButton(",", prefs.textSizeSp + 4f, 1f) { val wComma = if (isPasswordField) null else currentWord.toString().ifEmpty { null }; typeGen++; commitPlain(","); currentWord.setLength(0); if (wComma != null) launchWordTranslate(wComma, typeGen, ","); noteTyped() })
         val btnSpace = createButton(getString(R.string.btn_space), prefs.textSizeSp.toFloat() - 2, if (prefs.showCommaDot) 4.5f else 5.5f) { commitSpaceWithFix() }
         btnSpace.setOnLongClickListener { switchPanel(Panel.VOICE); true }; row.addView(btnSpace)
-        if (prefs.showCommaDot) row.addView(createButton(".", prefs.textSizeSp + 4f, 1f) { completeWordBeforePunctuation(); typeGen++; commitPlain("."); currentWord.setLength(0); maybeTranslateTyping(idle = false) })
+        if (prefs.showCommaDot) row.addView(createButton(".", prefs.textSizeSp + 4f, 1f) { val wDot = if (isPasswordField) null else currentWord.toString().ifEmpty { null }; completeWordBeforePunctuation(); typeGen++; commitPlain("."); currentWord.setLength(0); if (wDot != null) launchWordTranslate(wDot, typeGen, ".") })
         if (prefs.showEnterBtn) row.addView(createButton(getString(R.string.btn_enter), prefs.textSizeSp + 2f, 1.5f) { performEnter() })
         return row
     }
@@ -1057,7 +1067,8 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
                 WordBank.learnWord(deleted.first)
             }
             noteTyped()
-            if (!isPasswordField) triggerTypingTranslate()
+            // RONDE 17: kata yang diketik ulang persis oleh pengguna
+            // tidak diterjemahkan dan tidak dikoreksi lagi (penolakan).
             return
         }
         ic.commitText(" ", 1)
@@ -1071,6 +1082,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
                 }
                 if (fixed == null || fixed == word) {
                     onWordCompleted(word)
+                    launchWordTranslate(word, genAtSpace)
                     return@launch
                 }
                 // Terapkan hanya bila tidak ada ketukan lain sejak
@@ -1094,15 +1106,18 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
                     rootView?.announceForAccessibility("$word dibetulkan menjadi $fixed")
                     pendingCorrection = word.lowercase() to fixed.lowercase()
                     deletedCorrection = null
+                    launchWordTranslate(fixed, genAtSpace)
                 } catch (_: Exception) { onWordCompleted(word) }
             }
         } else if (word != null) {
             onWordCompleted(word)
+            launchWordTranslate(word, genAtSpace)
         }
         noteTyped()
-        // PERBAIKAN: spasi adalah pemicu nyata terjemahan ketikan — tidak
-        // lagi hanya menunggu timer diam 1,5 detik.
-        if (!isPasswordField) triggerTypingTranslate()
+        // RONDE 17: spasi TIDAK lagi memicu terjemahan segmen. Sesuai
+        // pilihan pengguna: mode "kata" menerjemahkan kata yang baru
+        // selesai (launchWordTranslate di atas), mode "paragraf"
+        // menunggu paragraf selesai (enter / diam sesudah tanda akhir).
     }
 
     /**
@@ -1111,84 +1126,127 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
      * suara. Ia hanya berjalan bila pengguna menyalakan sendiri saklar
      * khususnya, "Terjemahkan ketikan" (translateTyping, bawaan mati),
      * dan itupun sepenuhnya DIAM — tanpa pengumuman apa pun saat
-     * mengetik (lihat maybeTranslateTyping).
+     * mengetik (lihat blok Mode Terjemahan ronde 17).
      */
     private fun typingTranslateEnabled(): Boolean = cTranslateTyping // RONDE 16: snapshot per sesi, tanpa bacaan Prefs per ketukan (noteTyped memanggil ini tiap karakter)
 
     private fun noteTyped() { lastTypeTime = System.currentTimeMillis(); translateGeneration++; if (!typingTranslateEnabled() || isPasswordField) return; mainHandler.removeCallbacks(idleTranslateRunnable); mainHandler.postDelayed(idleTranslateRunnable, 1500) }
     private fun typingAllowed(): Boolean = typingTranslateEnabled() && !isPasswordField && !isTranslatingTyping && prefs.sourceLang != prefs.targetLang && currentInputConnection != null
 
-    /** Segmen berjalan: (teks segmen, panjangnya, true bila segmen = seluruh isi kolom dari awal). */
-    private fun pendingSegment(): Triple<String, Int, Boolean>? {
-        val ic = currentInputConnection ?: return null; val before = try { ic.getTextBeforeCursor(300, 0)?.toString() ?: "" } catch (_: Exception) { return null }; if (before.isBlank()) return null
-        val boundary = Regex("[.!?]\\s|\\n").findAll(before).lastOrNull(); val start = boundary?.range?.last?.plus(1) ?: 0; val segment = before.substring(start)
-        if (segment.isBlank() || segment.count { it.isLetter() } < 2) return null; return Triple(segment, segment.length, boundary == null)
+    // ============================================================
+    // RONDE 17: MODE TERJEMAHAN KETIKAN — pilihan pengguna di menu
+    // Terjemahan: "kata" (Per Kata) atau "paragraf" (Per Paragraf).
+    //
+    // Aturan ronde 4 tetap berlaku penuh untuk KEDUA mode: jalur ini
+    // sepenuhnya DIAM — tidak ada pengumuman menerjemahkan, berhasil,
+    // maupun gagal dalam bentuk apa pun saat mengetik. Keberhasilan
+    // hanya mengganti teks secara diam-diam; kegagalan tidak
+    // melakukan apa-apa. Diagnosis hanya lewat tombol Uji Terjemahan
+    // di pengaturan, atas tindakan eksplisit pengguna sendiri.
+    // ============================================================
+
+    /**
+     * Mode PER KATA: terjemahkan SATU kata yang baru selesai diketik.
+     * [finalWord] adalah kata persis seperti yang kini ada di editor
+     * (sudah termasuk hasil autocorrect bila ada), [suffix] adalah
+     * penutupnya di editor (" " dari spasi, "." / "," dari tombol
+     * tanda baca). Hasil hanya diterapkan bila generasi ketikan belum
+     * berubah dan teks di depan kursor masih persis kata + penutup
+     * itu — selain itu dibatalkan diam-diam.
+     */
+    private fun launchWordTranslate(finalWord: String, genAtSpace: Int, suffix: String = " ") {
+        if (!typingTranslateEnabled() || isPasswordField) return
+        if (cTranslateMode != "kata") return
+        if (prefs.sourceLang == prefs.targetLang) return
+        if (finalWord.length < 2 || finalWord.any { it.isDigit() } || finalWord.contains(' ')) return
+        scope.launch {
+            val result = try { TranslationManager.translate(finalWord, prefs.sourceLang, prefs.targetLang) } catch (_: Exception) { null }
+            if (result.isNullOrBlank() || result.trim() == finalWord) return@launch
+            if (genAtSpace != typeGen) return@launch
+            val conn = currentInputConnection ?: return@launch
+            val tailLen = finalWord.length + suffix.length
+            val tail = try { conn.getTextBeforeCursor(tailLen, 0)?.toString() ?: "" } catch (_: Exception) { "" }
+            if (tail != finalWord + suffix) return@launch
+            try {
+                conn.beginBatchEdit()
+                try {
+                    conn.deleteSurroundingText(tailLen, 0)
+                    conn.commitText(result.trim() + suffix, 1)
+                } finally { conn.endBatchEdit() }
+            } catch (_: Exception) {}
+        }
+    }
+
+    /** Paragraf berjalan: teks sejak baris baru terakhir sampai kursor. */
+    private fun paragraphBeforeCursor(): Pair<String, Int>? {
+        val ic = currentInputConnection ?: return null
+        val before = try { ic.getTextBeforeCursor(2000, 0)?.toString() ?: "" } catch (_: Exception) { return null }
+        if (before.isBlank()) return null
+        val para = before.substring(before.lastIndexOf('\n') + 1)
+        if (para.isBlank() || para.count { it.isLetter() } < 2) return null
+        return para to para.length
     }
 
     /**
-     * Pemicu terjemahan ketikan dari tombol spasi. RONDE 4: sepenuhnya
-     * diam — tidak ada pengumuman dalam keadaan apa pun; bila syarat
-     * tidak terpenuhi (saklar mati, bahasa sama, dsb.) tidak terjadi
-     * apa-apa, seperti perilaku sebelum ronde 3.
+     * Mode PER PARAGRAF: terjemahkan SATU paragraf utuh sekaligus dan
+     * ganti teksnya secara diam-diam, lalu jalankan [after] (dipakai
+     * tombol enter supaya enter terkirim sesudah paragraf berganti).
+     * Bila teks berubah selama menerjemahkan, penggantian dibatalkan
+     * diam-diam tetapi [after] tetap dijalankan.
      */
-    private fun triggerTypingTranslate() {
-        if (!typingAllowed()) return
-        maybeTranslateTyping(idle = false, fromSpace = true)
-    }
-
-    private fun maybeTranslateTyping(idle: Boolean, fromSpace: Boolean = false) {
-        if (!typingAllowed()) return; val (segment, len, isFieldStart) = pendingSegment() ?: return; val trimmed = segment.trim()
-        val endsSentence = trimmed.lastOrNull() in listOf('.', '!', '?'); val wordCount = trimmed.split(Regex("\\s+")).count { it.isNotBlank() }
-        // Spasi memicu terjemahan untuk segmen berjalan (>= 2 kata), tidak
-        // menunggu jeda 1,5 detik. Satu kata pun (min. 3 huruf)
-        // diterjemahkan bila ia kata pertama di kolom teks.
-        val should = when { endsSentence -> true; fromSpace && wordCount >= 2 -> true; fromSpace && wordCount == 1 && trimmed.length >= 3 && isFieldStart -> true; idle && wordCount >= 2 -> true; idle && trimmed.length >= 6 -> true; else -> false }; if (!should) return
-        // RONDE 4 (perintah Lutfi): jalur ini sepenuhnya DIAM. Tidak ada
-        // pengumuman "menerjemahkan", tidak ada pengumuman hasil, dan
-        // tidak ada pengumuman gagal dalam bentuk apa pun — pengumuman
-        // beruntun saat mengetik sangat mengganggu pengguna pembaca
-        // layar. Keberhasilan hanya mengganti teks secara diam-diam
-        // (perilaku sebelum ronde 3); kegagalan tidak melakukan apa-apa.
-        // Diagnosis penyebab gagal hanya tersedia lewat tombol "Uji
-        // Terjemahan" di pengaturan aplikasi, atas tindakan eksplisit
-        // pengguna sendiri.
-        isTranslatingTyping = true; mainHandler.removeCallbacks(idleTranslateRunnable)
+    private fun translateParagraphText(para: String, len: Int, after: () -> Unit) {
+        isTranslatingTyping = true
+        mainHandler.removeCallbacks(idleTranslateRunnable)
         val gen = ++translateGeneration
         scope.launch {
             try {
-                val detailed = try {
-                    TranslationManager.translateDetailed(trimmed, prefs.sourceLang, prefs.targetLang)
-                } catch (e: Exception) {
-                    TranslationManager.TranslateResult.LocalError(e.message)
-                }
-                if (gen != translateGeneration) return@launch
-                if (detailed is TranslationManager.TranslateResult.Success) {
-                    val result = detailed.text
-                    val ic = currentInputConnection
-                    val nowBefore = try { ic?.getTextBeforeCursor(len, 0)?.toString() ?: "" } catch (_: Exception) { "" }
-                    if (ic != null && nowBefore == segment) {
-                        val trailing = if (segment.last().isWhitespace()) " " else ""
-                        ic.beginBatchEdit()
+                val result = try { TranslationManager.translate(para.trim(), prefs.sourceLang, prefs.targetLang) } catch (_: Exception) { null }
+                if (gen == translateGeneration && !result.isNullOrBlank()) {
+                    val conn = currentInputConnection
+                    val nowBefore = try { conn?.getTextBeforeCursor(len, 0)?.toString() ?: "" } catch (_: Exception) { "" }
+                    if (conn != null && nowBefore == para) {
+                        val trailing = if (para.last().isWhitespace()) " " else ""
+                        conn.beginBatchEdit()
                         try {
-                            ic.deleteSurroundingText(len, 0)
-                            ic.commitText(result.trim() + trailing, 1)
-                        } finally { ic.endBatchEdit() }
+                            conn.deleteSurroundingText(len, 0)
+                            conn.commitText(result.trim() + trailing, 1)
+                        } finally { conn.endBatchEdit() }
                     }
-                    // Teks sudah berubah: batalkan diam-diam, tanpa
-                    // pengumuman apa pun.
                 }
-                // Semua jenis gagal (bahasa sama, paket bahasa belum
-                // diunduh, error lokal): diam sepenuhnya.
             } catch (_: Exception) {
                 // Diam sepenuhnya (ronde 4).
-            } finally { isTranslatingTyping = false }
+            } finally { isTranslatingTyping = false; after() }
         }
+    }
+
+    /**
+     * Jeda mengetik 1,5 detik berakhir. Hanya mode PER PARAGRAF yang
+     * bekerja di sini, dan hanya bila paragrafnya memang sudah
+     * selesai (berakhir tanda titik/seru/tanya, minimal 2 kata) —
+     * paragraf yang masih ditulis tidak diterjemahkan di tengah jalan.
+     * Mode PER KATA tidak memakai jalur diam ini sama sekali.
+     */
+    private fun onTypingIdleForTranslate() {
+        if (!typingAllowed()) return
+        if (cTranslateMode != "paragraf") return
+        val (para, len) = paragraphBeforeCursor() ?: return
+        val trimmed = para.trim()
+        if (trimmed.lastOrNull() !in listOf('.', '!', '?')) return
+        if (trimmed.split(Regex("\\s+")).count { it.isNotBlank() } < 2) return
+        translateParagraphText(para, len) {}
     }
 
     private fun performEnter() {
         val ic = currentInputConnection ?: run { Toast.makeText(this, "Kolom teks tidak aktif", Toast.LENGTH_SHORT).show(); return }
         completeWordBeforePunctuation()
-        if (typingAllowed()) { val pending = pendingSegment(); if (pending != null) { val (segment, len) = pending; isTranslatingTyping = true; scope.launch { val result = try { TranslationManager.translate(segment.trim(), prefs.sourceLang, prefs.targetLang) } catch (_: Exception) { null }; val conn = currentInputConnection; val nowBefore = try { conn?.getTextBeforeCursor(len, 0)?.toString() ?: "" } catch (_: Exception) { "" }; if (conn != null && result != null && result.isNotBlank() && nowBefore == segment) { conn.deleteSurroundingText(len, 0); conn.commitText(result.trim(), 1) }; isTranslatingTyping = false; doEnter() }; return } }
+        // RONDE 17: mode PER PARAGRAF — enter berarti paragraf selesai:
+        // seluruh paragraf diterjemahkan sekaligus, baru enter dikirim.
+        // Mode PER KATA: kata-kata sudah diterjemahkan satu per satu
+        // saat diketik, jadi enter langsung dikirim tanpa menunggu.
+        if (typingAllowed() && cTranslateMode == "paragraf") {
+            val para = paragraphBeforeCursor()
+            if (para != null) { translateParagraphText(para.first, para.second) { doEnter() }; return }
+        }
         doEnter()
     }
 

@@ -33,6 +33,7 @@
     <string name="cd_stop">Hentikan rekaman</string>
     <string name="cd_emoji_back">Kembali ke keyboard huruf</string>
     <string name="cd_symbol_open">Mode tanda baca</string>
+    <string name="cd_symbol_page1">Tanda baca 1</string>
     <string name="cd_symbol_page2">Tanda baca 2</string>
     <string name="cd_symbol_abc">Kembali ke mode huruf</string>
 
@@ -209,4 +210,7 @@
     <string name="history_copied">Teks disalin ke clipboard</string>
     <string name="history_question_badge">PERTANYAAN</string>
     <string name="history_translated_badge">TERJEMAH</string>
+    <string name="settings_vibrate_style">Gaya Getaran</string>
+    <string name="btn_test_vibrate">Uji Getaran</string>
+    <string name="settings_translate_mode">Mode Terjemahan Ketikan</string>
 </resources>

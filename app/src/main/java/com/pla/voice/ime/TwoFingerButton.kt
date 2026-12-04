@@ -22,6 +22,8 @@ class TwoFingerButton @JvmOverloads constructor(
     var soundVolume: Int = 50
     var vibrateEnabled: Boolean = true
     var vibrateDuration: Int = 15
+    /** Gaya getaran terpilih (ronde 17, dari Prefs lewat VoiceImeService). */
+    var vibrateStyle: String = "klasik"
     var touchSensitivity: Int = 1
     var requireDoubleTap: Boolean = false
 
@@ -58,6 +60,7 @@ class TwoFingerButton @JvmOverloads constructor(
     private var repeatRunnable: Runnable? = null
     private var cachedVibrationEffect: VibrationEffect? = null
     private var cachedVibDuration = -1
+    private var cachedVibStyle: String? = null
 
     // --- ATURAN KERAS LUTFI: bunyi & getar TIDAK BOLEH memperlambat sentuhan ---
     // vibrate() adalah IPC ke layanan sistem dan SoundPool.play()
@@ -443,9 +446,15 @@ class TwoFingerButton @JvmOverloads constructor(
             val vib2 = vibrator
             if (vibrateEnabled && vib2 != null && hasVibrator()) {
                 if (Build.VERSION.SDK_INT >= 26) {
-                    if (cachedVibDuration != vibrateDuration) { cachedVibrationEffect = VibrationEffect.createOneShot(vibrateDuration.toLong(), VibrationEffect.DEFAULT_AMPLITUDE); cachedVibDuration = vibrateDuration }
+                    // RONDE 17: efek dari gaya getaran terpilih (pola
+                    // halus VibrationStyles), di-cache per gaya+durasi.
+                    if (cachedVibDuration != vibrateDuration || cachedVibStyle != vibrateStyle) {
+                        cachedVibrationEffect = com.pla.voice.data.VibrationStyles.effect(vibrateStyle, vibrateDuration)
+                        cachedVibDuration = vibrateDuration
+                        cachedVibStyle = vibrateStyle
+                    }
                     cachedVibrationEffect?.let { vib2.vibrate(it) }
-                } else { @Suppress("DEPRECATION") vib2.vibrate(vibrateDuration.toLong()) }
+                } else { @Suppress("DEPRECATION") vib2.vibrate(com.pla.voice.data.VibrationStyles.legacyPattern(vibrateStyle, vibrateDuration), -1) }
             }
         } catch (_: Exception) {}
         try {

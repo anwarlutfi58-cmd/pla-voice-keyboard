@@ -22,30 +22,50 @@ package com.pla.voice.smart
  */
 object SymbolPages {
 
-    // Halaman TANDA BACA 1: tanda baca inti keyboard komputer.
+    // RONDE 17 (permintaan Lutfi): susunan DITATA ULANG mengikuti
+    // Google Keyboard (Gboard), bukan susunan keyboard komputer lagi.
+    // Keluhan Lutfi: deretan tepat di bawah baris angka seharusnya
+    // diawali tanda yang paling sering dipakai — kurung ( ), tanda
+    // tambah +, tanda kurang -, dan kawanannya — seperti di Gboard.
+    //
+    // Halaman 1 (pola "?123" Gboard): angka di baris teratas, lalu
+    // baris ( ) - + = @ # $ %, lalu * / \ | " ' : ; ! ?, dan baris
+    // ke-4 (sesudah tombol pengalih di posisi bekas SHIFT) berisi
+    // , . < > [ ] { } ^ ~ ` •.
     val page1 = listOf(
         listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
-        listOf("!", "@", "#", "$", "%", "^", "&", "*", "(", ")"),
-        listOf("-", "=", "_", "+", "[", "]", "{", "}", ";", ":")
+        listOf("(", ")", "-", "+", "=", "@", "#", "$", "%", "&"),
+        listOf("*", "/", "\\", "|", "\"", "'", ":", ";", "!", "?")
     )
 
     // Baris ke-4 halaman 1 (setelah tombol pengalih, sebelum hapus).
-    val page1Row4 = listOf("'", "\"", ",", ".", "<", ">", "/", "?", "\\", "|", "`", "~")
+    val page1Row4 = listOf(",", ".", "<", ">", "[", "]", "{", "}", "^", "~", "`", "_")
 
-    // Halaman TANDA BACA 2: mata uang, tipografi, matematika, panah.
+    // Halaman 2 (pola "=\\<" Gboard): sisa tanda — mata uang,
+    // matematika, tipografi, panah. TIDAK ada tanda lama yang
+    // dikorbankan: seluruh set halaman 2 lama tetap ada, hanya
+    // ditata ulang mengikuti urutan halaman 1 baru.
     val page2 = listOf(
         listOf("€", "£", "¥", "¢", "§", "©", "®", "™", "°", "•", "·", "«"),
-        listOf("»", "¡", "¿", "÷", "×", "±", "½", "¼", "¾", "–", "—", "…"),
-        listOf("√", "π", "¶", "∆", "µ", "†", "‡", "‰", "‹", "›", "✓", "≤")
+        listOf("»", "¡", "¿", "÷", "×", "±", "½", "¼", "¾", "√", "π", "¶"),
+        listOf("∆", "µ", "†", "‡", "‰", "‹", "›", "✓", "≤", "≥", "–", "—")
     )
 
     // Baris ke-4 halaman 2 (setelah tombol pengalih, sebelum hapus).
-    val page2Row4 = listOf("≥", "≠", "≈", "∞", "∑", "∏", "∫", "Ω", "←", "↑", "→", "↓")
+    val page2Row4 = listOf("≠", "≈", "∞", "∑", "∏", "∫", "Ω", "←", "↑", "→", "↓", "…")
 
-    /** Label tombol pengalih di posisi shift pada halaman [page]. */
+    /**
+     * Label tombol pengalih di posisi shift pada halaman [page].
+     * RONDE 17 (pola Gboard): dari halaman 1 tertulis "=\\<" menuju
+     * halaman 2; dari halaman 2 tertulis "?123" KEMBALI ke halaman 1
+     * (bukan langsung ke huruf) — tombol pengalih memang untuk
+     * berpindah ANTAR halaman tanda baca, supaya banyak tanda bisa
+     * tertampung tanpa ada yang dikorbankan. Kembali ke huruf tetap
+     * bisa lewat tombol mode di baris bawah.
+     */
     fun switchLabel(page: Int): String = when (page) {
         1 -> "=\\<"
-        else -> "ABC"
+        else -> "?123"
     }
 
     /**
