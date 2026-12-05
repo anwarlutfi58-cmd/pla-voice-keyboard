@@ -189,6 +189,16 @@ class Prefs(context: Context) {
      * tanda titik/seru/tanya lalu pengguna berhenti mengetik).
      * Bawaan "paragraf".
      */
+    /** Tanda baca otomatis (ronde 18). Bawaan MATI; pengguna menyalakan sendiri. */
+    var autoPunct: Boolean
+        get() = sp.getBoolean("auto_punct", false)
+        set(v) = sp.edit().putBoolean("auto_punct", v).apply()
+
+    /** Mode tanda baca otomatis: "kalimat" (Per Kalimat) / "paragraf" (Per Paragraf). */
+    var autoPunctMode: String
+        get() = sp.getString("auto_punct_mode", "kalimat") ?: "kalimat"
+        set(v) = sp.edit().putString("auto_punct_mode", v).apply()
+
     var translateMode: String
         get() = sp.getString("translate_mode", "paragraf") ?: "paragraf"
         set(v) = sp.edit().putString("translate_mode", v).apply()

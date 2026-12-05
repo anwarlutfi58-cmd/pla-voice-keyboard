@@ -88,6 +88,19 @@ object SoundEngine {
         SoundStyle("tik_listrik", "Mesin Tik Listrik"),
         SoundStyle("model_m", "Pegas Jadul (Buckling Spring)"),
         SoundStyle("spasi", "Tombol Spasi Lebar"),
+        // RONDE 18: bunyi DUNIA NYATA (permintaan Lutfi: harus seperti
+        // aslinya, mis. pedang harus seperti pedang samurai sungguhan).
+        // Tiap berkas disintesis dari ciri fisik bunyi aslinya:
+        // pedang = desis ayunan + denting logam; koin = denting dua
+        // nada memantul; ritsleting = klik gigi-gigi berurutan; dst.
+        SoundStyle("pedang", "Pedang Samurai"),
+        SoundStyle("kunci", "Kunci Berdenting"),
+        SoundStyle("koin", "Koin Jatuh"),
+        SoundStyle("ritsleting", "Ritsleting"),
+        SoundStyle("lonceng", "Lonceng Kecil"),
+        SoundStyle("palu_kayu", "Palu Kayu"),
+        SoundStyle("rantai", "Rantai Besi"),
+        SoundStyle("sobek_kertas", "Sobek Kertas"),
         // KELUARGA STEREO POSISI TOMBOL (permintaan Lutfi, menggantikan
         // stereo geser memantul yang terasa seperti 3D dan tidak
         // natural): arah bunyi mengikuti POSISI tombol yang ditekan —
@@ -102,7 +115,16 @@ object SoundEngine {
         SoundStyle("stereo_kayu", "Stereo Posisi Tombol — Kayu Mesin Tik (Handset)"),
         SoundStyle("stereo_halus", "Stereo Posisi Tombol — Halus (Handset)"),
         SoundStyle("stereo_thock", "Stereo Posisi Tombol — Thock (Handset)"),
-        SoundStyle("stereo_pop", "Stereo Posisi Tombol — Pop (Handset)")
+        SoundStyle("stereo_pop", "Stereo Posisi Tombol — Pop (Handset)"),
+        // RONDE 18: keluarga stereo posisi bertambah bunyi dunia nyata.
+        SoundStyle("stereo_pedang", "Stereo Posisi Tombol — Pedang Samurai (Handset)"),
+        SoundStyle("stereo_kunci", "Stereo Posisi Tombol — Kunci Berdenting (Handset)"),
+        SoundStyle("stereo_koin", "Stereo Posisi Tombol — Koin Jatuh (Handset)"),
+        SoundStyle("stereo_ritsleting", "Stereo Posisi Tombol — Ritsleting (Handset)"),
+        SoundStyle("stereo_lonceng", "Stereo Posisi Tombol — Lonceng Kecil (Handset)"),
+        SoundStyle("stereo_palu", "Stereo Posisi Tombol — Palu Kayu (Handset)"),
+        SoundStyle("stereo_rantai", "Stereo Posisi Tombol — Rantai Besi (Handset)"),
+        SoundStyle("stereo_sobek", "Stereo Posisi Tombol — Sobek Kertas (Handset)")
     )
 
     enum class PlayResult { PLAYED, QUEUED, FAILED }
@@ -237,6 +259,22 @@ object SoundEngine {
         "stereo_halus" -> R.raw.soft
         "stereo_thock" -> R.raw.thock
         "stereo_pop" -> R.raw.pop
+        "pedang" -> R.raw.pedang
+        "kunci" -> R.raw.kunci
+        "koin" -> R.raw.koin
+        "ritsleting" -> R.raw.ritsleting
+        "lonceng" -> R.raw.lonceng
+        "palu_kayu" -> R.raw.palu_kayu
+        "rantai" -> R.raw.rantai
+        "sobek_kertas" -> R.raw.sobek_kertas
+        "stereo_pedang" -> R.raw.pedang
+        "stereo_kunci" -> R.raw.kunci
+        "stereo_koin" -> R.raw.koin
+        "stereo_ritsleting" -> R.raw.ritsleting
+        "stereo_lonceng" -> R.raw.lonceng
+        "stereo_palu" -> R.raw.palu_kayu
+        "stereo_rantai" -> R.raw.rantai
+        "stereo_sobek" -> R.raw.sobek_kertas
         else -> R.raw.klik_default
     }
 
@@ -277,7 +315,8 @@ object SoundEngine {
      *   fallback bunyi sistem.
      */
     /** ID gaya yang termasuk keluarga stereo posisi tombol. */
-    private val stereoStyleIds = setOf("stereo_geser", "stereo_mekanik", "stereo_kayu", "stereo_halus", "stereo_thock", "stereo_pop")
+    private val stereoStyleIds = setOf("stereo_geser", "stereo_mekanik", "stereo_kayu", "stereo_halus", "stereo_thock", "stereo_pop",
+        "stereo_pedang", "stereo_kunci", "stereo_koin", "stereo_ritsleting", "stereo_lonceng", "stereo_palu", "stereo_rantai", "stereo_sobek")
 
     fun isStereoStyle(styleId: String): Boolean = styleId in stereoStyleIds
 

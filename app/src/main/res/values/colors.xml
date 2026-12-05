@@ -65,4 +65,26 @@
     <color name="key_merah_muda">#F48FB1</color>
     <color name="key_cokelat">#6D4C41</color>
     <color name="key_abu">#757575</color>
+
+    <!-- RONDE 18: warna-warna iPhone (permintaan Lutfi: warna tombol
+         ditambah warna-warna yang ditemukan manusia saat ini, seperti
+         warna iPhone) untuk corak Warna iPhone di KeyColors. -->
+    <color name="key_iphone_midnight">#2E3239</color>
+    <color name="key_iphone_starlight">#E9E4DA</color>
+    <color name="key_iphone_red">#CF142B</color>
+    <color name="key_iphone_sierra">#A7C1D9</color>
+    <color name="key_iphone_pacific">#3A4A63</color>
+    <color name="key_iphone_alpine">#55644F</color>
+    <color name="key_iphone_deep_purple">#594F63</color>
+    <color name="key_iphone_graphite">#54524F</color>
+    <color name="key_iphone_desert_titanium">#B8A284</color>
+    <color name="key_iphone_natural_titanium">#C2BCB2</color>
+    <color name="key_iphone_ultramarine">#93A8CC</color>
+    <color name="key_iphone_teal">#5FA8A0</color>
+    <color name="key_iphone_pink">#EFB9CB</color>
+    <color name="key_iphone_blue">#A9C6DE</color>
+    <color name="key_iphone_green">#B9C8A9</color>
+    <color name="key_iphone_yellow">#E9DFAE</color>
+    <color name="key_iphone_lavender">#CFC6E4</color>
+    <color name="key_iphone_coral">#FF7A59</color>
 </resources>

@@ -213,4 +213,5 @@
     <string name="settings_vibrate_style">Gaya Getaran</string>
     <string name="btn_test_vibrate">Uji Getaran</string>
     <string name="settings_translate_mode">Mode Terjemahan Ketikan</string>
+    <string name="settings_auto_punct_mode">Mode Tanda Baca Otomatis</string>
 </resources>

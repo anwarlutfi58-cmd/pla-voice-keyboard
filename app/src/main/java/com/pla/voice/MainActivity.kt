@@ -624,6 +624,18 @@ class MainActivity : AppCompatActivity() {
         pgPengetikan.swSpaceFix.isChecked = prefs.spaceAutoFix
         pgPengetikan.swSpaceFix.setOnCheckedChangeListener { _, v -> prefs.spaceAutoFix = v; sendRefreshBroadcast() }
 
+        // RONDE 18: Tanda Baca Otomatis + modenya (Per Kalimat / Per Paragraf).
+        pgPengetikan.swAutoPunct.isChecked = prefs.autoPunct
+        pgPengetikan.swAutoPunct.setOnCheckedChangeListener { _, v -> prefs.autoPunct = v; sendRefreshBroadcast() }
+        val apModeLabels = listOf("Per Kalimat", "Per Paragraf")
+        val apModeIds = listOf("kalimat", "paragraf")
+        pgPengetikan.spAutoPunctMode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, apModeLabels)
+        pgPengetikan.spAutoPunctMode.setSelection(apModeIds.indexOf(prefs.autoPunctMode).coerceAtLeast(0))
+        pgPengetikan.spAutoPunctMode.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p2: Long) { prefs.autoPunctMode = apModeIds[pos]; sendRefreshBroadcast() }
+            override fun onNothingSelected(p0: AdapterView<*>?) {}
+        }
+
         // RONDE 4: terjemahan ketikan hanya dari saklar khususnya ini
         // (bawaan mati), tidak lagi ikut saklar terjemahan suara.
         pgTerjemahan.swTranslateTyping.isChecked = prefs.translateTyping

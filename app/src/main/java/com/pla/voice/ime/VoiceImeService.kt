@@ -138,6 +138,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private var lastTypeTime = 0L
     private var isTranslatingTyping = false
     private val idleTranslateRunnable = Runnable { onTypingIdleForTranslate() }
+    private val idleAutoPunctRunnable = Runnable { applyAutoPunctIdle() }
 
     // --- RONDE 6: jalur ketukan seminimal mungkin ---
     // Keadaan shift disimpan di field ini (disegarkan dari Prefs saat
@@ -185,6 +186,8 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private var cTranslateTyping = false
     private var cVibrateStyle = "klasik"
     private var cTranslateMode = "paragraf"
+    private var cAutoPunct = false
+    private var cAutoPunctMode = "kalimat"
 
     private fun refreshPropsCache() {
         cSoundEnabled = prefs.soundEnabled
@@ -196,6 +199,8 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         cTranslateTyping = prefs.translateTyping
         cVibrateStyle = prefs.vibrateStyle
         cTranslateMode = prefs.translateMode
+        cAutoPunct = prefs.autoPunct
+        cAutoPunctMode = prefs.autoPunctMode
     }
 
     // --- RONDE 16: panel emoji/stiker MALAS (lazy) ---
@@ -1130,7 +1135,17 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
      */
     private fun typingTranslateEnabled(): Boolean = cTranslateTyping // RONDE 16: snapshot per sesi, tanpa bacaan Prefs per ketukan (noteTyped memanggil ini tiap karakter)
 
-    private fun noteTyped() { lastTypeTime = System.currentTimeMillis(); translateGeneration++; if (!typingTranslateEnabled() || isPasswordField) return; mainHandler.removeCallbacks(idleTranslateRunnable); mainHandler.postDelayed(idleTranslateRunnable, 1500) }
+    private fun noteTyped() {
+        lastTypeTime = System.currentTimeMillis(); translateGeneration++
+        // RONDE 18: jadwalkan perapian tanda baca Per Kalimat saat
+        // pengguna berhenti mengetik (jalur terpisah dari terjemahan).
+        if (cAutoPunct && cAutoPunctMode == "kalimat" && !isPasswordField) {
+            mainHandler.removeCallbacks(idleAutoPunctRunnable)
+            mainHandler.postDelayed(idleAutoPunctRunnable, 1400)
+        }
+        if (!typingTranslateEnabled() || isPasswordField) return
+        mainHandler.removeCallbacks(idleTranslateRunnable); mainHandler.postDelayed(idleTranslateRunnable, 1500)
+    }
     private fun typingAllowed(): Boolean = typingTranslateEnabled() && !isPasswordField && !isTranslatingTyping && prefs.sourceLang != prefs.targetLang && currentInputConnection != null
 
     // ============================================================
@@ -1236,9 +1251,65 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         translateParagraphText(para, len) {}
     }
 
+    // ============================================================
+    // RONDE 18: TANDA BACA OTOMATIS — penerapan di editor.
+    // Keduanya DIAM (tanpa pengumuman), terverifikasi persis seperti
+    // jalur terjemahan: teks diganti hanya bila isi di depan kursor
+    // masih persis sama seperti yang dibaca; selain itu dibatalkan.
+    // Kolom sandi tidak pernah disentuh.
+    // ============================================================
+
+    /** Mode Per Kalimat: rapikan kalimat berjalan saat pengguna berhenti mengetik. */
+    private fun applyAutoPunctIdle() {
+        if (!cAutoPunct || cAutoPunctMode != "kalimat" || isPasswordField) return
+        val ic = currentInputConnection ?: return
+        val before = try { ic.getTextBeforeCursor(600, 0)?.toString() ?: "" } catch (_: Exception) { return }
+        if (before.isBlank()) return
+        val boundary = Regex("[.!?\n]").findAll(before).lastOrNull()
+        val start = (boundary?.range?.last ?: -1) + 1
+        val segment = before.substring(start)
+        if (segment.isBlank() || segment.trim().length < 4) return
+        val fixed = com.pla.voice.smart.AutoPunctuator.punctuateSentence(segment)
+        if (fixed == segment) return
+        val now = try { ic.getTextBeforeCursor(600, 0)?.toString() ?: "" } catch (_: Exception) { return }
+        if (now != before) return
+        try {
+            ic.beginBatchEdit()
+            try {
+                ic.deleteSurroundingText(segment.length, 0)
+                ic.commitText(fixed, 1)
+            } finally { ic.endBatchEdit() }
+        } catch (_: Exception) {}
+    }
+
+    /** Mode Per Paragraf: rapikan seluruh paragraf berjalan (dipanggil dari enter). */
+    private fun applyAutoPunctToParagraph() {
+        val (para, len) = paragraphBeforeCursor() ?: return
+        if (para.trim().length < 4) return
+        val fixed = com.pla.voice.smart.AutoPunctuator.punctuateParagraph(para)
+        if (fixed == para) return
+        val ic = currentInputConnection ?: return
+        val now = try { ic.getTextBeforeCursor(len, 0)?.toString() ?: "" } catch (_: Exception) { return }
+        if (now != para) return
+        try {
+            ic.beginBatchEdit()
+            try {
+                ic.deleteSurroundingText(len, 0)
+                ic.commitText(fixed, 1)
+            } finally { ic.endBatchEdit() }
+        } catch (_: Exception) {}
+    }
+
     private fun performEnter() {
         val ic = currentInputConnection ?: run { Toast.makeText(this, "Kolom teks tidak aktif", Toast.LENGTH_SHORT).show(); return }
         completeWordBeforePunctuation()
+        // RONDE 18: Tanda Baca Otomatis mode Per Paragraf — enter
+        // berarti paragraf selesai: rapikan SELURUH paragraf lebih
+        // dulu (koma + . ? ! per kalimat), baru lanjut ke terjemahan
+        // paragraf / enter seperti biasa.
+        if (cAutoPunct && cAutoPunctMode == "paragraf" && !isPasswordField) {
+            applyAutoPunctToParagraph()
+        }
         // RONDE 17: mode PER PARAGRAF — enter berarti paragraf selesai:
         // seluruh paragraf diterjemahkan sekaligus, baru enter dikirim.
         // Mode PER KATA: kata-kata sudah diterjemahkan satu per satu
