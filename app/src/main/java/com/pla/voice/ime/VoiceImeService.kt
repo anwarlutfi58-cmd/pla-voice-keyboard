@@ -199,7 +199,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         cTranslateTyping = prefs.translateTyping
         cVibrateStyle = prefs.vibrateStyle
         cTranslateMode = prefs.translateMode
-        cAutoPunct = prefs.autoPunct
+        cAutoPunct = prefs.autoPunctTyping
         cAutoPunctMode = prefs.autoPunctMode
     }
 

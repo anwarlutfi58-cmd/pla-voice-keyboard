@@ -625,8 +625,8 @@ class MainActivity : AppCompatActivity() {
         pgPengetikan.swSpaceFix.setOnCheckedChangeListener { _, v -> prefs.spaceAutoFix = v; sendRefreshBroadcast() }
 
         // RONDE 18: Tanda Baca Otomatis + modenya (Per Kalimat / Per Paragraf).
-        pgPengetikan.swAutoPunct.isChecked = prefs.autoPunct
-        pgPengetikan.swAutoPunct.setOnCheckedChangeListener { _, v -> prefs.autoPunct = v; sendRefreshBroadcast() }
+        pgPengetikan.swAutoPunct.isChecked = prefs.autoPunctTyping
+        pgPengetikan.swAutoPunct.setOnCheckedChangeListener { _, v -> prefs.autoPunctTyping = v; sendRefreshBroadcast() }
         val apModeLabels = listOf("Per Kalimat", "Per Paragraf")
         val apModeIds = listOf("kalimat", "paragraf")
         pgPengetikan.spAutoPunctMode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, apModeLabels)

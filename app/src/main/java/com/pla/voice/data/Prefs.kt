@@ -189,10 +189,16 @@ class Prefs(context: Context) {
      * tanda titik/seru/tanya lalu pengguna berhenti mengetik).
      * Bawaan "paragraf".
      */
-    /** Tanda baca otomatis (ronde 18). Bawaan MATI; pengguna menyalakan sendiri. */
-    var autoPunct: Boolean
-        get() = sp.getBoolean("auto_punct", false)
-        set(v) = sp.edit().putBoolean("auto_punct", v).apply()
+    /**
+     * Tanda baca otomatis KETIKAN (ronde 18). Bawaan MATI.
+     * SENGAJA pref terpisah dari autoPunct lama: yang lama itu
+     * saklar tanda baca untuk DIKTE suara (SmartTextProcessor di
+     * halaman Suara Teks) — konteks berbeda, saklar berbeda, supaya
+     * keduanya tidak saling menyalakan tanpa sepengetahuan pengguna.
+     */
+    var autoPunctTyping: Boolean
+        get() = sp.getBoolean("auto_punct_typing", false)
+        set(v) = sp.edit().putBoolean("auto_punct_typing", v).apply()
 
     /** Mode tanda baca otomatis: "kalimat" (Per Kalimat) / "paragraf" (Per Paragraf). */
     var autoPunctMode: String
