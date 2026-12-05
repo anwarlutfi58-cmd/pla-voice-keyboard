@@ -14,6 +14,21 @@ package com.pla.voice.smart
 object SpellingData {
 
     val map: Map<String, String> = mapOf(
+        // --- RONDE 19b: ejaan salam Islami yang sering kurang huruf ---
+        "asalamualaikum" to "Assalamualaikum",
+        "assalamualikum" to "Assalamualaikum",
+        "waalaikumsallam" to "Waalaikumsalam",
+        "alhamdulilah" to "Alhamdulillah",
+        "insyaallah" to "Insya Allah",
+        "masyaallah" to "Masya Allah",
+        "amiin" to "aamiin",
+        // --- RONDE 19b: salah eja percakapan tambahan ---
+        "gatau" to "enggak tahu",
+        "smoga" to "semoga",
+        "pake" to "pakai",
+        "liat" to "lihat",
+        "denger" to "dengar",
+        "kasi" to "kasih",
         // --- menyatu yang seharusnya terpisah (di/ke + kata tempat) ---
         "dimana" to "di mana",
         "kemana" to "ke mana",

@@ -19,7 +19,9 @@ object AutoCorrect {
         val lower = word.lowercase()
         // Kata pendek rawan ambigu: hanya betulkan kalau panjang >= 3
         if (lower in skipSingle && word.length < 3) return null
-        val fixed = AbbreviationData.map[lower] ?: SpellingData.map[lower] ?: return null
+        // Ajaran pengguna sendiri didahulukan (memori cerdas ronde
+        // 19b), baru data singkatan, baru data ejaan.
+        val fixed = WordBank.learnedFix(lower) ?: AbbreviationData.map[lower] ?: SpellingData.map[lower] ?: return null
         if (fixed == lower) return null
         // Pertahankan huruf kapital awal
         return if (word.first().isUpperCase()) fixed.replaceFirstChar { it.uppercase() } else fixed

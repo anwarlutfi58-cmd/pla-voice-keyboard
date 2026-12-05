@@ -42,6 +42,7 @@
     <string name="suggest_prefix">Saran untuk \"%1$s\":</string>
     <string name="suggest_general">Saran kata umum:</string>
     <string name="cd_suggest_word">Saran kata %1$s</string>
+    <string name="cd_suggest_contact">Kontak tersimpan: %1$s</string>
 
     <string name="status_idle">Siap merekam</string>
     <string name="status_listening">Mendengarkan…</string>

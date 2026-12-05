@@ -45,6 +45,7 @@ import com.pla.voice.data.VoiceRepository
 import com.pla.voice.smart.AutoCorrect
 import com.pla.voice.smart.SmartTextProcessor
 import com.pla.voice.smart.SymbolPages
+import com.pla.voice.smart.ContactMemory
 import com.pla.voice.smart.WordBank
 import com.pla.voice.sound.SoundEngine
 import com.pla.voice.translate.TranslationManager
@@ -124,6 +125,9 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     // (pengguna bisa pindah ke huruf lewat tombol ABC di papan, dan
     // kembali ke papan lewat tombol pengalih mode di Tanda Baca 2).
     private var numericField = false
+    // RONDE 19b: kolom email / telepon, untuk panel Saran kontak.
+    private var emailField = false
+    private var phoneField = false
     private var numericPadActive = false
     // Penjaga banjir pengumuman "dihapus" di kolom kata sandi saat
     // tombol hapus DITAHAN dan mengulang (pengulangan berjalan tiap
@@ -164,6 +168,11 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     // lalu kata asalnya diketik ulang.
     private var pendingCorrection: Pair<String, String>? = null
     private var deletedCorrection: Pair<String, String>? = null
+    // RONDE 19b (memori cerdas): tangkapan kata yang dihapus utuh
+    // oleh pengguna, untuk diajarkan sebagai pasangan singkatan ->
+    // bentuk lengkap bila ia menulis kata pengganti sesudahnya.
+    private val deleteCapture = StringBuilder()
+    private var lastDeletedWord: String? = null
     // Generasi terjemahan: ketikan baru membatalkan hasil terjemahan lama.
     private var translateGeneration = 0
     private var bgImageView: ImageView? = null
@@ -247,6 +256,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         // RONDE 16: WordBank.init kini memuat di latar (lihat WordBank)
         // — tidak ada lagi baca-disk/parse JSON di thread utama sini.
         WordBank.init(this)
+        ContactMemory.init(this)
         UsageStore.init(this)
         SoundEngine.init(this)
         SoundEngine.loadStyle(this, prefs.soundStyle)
@@ -323,6 +333,8 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         // seperti biasa (aturan ronde 10 tidak berubah).
         val inputClass = (attribute?.inputType ?: 0) and InputType.TYPE_MASK_CLASS
         numericField = inputClass == InputType.TYPE_CLASS_NUMBER || inputClass == InputType.TYPE_CLASS_PHONE
+        emailField = variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS || variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
+        phoneField = inputClass == InputType.TYPE_CLASS_PHONE
         numericPadActive = numericField
         btnMic?.isEnabled = !isPasswordField
         if (isRecording && isPasswordField) { releaseRecognizer(); abandonAudioFocus(); isRecording = false; btnMic?.text = getString(R.string.btn_record) }
@@ -333,6 +345,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         // karena Lutfi menegaskan keyboard yang dibuka lagi tidak
         // boleh langsung membuka di tanda baca tempat ia berhenti.
         symbolPage = 0
+        lastDeletedWord = null; deleteCapture.setLength(0)
         // RONDE 16: panel huruf dibangun ulang HANYA bila tanda tangan
         // pembangunannya berubah (reset ke huruf mengubah symbolPage,
         // kolom angka mengubah numericPadActive, dst.). Bila sama
@@ -589,11 +602,30 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         val prefix = currentPrefix()
         if (prefix.isNotEmpty()) tvSuggestInfo?.text = getString(R.string.suggest_prefix, prefix)
         else tvSuggestInfo?.text = getString(R.string.suggest_general)
+        // RONDE 19b: konteks kontak — token email sebagian yang
+        // menempel di kursor (satu IPC saat panel dibuka saja).
+        val beforeText = if (!isPasswordField) try { currentInputConnection?.getTextBeforeCursor(64, 0)?.toString() } catch (_: Exception) { null } else null
+        val partialEmail = beforeText?.let { Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]*$").find(it)?.value }
         // PERBAIKAN DELAY RONDE 3: perhitungan saran (pemindaian kamus
         // WordBank) dipindah ke thread latar; panel tampil seketika dan
         // daftar tombol dibangun kembali di main thread begitu hasil
         // siap, bukan memblokir main thread saat panel dibuka.
         scope.launch {
+            // RONDE 19b: kontak tersimpan didahulukan — pasangan
+            // (nilai, panjang teks yang diganti saat diketuk).
+            val contacts = withContext(Dispatchers.Default) {
+                when {
+                    prefix.isNotEmpty() && prefix.all { it.isDigit() } && prefix.length >= 3 ->
+                        ContactMemory.suggestPhones(prefix).map { it to prefix.length }
+                    partialEmail != null ->
+                        ContactMemory.suggestEmails(partialEmail).map { it to partialEmail.length }
+                    prefix.isEmpty() && emailField ->
+                        ContactMemory.suggestEmails("").map { it to 0 }
+                    prefix.isEmpty() && phoneField ->
+                        ContactMemory.allPhones().map { it to 0 }
+                    else -> emptyList()
+                }
+            }
             val words = withContext(Dispatchers.Default) {
                 if (prefix.isNotEmpty()) WordBank.suggest(prefix, 30)
                 else listOf("aku","yang","dan","sudah","bisa","mau","tidak","terima kasih","saya","kami","mereka","untuk","dengan","dari","akan","lagi","juga","ada","apa","siapa","kapan","kenapa","bagaimana","kalau","tapi","karena","jadi","atau","ini","itu","sangat","lebih","paling")
@@ -601,7 +633,18 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             if (suggestContainer !== container) return@launch // panel sudah dibangun ulang
             container.removeAllViews()
             val distinct = words.distinct().take(40)
-            if (distinct.isEmpty()) { container.addView(TextView(this@VoiceImeService).apply { text = getString(R.string.suggest_empty); setTextColor(ContextCompat.getColor(this@VoiceImeService, R.color.text_secondary)); textSize = 14f; setPadding(dp(12), dp(16), dp(12), dp(16)) }); return@launch }
+            if (distinct.isEmpty() && contacts.isEmpty()) { container.addView(TextView(this@VoiceImeService).apply { text = getString(R.string.suggest_empty); setTextColor(ContextCompat.getColor(this@VoiceImeService, R.color.text_secondary)); textSize = 14f; setPadding(dp(12), dp(16), dp(12), dp(16)) }); return@launch }
+            for ((contact, delLen) in contacts) {
+                container.addView(TwoFingerButton(this@VoiceImeService).apply {
+                    text = contact; textSize = 18f; isAllCaps = false
+                    setTextColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.textRes ?: R.color.text_primary))
+                    setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.keyRes ?: R.color.bg_key))
+                    setPadding(dp(16), dp(12), dp(16), dp(12))
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(4), dp(2), dp(4), dp(2)) }
+                    contentDescription = getString(R.string.cd_suggest_contact, contact)
+                    setupButtonProperties(this); requireDoubleTap = true; onActionClick = { applySuggestion(contact, delLen, true) }
+                })
+            }
             for (word in distinct) {
                 container.addView(TwoFingerButton(this@VoiceImeService).apply {
                     text = word; textSize = 18f; isAllCaps = false
@@ -616,20 +659,23 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         }
     }
 
-    private fun applySuggestion(word: String) {
+    private fun applySuggestion(word: String, deleteLen: Int = -1, isContact: Boolean = false) {
         val ic = currentInputConnection ?: return; val prefix = currentPrefix()
-        val out = if (shiftOn) { shiftOn = false; prefs.uppercase = false; refreshLetterLabels(); word.replaceFirstChar { it.uppercase() } } else word
+        val out = if (!isContact && shiftOn) { shiftOn = false; prefs.uppercase = false; refreshLetterLabels(); word.replaceFirstChar { it.uppercase() } } else word
         // Batch edit: hapus + sisip dikirim sebagai satu paket ke editor
         // (mengurangi panggilan IPC antar-proses pada jalur ketukan).
         ic.beginBatchEdit()
         try {
-            if (prefix.isNotEmpty()) ic.deleteSurroundingText(prefix.length, 0)
+            val del = if (deleteLen >= 0) deleteLen else prefix.length
+            if (del > 0) ic.deleteSurroundingText(del, 0)
             ic.commitText("$out ", 1)
         } finally { ic.endBatchEdit() }
         // RONDE 14: di kolom kata sandi, pilihan saran tidak dicatat
         // sebagai pembelajaran WordBank — tidak ada aktivitas kolom
         // sandi yang boleh masuk memori cerdas.
-        if (!isPasswordField) scope.launch(Dispatchers.IO) { WordBank.noteSuggestionPicked(out) }
+        if (!isPasswordField) scope.launch(Dispatchers.IO) {
+            if (isContact) ContactMemory.notePicked(out) else WordBank.noteSuggestionPicked(out)
+        }
         currentWord.setLength(0); typeGen++
         rootView?.announceForAccessibility("$out disisipkan"); switchPanel(Panel.QWERTY)
     }
@@ -1023,6 +1069,17 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         // ada jalur sekarang atau nanti yang membocorkan kata sandi
         // ke WordBank.
         if (isPasswordField) return
+        // RONDE 19b: ajarkan pasangan kata yang tadi dihapus utuh ->
+        // kata yang kini ditulis sebagai gantinya (WordBank sendiri
+        // yang menyaringnya dengan aturan subsekuens singkatan).
+        val taughtFrom = lastDeletedWord
+        if (taughtFrom != null) {
+            lastDeletedWord = null
+            val replacement = word.trim()
+            if (deletedCorrection == null && replacement.isNotEmpty() && !replacement.contains(' ')) {
+                scope.launch(Dispatchers.IO) { WordBank.learnFix(taughtFrom, replacement) }
+            }
+        }
         val w = word.lowercase()
         val pending = pendingCorrection
         if (pending != null) {
@@ -1053,7 +1110,23 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         if (w.isNotEmpty()) onWordCompleted(w)
     }
 
+    // RONDE 19b: tangkap email / nomor telepon yang baru selesai
+    // ditulis (token terakhir menempel di kursor) ke Memori Kontak.
+    // Berjalan di latar; tidak pernah di kolom kata sandi.
+    private fun captureContactBeforeCursor() {
+        if (isPasswordField) return
+        val ic = currentInputConnection ?: return
+        val before = try { ic.getTextBeforeCursor(64, 0)?.toString() } catch (_: Exception) { null } ?: return
+        scope.launch(Dispatchers.IO) {
+            val email = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}").findAll(before).lastOrNull { it.range.last == before.length - 1 }
+            if (email != null) ContactMemory.learnEmail(email.value)
+            val phone = Regex("\\+?\\d[\\d \\-]{7,}\\d").findAll(before).lastOrNull { it.range.last == before.length - 1 }
+            if (phone != null) ContactMemory.learnPhone(phone.value)
+        }
+    }
+
     private fun commitSpaceWithFix() {
+        captureContactBeforeCursor()
         val ic = currentInputConnection ?: run { Toast.makeText(this, "Kolom teks tidak aktif", Toast.LENGTH_SHORT).show(); return }
         // RONDE 6: kata terakhir diambil dari pelacak LOKAL (tanpa IPC
         // getTextBeforeCursor di jalur tombol), dan SPASI DIKIRIM
@@ -1339,6 +1412,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     }
 
     private fun performEnter() {
+        captureContactBeforeCursor()
         val ic = currentInputConnection ?: run { Toast.makeText(this, "Kolom teks tidak aktif", Toast.LENGTH_SHORT).show(); return }
         completeWordBeforePunctuation()
         // RONDE 18: Tanda Baca Otomatis mode Per Paragraf — enter
@@ -1714,6 +1788,24 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             deletedCorrection = p
         }
         val selected = ic.getSelectedText(0); if (!selected.isNullOrEmpty()) { ic.commitText("", 1); announcePasswordDeleted(); return }
+        // RONDE 19b: tangkap kata yang sedang dihapus utuh (mode
+        // hapus per karakter saja) — huruf-hurufnya dikumpulkan
+        // terbalik; saat hapusan menembus spasi di depannya, kata
+        // itu resmi "dihapus utuh" dan menunggu kata penggantinya
+        // di onWordCompleted untuk diajarkan ke WordBank.
+        if (prefs.deleteMode == "char" && !isPasswordField) {
+            val ch = try { ic.getTextBeforeCursor(1, 0)?.toString()?.firstOrNull() } catch (_: Exception) { null }
+            if (ch != null) {
+                when {
+                    ch.isLetter() -> deleteCapture.append(ch)
+                    ch == ' ' && deleteCapture.isNotEmpty() -> {
+                        lastDeletedWord = deleteCapture.reverse().toString().lowercase()
+                        deleteCapture.setLength(0)
+                    }
+                    ch != ' ' -> deleteCapture.setLength(0)
+                }
+            }
+        }
         deleteBeforeCursorByScope(ic, prefs.deleteMode)
         // RONDE 14: di kolom kata sandi, hapus dibacakan "dihapus"
         // (dibatasi agar tahan-ulang tidak membanjiri pembaca layar).

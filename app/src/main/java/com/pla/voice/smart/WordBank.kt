@@ -33,6 +33,10 @@ object WordBank {
     // pembangunan JSON. Penulisan majemuk tetap @Synchronized.
     private var stats = java.util.concurrent.ConcurrentHashMap<String, WordStats>()
     private val pairRejections = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    // RONDE 19b: pasangan singkatan -> bentuk lengkap yang DIAJARKAN
+    // PENGGUNA SENDIRI (lihat learnFix). Kunci huruf kecil; nilai
+    // disimpan seperti yang ditulis pengguna (kapital dipertahankan).
+    private val learnedFixes = java.util.concurrent.ConcurrentHashMap<String, String>()
     @Volatile private var loaded = false
     @Volatile private var loading = false
     private lateinit var file: java.io.File
@@ -119,6 +123,8 @@ object WordBank {
                         }
                         val pairs = root.optJSONObject("pairReject")
                         pairs?.keys()?.forEach { k -> pairRejections[k] = pairs.optInt(k) }
+                        val fixes = root.optJSONObject("learnedFix")
+                        fixes?.keys()?.forEach { k -> learnedFixes[k] = fixes.optString(k) }
                     } else {
                         root.keys().forEach { k ->
                             val lk = k.lowercase()
@@ -254,6 +260,9 @@ object WordBank {
         val f = fixed.lowercase()
         val key = "$t|$f"
         pairRejections[key] = (pairRejections[key] ?: 0) + 1
+        // Bila yang ditolak adalah AJARAN pengguna sendiri, lupakan
+        // ajarannya — jangan paksa lagi selamanya.
+        if (learnedFixes[t]?.lowercase() == f) learnedFixes.remove(t)
         val te = entry(t)
         te.personal = true
         te.count += 2
@@ -262,6 +271,56 @@ object WordBank {
         dataVersion++
         trimIfNeeded()
         save()
+    }
+
+    /** Koreksi pribadi yang diajarkan pengguna untuk [word], bila ada. */
+    fun learnedFix(word: String): String? = learnedFixes[word.lowercase()]
+
+    /**
+     * Ajari keyboard satu pasangan singkatan -> bentuk lengkap DARI
+     * PENGGUNA SENDIRI (ronde 19b — permintaan Lutfi: "memorinya
+     * harus cerdas": pengguna menulis lengkap, lain kali bentuk
+     * singkatnya langsung dibetulkan saat spasi ditekan). IME
+     * memanggil ini saat pengguna menghapus satu kata utuh lalu
+     * menulis kata lain sebagai gantinya.
+     *
+     * Katup pengaman supaya sekadar ganti pikiran tidak ikut
+     * diajarkan: pasangan hanya disimpan bila kata singkatnya adalah
+     * SUBSEKUENS huruf kata lengkapnya — pola singkatan sungguhan
+     * (a-s-a di dalam Assalamualaikum, a-l-h di dalam Alhamdulillah,
+     * y-g di dalam yang). Menghapus "makan" lalu menulis "minum"
+     * TIDAK mengajarkan apa pun.
+     */
+    @Synchronized
+    fun learnFix(from: String, to: String) {
+        if (!loaded) return
+        val f = from.lowercase()
+        val t = to.lowercase()
+        if (f.length < 2 || t.length <= f.length) return
+        if (f.any { it.isDigit() } || t.any { it.isDigit() }) return
+        if (f.contains(' ') || t.contains(' ')) return
+        if (!isSubsequence(f, t)) return
+        // Pasangan terbalik sudah ada = pengguna membatalkan ajaran
+        // lamanya: hapus yang lama, jangan simpan yang baru.
+        if (learnedFixes[t]?.lowercase() == f) {
+            learnedFixes.remove(t)
+            dataVersion++
+            save()
+            return
+        }
+        if (learnedFixes[f]?.lowercase() == t) return
+        if (learnedFixes.size >= 500) learnedFixes.clear()
+        learnedFixes[f] = to
+        dataVersion++
+        save()
+    }
+
+    private fun isSubsequence(short: String, long: String): Boolean {
+        var i = 0
+        for (c in long) {
+            if (i < short.length && short[i] == c) i++
+        }
+        return i == short.length
     }
 
     /** Berapa kali pasangan typo->koreksi ini ditolak pengguna. */
@@ -285,6 +344,7 @@ object WordBank {
         stats = java.util.concurrent.ConcurrentHashMap()
         for (w in baseWords) stats[w.lowercase()] = WordStats(count = 1)
         pairRejections.clear()
+        learnedFixes.clear()
         pendingLearn.clear()
         dataVersion++
         save(delayMs = 0)
@@ -318,6 +378,7 @@ object WordBank {
                 try {
                     val statsCopy = HashMap(stats)
                     val pairsCopy = HashMap(pairRejections)
+                    val fixesCopy = HashMap(learnedFixes)
                     val words = JSONObject()
                     statsCopy.forEach { (k, v) ->
                         words.put(k, JSONObject()
@@ -326,7 +387,9 @@ object WordBank {
                     }
                     val pairs = JSONObject()
                     pairsCopy.forEach { (k, v) -> pairs.put(k, v) }
-                    val root = JSONObject().put("words", words).put("pairReject", pairs)
+                    val fixesJson = JSONObject()
+                    fixesCopy.forEach { (k, v) -> fixesJson.put(k, v) }
+                    val root = JSONObject().put("words", words).put("pairReject", pairs).put("learnedFix", fixesJson)
                     file.writeText(root.toString())
                 } catch (_: Exception) {}
             }, delayMs, java.util.concurrent.TimeUnit.MILLISECONDS)
