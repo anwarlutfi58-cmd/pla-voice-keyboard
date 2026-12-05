@@ -28,6 +28,7 @@
         <Switch android:id="@+id/swAutoPunct" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_auto_punct" android:textColor="@color/text_primary"/>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_auto_punct_mode" android:textColor="@color/text_secondary"/>
         <Spinner android:id="@+id/spAutoPunctMode" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary"/>
+        <Switch android:id="@+id/swAutoBang" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/settings_auto_bang" android:textColor="@color/text_primary"/>
         <Button android:id="@+id/btnClearLearned" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="12dp" android:backgroundTint="@color/bg_key" android:text="@string/btn_clear_learned" android:textColor="@color/text_primary" android:contentDescription="@string/cd_clear_learned"/>
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

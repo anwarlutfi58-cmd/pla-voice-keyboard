@@ -201,6 +201,15 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putBoolean("auto_punct_typing", v).apply()
 
     /** Mode tanda baca otomatis: "kalimat" (Per Kalimat) / "paragraf" (Per Paragraf). */
+    /**
+     * Tanda seru otomatis untuk perintah req TikTok (ronde 19):
+     * mengetik "req ..." di awal baris pada kolom komentar TikTok
+     * menjadi "!req ..." secara otomatis. Bawaan MATI.
+     */
+    var autoBangReq: Boolean
+        get() = sp.getBoolean("auto_bang_req", false)
+        set(v) = sp.edit().putBoolean("auto_bang_req", v).apply()
+
     var autoPunctMode: String
         get() = sp.getString("auto_punct_mode", "kalimat") ?: "kalimat"
         set(v) = sp.edit().putString("auto_punct_mode", v).apply()

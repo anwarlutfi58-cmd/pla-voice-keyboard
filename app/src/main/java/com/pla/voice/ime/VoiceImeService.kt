@@ -188,6 +188,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private var cTranslateMode = "paragraf"
     private var cAutoPunct = false
     private var cAutoPunctMode = "kalimat"
+    private var cAutoBangReq = false
 
     private fun refreshPropsCache() {
         cSoundEnabled = prefs.soundEnabled
@@ -201,6 +202,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         cTranslateMode = prefs.translateMode
         cAutoPunct = prefs.autoPunctTyping
         cAutoPunctMode = prefs.autoPunctMode
+        cAutoBangReq = prefs.autoBangReq
     }
 
     // --- RONDE 16: panel emoji/stiker MALAS (lazy) ---
@@ -695,12 +697,17 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             // posisi tombol SHIFT menjadi tombol pengalih halaman.
             1 -> {
                 for (r in SymbolPages.page1) contentRows.add(createKeyRow(r))
-                contentRows.add(createSymbolRow4(SymbolPages.page1Row4, toNextPage = true))
+                contentRows.add(createSymbolRow4(SymbolPages.page1Row4, fromPage = 1, targetPage = 2))
+                createBottomRow()
+            }
+            2 -> {
+                for (r in SymbolPages.page2) contentRows.add(createKeyRow(r))
+                contentRows.add(createSymbolRow4(SymbolPages.page2Row4, fromPage = 2, targetPage = 3))
                 createBottomRow()
             }
             else -> {
-                for (r in SymbolPages.page2) contentRows.add(createKeyRow(r))
-                contentRows.add(createSymbolRow4(SymbolPages.page2Row4, toNextPage = false))
+                for (r in SymbolPages.page3) contentRows.add(createKeyRow(r))
+                contentRows.add(createSymbolRow4(SymbolPages.page3Row4, fromPage = 3, targetPage = 1))
                 createBottomRow()
             }
         }
@@ -895,19 +902,19 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
      * sama, jadi Mode Ketuk Dua Kali (ronde 9) dan efek bunyi/getar
      * fire-and-forget berlaku untuk mereka juga.
      */
-    private fun createSymbolRow4(symbols: List<String>, toNextPage: Boolean): GestureContainer {
+    private fun createSymbolRow4(symbols: List<String>, fromPage: Int, targetPage: Int): GestureContainer {
         val row = GestureContainer(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f); setPadding(dp(2), dp(4), dp(2), dp(4)); slideEnabled = false }
-        // RONDE 17 (pola Gboard, permintaan Lutfi): tombol pengalih di
-        // posisi bekas SHIFT berpindah ANTAR halaman tanda baca —
-        // halaman 1 -> halaman 2 (label "=\\<"), halaman 2 -> kembali
-        // ke halaman 1 (label "?123"). Ke huruf lewat tombol mode di
-        // baris bawah, seperti Gboard.
-        val switchBtn = createButton(SymbolPages.switchLabel(if (toNextPage) 1 else 2), prefs.textSizeSp.toFloat() - 2, 1.3f) {
-            symbolPage = if (toNextPage) 2 else 1
+        // RONDE 19 (pola Gboard): tombol pengalih di posisi bekas
+        // SHIFT berpindah ANTAR halaman tanda baca — 1 -> 2 -> 3 ->
+        // kembali ke 1 (label "=\\<" maju, "?123" di halaman 3 untuk
+        // kembali ke halaman 1). Ke huruf lewat tombol mode di baris
+        // bawah, seperti Gboard.
+        val switchBtn = createButton(SymbolPages.switchLabel(fromPage), prefs.textSizeSp.toFloat() - 2, 1.3f) {
+            symbolPage = targetPage
             buildQwerty()
-            rootView?.announceForAccessibility(if (toNextPage) "Tanda baca 2" else "Tanda baca 1")
+            rootView?.announceForAccessibility("Tanda baca $targetPage")
         }
-        switchBtn.contentDescription = getString(if (toNextPage) R.string.cd_symbol_page2 else R.string.cd_symbol_page1)
+        switchBtn.contentDescription = getString(when (targetPage) { 2 -> R.string.cd_symbol_page2; 3 -> R.string.cd_symbol_page3; else -> R.string.cd_symbol_page1 })
         row.addView(switchBtn)
         for (s in symbols) {
             val b = createButton(s, prefs.textSizeSp.toFloat(), 0.8f) { typeChar(s) }
@@ -975,15 +982,15 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         // RONDE 14: di kolom ANGKA, putaran dari Tanda Baca 2 kembali
         // ke PAPAN ANGKA (rumah kolom itu, label tombolnya "123"),
         // bukan ke huruf — papan angka adalah titik awal kolom angka.
-        val modeLabel = when (symbolPage) { 0 -> "?123"; 1 -> "=\\<"; else -> if (numericField) "123" else "ABC" }
+        val modeLabel = when (symbolPage) { 0 -> "?123"; 1 -> "=\\<"; 2 -> "=\\<"; else -> if (numericField) "123" else "ABC" }
         val modeBtn = createButton(modeLabel, prefs.textSizeSp.toFloat() - 2, 1.5f) {
             if (numericField && symbolPage == 2) {
                 symbolPage = 0; numericPadActive = true; buildQwerty(); rootView?.announceForAccessibility("Papan angka")
             } else {
-                symbolPage = (symbolPage + 1) % 3; buildQwerty(); rootView?.announceForAccessibility(when (symbolPage) { 0 -> "Mode huruf"; 1 -> "Tanda baca 1"; else -> "Tanda baca 2" })
+                symbolPage = (symbolPage + 1) % 4; buildQwerty(); rootView?.announceForAccessibility(when (symbolPage) { 0 -> "Mode huruf"; 1 -> "Tanda baca 1"; 2 -> "Tanda baca 2"; else -> "Tanda baca 3" })
             }
         }
-        modeBtn.contentDescription = getString(when (symbolPage) { 0 -> R.string.cd_symbol_open; 1 -> R.string.cd_symbol_page2; else -> if (numericField) R.string.cd_number_pad else R.string.cd_symbol_abc })
+        modeBtn.contentDescription = getString(when (symbolPage) { 0 -> R.string.cd_symbol_open; 1 -> R.string.cd_symbol_page2; 2 -> R.string.cd_symbol_page3; else -> if (numericField) R.string.cd_number_pad else R.string.cd_symbol_abc })
         row.addView(modeBtn)
         if (prefs.showCommaDot) row.addView(createButton(",", prefs.textSizeSp + 4f, 1f) { val wComma = if (isPasswordField) null else currentWord.toString().ifEmpty { null }; typeGen++; commitPlain(","); currentWord.setLength(0); if (wComma != null) launchWordTranslate(wComma, typeGen, ","); noteTyped() })
         val btnSpace = createButton(getString(R.string.btn_space), prefs.textSizeSp.toFloat() - 2, if (prefs.showCommaDot) 4.5f else 5.5f) { commitSpaceWithFix() }
@@ -1058,6 +1065,23 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         val word = if (isPasswordField) null else currentWord.toString().ifEmpty { null }
         currentWord.setLength(0)
         val genAtSpace = ++typeGen
+        // RONDE 19 (permintaan Lutfi): TANDA SERU OTOMATIS untuk
+        // perintah req di komentar TikTok. Mengetik "req" (atau
+        // "request") di AWAL baris lalu spasi -> teks menjadi
+        // "!req " supaya perintah request lagu terbaca bot TikTok
+        // walau pengguna lupa tanda serunya. Hanya di TikTok, hanya
+        // bila saklarnya dinyalakan, tidak pernah di kolom sandi.
+        if (cAutoBangReq && word != null && !isPasswordField &&
+            (word.equals("req", ignoreCase = true) || word.equals("request", ignoreCase = true)) &&
+            isTikTokField() && isLineStartBefore(word)) {
+            try {
+                ic.deleteSurroundingText(word.length, 0)
+                ic.commitText("!$word ", 1)
+            } catch (_: Exception) { ic.commitText(" ", 1) }
+            rootView?.announceForAccessibility("Tanda seru ditambahkan: !$word")
+            noteTyped()
+            return
+        }
         // Kasus khusus belajar: pengguna menghapus hasil koreksi lalu
         // mengetik ulang kata asalnya persis -> itu PENOLAKAN. Jangan
         // koreksi lagi kata yang sama; catat penolakannya dan perkuat
@@ -1190,6 +1214,20 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
                 } finally { conn.endBatchEdit() }
             } catch (_: Exception) {}
         }
+    }
+
+    /** Apakah kolom teks saat ini milik aplikasi TikTok? Paket tak dikenal dianggap boleh (sebagian kolom tidak melapor). */
+    private fun isTikTokField(): Boolean {
+        val pkg = try { currentInputEditorInfo?.packageName } catch (_: Exception) { null } ?: return true
+        return pkg.contains("musically") || pkg.contains("trill") || pkg.contains("tiktok", ignoreCase = true)
+    }
+
+    /** Apakah [word] (yang baru diketik, belum termasuk spasi) berdiri di awal baris/kolom? */
+    private fun isLineStartBefore(word: String): Boolean {
+        val ic = currentInputConnection ?: return false
+        val before = try { ic.getTextBeforeCursor(word.length + 1, 0)?.toString() ?: "" } catch (_: Exception) { return false }
+        if (before.length <= word.length) return true
+        return before[0] == '\n'
     }
 
     /** Paragraf berjalan: teks sejak baris baru terakhir sampai kursor. */

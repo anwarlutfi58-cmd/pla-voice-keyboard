@@ -34,6 +34,7 @@
     <string name="cd_emoji_back">Kembali ke keyboard huruf</string>
     <string name="cd_symbol_open">Mode tanda baca</string>
     <string name="cd_symbol_page1">Tanda baca 1</string>
+    <string name="cd_symbol_page3">Tanda baca 3</string>
     <string name="cd_symbol_page2">Tanda baca 2</string>
     <string name="cd_symbol_abc">Kembali ke mode huruf</string>
 
@@ -214,4 +215,5 @@
     <string name="btn_test_vibrate">Uji Getaran</string>
     <string name="settings_translate_mode">Mode Terjemahan Ketikan</string>
     <string name="settings_auto_punct_mode">Mode Tanda Baca Otomatis</string>
+    <string name="settings_auto_bang">Tanda Seru Otomatis untuk Req TikTok (!req)</string>
 </resources>

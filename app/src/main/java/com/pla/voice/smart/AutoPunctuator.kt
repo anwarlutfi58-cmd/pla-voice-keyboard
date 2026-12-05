@@ -84,6 +84,17 @@ object AutoPunctuator {
         // "kamu kenapa diam saja" / "besok kapan berangkat".
         val head = words.take(3)
         if (head.any { it in questionAnywhere }) return true
+        // RONDE 19 (koreksi Lutfi — contohnya sendiri: "kamu sudah
+        // makan apa belum" kemarin tertutup titik, seharusnya tanda
+        // tanya): "apa" dan "kok" di POSISI MANA PUN hampir selalu
+        // penanda tanya dalam percakapan ("sudah makan apa belum",
+        // "kamu kok diam saja").
+        if (words.any { it == "apa" || it == "kok" }) return true
+        // Tag tanya di akhir: "... bukan" dan pilihan "... atau belum /
+        // atau tidak / atau enggak".
+        if (words.last() == "bukan") return true
+        if (words.size >= 2 && words[words.size - 2] == "atau" &&
+            words.last() in setOf("belum", "tidak", "enggak", "iya")) return true
         return false
     }
 
