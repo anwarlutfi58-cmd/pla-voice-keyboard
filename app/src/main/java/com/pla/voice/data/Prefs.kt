@@ -231,6 +231,25 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putBoolean("double_tap_mode", v).apply()
 
     /**
+     * Cakupan Mode Ketuk Dua Kali (RONDE 20, perintah Lutfi):
+     * tombol-tombol di atas (tab dan pengalih panel) memakai SATU
+     * sentuhan seperti mengetik; ketuk dua kali hanya berlaku bila
+     * pengguna menyalakannya di pengaturan, dengan dua pilihan
+     * cakupan:
+     *   0 = MATI — semua tombol satu sentuhan (bawaan baru);
+     *   1 = HANYA TOMBOL DI ATAS — tab/pengalih panel ketuk dua
+     *       kali, tombol ketik tetap satu sentuhan;
+     *   2 = SEMUA TOMBOL — seluruh keyboard ketuk dua kali
+     *       (perilaku Mode Ketuk Dua Kali ronde 9).
+     * Migrasi: nilai lama doubleTapMode yang menyala terbaca
+     * sebagai cakupan 2 sampai pengguna memilih sendiri.
+     */
+    var doubleTapScope: Int
+        get() = if (sp.contains("double_tap_scope")) sp.getInt("double_tap_scope", 0)
+                else if (doubleTapMode) 2 else 0
+        set(v) = sp.edit().putInt("double_tap_scope", v.coerceIn(0, 2)).apply()
+
+    /**
      * Baca Karakter Kata Sandi (ronde 14, perintah Lutfi). Bawaan
      * MENYALA — inilah yang diminta Lutfi: pada kolom kata sandi/PIN,
      * setiap karakter yang dipencet dibacakan oleh keyboard-nya saat

@@ -25,17 +25,45 @@ class TwoFingerButton @JvmOverloads constructor(
     /** Gaya getaran terpilih (ronde 17, dari Prefs lewat VoiceImeService). */
     var vibrateStyle: String = "klasik"
     var touchSensitivity: Int = 1
+    /**
+     * Keadaan ketuk-dua EFEKTIF tombol ini — sejak RONDE 20 tidak
+     * lagi diisi langsung dari luar, melainkan DITURUNKAN dari
+     * [topButton] dan [doubleTapScope] oleh applyDoubleTapScope().
+     * Seluruh logika sentuh di kelas ini tetap membaca dua var ini.
+     */
     var requireDoubleTap: Boolean = false
+    var doubleTapMode: Boolean = false
 
     /**
-     * RONDE 9 — Mode Ketuk Dua Kali global (saklar di halaman
-     * Aksesibilitas, menggantikan Mode 2 Jari). Diisi dari Prefs oleh
-     * VoiceImeService.setupButtonProperties untuk SEMUA tombol.
-     * Bila true, tombol ini ikut aturan ketuk dua kali seragam:
-     * ketukan pertama memilih, ketukan kedua mengaktifkan — tanpa
-     * bergantung pada gestur dua jari.
+     * RONDE 20 (perintah Lutfi): penanda "tombol di atas" — tab bar
+     * dan tombol pengalih panel/kategori. Tombol biasa (huruf,
+     * angka, simbol, emoji, saran) BUKAN tombol atas.
      */
-    var doubleTapMode: Boolean = false
+    var topButton: Boolean = false
+        set(value) { field = value; applyDoubleTapScope() }
+
+    /**
+     * RONDE 20: cakupan Mode Ketuk Dua Kali dari Prefs, diisi oleh
+     * VoiceImeService.setupButtonProperties untuk SEMUA tombol:
+     * 0 = mati (semua satu sentuhan), 1 = hanya tombol di atas,
+     * 2 = semua tombol (model universal ronde 9: ketukan pertama
+     * memilih, ketukan kedua mengaktifkan).
+     */
+    var doubleTapScope: Int = 0
+        set(value) { field = value; applyDoubleTapScope() }
+
+    /**
+     * Turunkan keadaan ketuk-dua efektif dari cakupan + penanda:
+     * - cakupan 2 (semua): model universal ronde 9 untuk semua.
+     * - cakupan 1 (atas saja): tombol atas memakai model wajib
+     *   ketuk-dua ronde 6; tombol lain satu sentuhan.
+     * - cakupan 0 (mati): semua satu sentuhan — termasuk tab,
+     *   inilah bawaan baru yang diminta Lutfi.
+     */
+    private fun applyDoubleTapScope() {
+        doubleTapMode = doubleTapScope == 2
+        requireDoubleTap = topButton && doubleTapScope == 1
+    }
 
     /** Tombol ini wajib ketuk dua kali bila memang selalu wajib, atau bila mode global aktif. */
     private val needsDoubleTap: Boolean get() = requireDoubleTap || doubleTapMode

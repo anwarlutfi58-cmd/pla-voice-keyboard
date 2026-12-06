@@ -14,11 +14,11 @@ package com.pla.voice.smart
  * lambang kartu (♦ ♣ ♠ ♥) — bukan tanda baca dan tidak ada di
  * keyboard komputer.
  *
- * Baris ke-4 tiap halaman TIDAK didaftarkan di sini sebagai baris
- * biasa: baris itu menempati posisi tombol SHIFT di halaman huruf,
- * dan di halaman tanda baca posisi itu menjadi tombol pengalih
- * halaman (pola Gboard), diikuti simbol-simbol baris ke-4 lalu
- * tombol hapus — lihat VoiceImeService.createSymbolRow4().
+ * Sejak RONDE 20 baris ke-3 tiap halaman dibangun berapit:
+ * tombol pengalih halaman di kiri (posisi SHIFT) dan tombol hapus
+ * di kanan mengapit simbol-simbol baris ke-3 — persis rangka
+ * Gboard — lihat VoiceImeService.createSymbolRow3(). Baris ke-4
+ * adalah baris simbol biasa di bawahnya.
  */
 object SymbolPages {
 
@@ -36,11 +36,11 @@ object SymbolPages {
     // ronde 15 — simbol-simbolnya dan urutannya yang persis Gboard.)
     val page1 = listOf(
         listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
-        listOf("@", "#", "$", "%", "&", "-", "+", "(", ")"),
+        listOf("@", "#", "$", "%", "&", "-", "+", "(", ")", "/"),
         listOf("*", "\"", "'", ":", ";", "!", "?")
     )
 
-    // Baris ke-4 halaman 1 (setelah tombol pengalih, sebelum hapus).
+    // Baris ke-4 halaman 1 (baris simbol biasa di bawah baris 3).
     val page1Row4 = listOf(",", ".")
 
     // Halaman 2 = halaman "=\\<" Gboard, menurut urutan Gboard:
@@ -52,8 +52,10 @@ object SymbolPages {
         listOf("€", "¥", "^", "°", "=", "{", "}", "\\", "©", "®", "™", "✓")
     )
 
-    // Baris ke-4 halaman 2 (setelah tombol pengalih, sebelum hapus).
-    val page2Row4 = listOf("[", "]", "<", ">", "/", "_", "§", "¡", "¿", "±")
+    // Baris ke-4 halaman 2 (baris simbol biasa). "/" TIDAK di sini
+    // lagi sejak ronde 20 — ia pindah ke baris 2 halaman 1, tepat
+    // di atas hapus, seperti Gboard; tidak ada simbol yang hilang.
+    val page2Row4 = listOf("[", "]", "<", ">", "_", "§", "¡", "¿", "±")
 
     // Halaman 3 (Gboard pun punya halaman ketiga): sisa tanda —
     // pecahan, tipografi, matematika lanjutan, panah. TIDAK ada
@@ -65,7 +67,7 @@ object SymbolPages {
         listOf("—", "≠", "≈", "∞", "∑", "∏", "∫", "Ω", "←", "↑", "→", "↓")
     )
 
-    // Baris ke-4 halaman 3 (setelah tombol pengalih, sebelum hapus).
+    // Baris ke-4 halaman 3 (baris simbol biasa).
     val page3Row4 = listOf("…", "·", "«", "»")
 
     /**

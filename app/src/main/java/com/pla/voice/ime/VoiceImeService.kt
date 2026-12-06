@@ -191,7 +191,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private var cVibrate = true
     private var cVibrateDuration = 25
     private var cTouchSensitivity = 1
-    private var cDoubleTapMode = false
+    private var cDoubleTapScope = 0
     private var cTranslateTyping = false
     private var cVibrateStyle = "klasik"
     private var cTranslateMode = "paragraf"
@@ -205,7 +205,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         cVibrate = prefs.vibrate
         cVibrateDuration = prefs.vibrateDurationMs
         cTouchSensitivity = prefs.touchSensitivity
-        cDoubleTapMode = prefs.doubleTapMode
+        cDoubleTapScope = prefs.doubleTapScope
         cTranslateTyping = prefs.translateTyping
         cVibrateStyle = prefs.vibrateStyle
         cTranslateMode = prefs.translateMode
@@ -415,11 +415,11 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         suggestContainer = root.findViewById(R.id.suggestContainer); tvSuggestInfo = root.findViewById(R.id.tvSuggestInfo)
         btnModeEmoji = root.findViewById(R.id.btnModeEmoji)
         btnModeSticker = root.findViewById(R.id.btnModeSticker)
-        btnModeEmoji?.apply { setupButtonProperties(this); requireDoubleTap = true; contentDescription = "Tab emoji"; onActionClick = { switchEmojiMode(EmojiMode.EMOJI) } }
-        btnModeSticker?.apply { setupButtonProperties(this); requireDoubleTap = true; contentDescription = "Tab stiker"; onActionClick = { switchEmojiMode(EmojiMode.STICKER) } }
-        root.findViewById<TwoFingerButton>(R.id.btnEmojiBack)?.apply { setupButtonProperties(this); requireDoubleTap = true; contentDescription = getString(R.string.cd_emoji_back); onActionClick = { switchPanel(Panel.QWERTY) } }
+        btnModeEmoji?.apply { setupButtonProperties(this); topButton = true; contentDescription = "Tab emoji"; onActionClick = { switchEmojiMode(EmojiMode.EMOJI) } }
+        btnModeSticker?.apply { setupButtonProperties(this); topButton = true; contentDescription = "Tab stiker"; onActionClick = { switchEmojiMode(EmojiMode.STICKER) } }
+        root.findViewById<TwoFingerButton>(R.id.btnEmojiBack)?.apply { setupButtonProperties(this); topButton = true; contentDescription = getString(R.string.cd_emoji_back); onActionClick = { switchPanel(Panel.QWERTY) } }
         root.findViewById<TwoFingerButton>(R.id.btnEmojiDelete)?.apply { setupButtonProperties(this); contentDescription = getString(R.string.cd_backspace_char); repeatOnHold = true; onActionClick = { sendBackspace() } }
-        root.findViewById<TwoFingerButton>(R.id.btnSuggestBack)?.apply { setupButtonProperties(this); requireDoubleTap = true; contentDescription = getString(R.string.cd_emoji_back); onActionClick = { switchPanel(Panel.QWERTY) } }
+        root.findViewById<TwoFingerButton>(R.id.btnSuggestBack)?.apply { setupButtonProperties(this); topButton = true; contentDescription = getString(R.string.cd_emoji_back); onActionClick = { switchPanel(Panel.QWERTY) } }
     }
 
     /**
@@ -577,16 +577,16 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         // saran, emoji, mikrofon) — dan disegarkan di onStartInput lewat
         // daftar propButtons, jadi perubahan saklar di pengaturan
         // langsung berlaku tanpa membangun ulang service.
-        btn.doubleTapMode = cDoubleTapMode
+        btn.doubleTapScope = cDoubleTapScope
         if (btn !in propButtons) propButtons.add(btn)
     }
 
     private fun setupTabs() {
-        tabQwerty?.let { setupButtonProperties(it); it.requireDoubleTap = true; it.onActionClick = { switchPanel(Panel.QWERTY) } }
-        tabEmoji?.let { setupButtonProperties(it); it.requireDoubleTap = true; it.onActionClick = { switchPanel(Panel.EMOJI) } }
-        tabVoice?.let { setupButtonProperties(it); it.requireDoubleTap = true; it.onActionClick = { switchPanel(Panel.VOICE) } }
-        tabSuggest?.let { setupButtonProperties(it); it.requireDoubleTap = true; it.onActionClick = { openSuggestPanel() } }
-        tabSettings?.let { setupButtonProperties(it); it.requireDoubleTap = true; it.onActionClick = { switchPanel(Panel.SETTINGS) } }
+        tabQwerty?.let { setupButtonProperties(it); it.topButton = true; it.onActionClick = { switchPanel(Panel.QWERTY) } }
+        tabEmoji?.let { setupButtonProperties(it); it.topButton = true; it.onActionClick = { switchPanel(Panel.EMOJI) } }
+        tabVoice?.let { setupButtonProperties(it); it.topButton = true; it.onActionClick = { switchPanel(Panel.VOICE) } }
+        tabSuggest?.let { setupButtonProperties(it); it.topButton = true; it.onActionClick = { openSuggestPanel() } }
+        tabSettings?.let { setupButtonProperties(it); it.topButton = true; it.onActionClick = { switchPanel(Panel.SETTINGS) } }
     }
 
     private fun currentPrefix(): String {
@@ -642,7 +642,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
                     setPadding(dp(16), dp(12), dp(16), dp(12))
                     layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(4), dp(2), dp(4), dp(2)) }
                     contentDescription = getString(R.string.cd_suggest_contact, contact)
-                    setupButtonProperties(this); requireDoubleTap = true; onActionClick = { applySuggestion(contact, delLen, true) }
+                    setupButtonProperties(this); onActionClick = { applySuggestion(contact, delLen, true) }
                 })
             }
             for (word in distinct) {
@@ -653,7 +653,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
                     setPadding(dp(16), dp(12), dp(16), dp(12))
                     layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(4), dp(2), dp(4), dp(2)) }
                     contentDescription = getString(R.string.cd_suggest_word, word)
-                    setupButtonProperties(this); requireDoubleTap = true; onActionClick = { applySuggestion(word) }
+                    setupButtonProperties(this); onActionClick = { applySuggestion(word) }
                 })
             }
         }
@@ -738,22 +738,31 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
                 createBottomRow()
             }
             // RONDE 10: tiga mode — Huruf, Tanda Baca 1 (set lengkap
-            // keyboard komputer), Tanda Baca 2 (sisanya). Baris ke-4
-            // tiap halaman tanda baca dibangun createSymbolRow4:
-            // posisi tombol SHIFT menjadi tombol pengalih halaman.
+            // keyboard komputer), Tanda Baca 2 (sisanya).
+            // RONDE 20 (rangka Gboard yang sebenarnya): baris ke-3
+            // tiap halaman dibangun createSymbolRow3 — tombol
+            // pengalih halaman di posisi SHIFT dan tombol hapus di
+            // kanan MENGAPIT simbol-simbol baris ke-3, persis
+            // Gboard; baris ke-4 adalah baris simbol biasa.
             1 -> {
-                for (r in SymbolPages.page1) contentRows.add(createKeyRow(r))
-                contentRows.add(createSymbolRow4(SymbolPages.page1Row4, fromPage = 1, targetPage = 2))
+                contentRows.add(createKeyRow(SymbolPages.page1[0]))
+                contentRows.add(createKeyRow(SymbolPages.page1[1]))
+                contentRows.add(createSymbolRow3(SymbolPages.page1[2], fromPage = 1, targetPage = 2))
+                contentRows.add(createKeyRow(SymbolPages.page1Row4))
                 createBottomRow()
             }
             2 -> {
-                for (r in SymbolPages.page2) contentRows.add(createKeyRow(r))
-                contentRows.add(createSymbolRow4(SymbolPages.page2Row4, fromPage = 2, targetPage = 3))
+                contentRows.add(createKeyRow(SymbolPages.page2[0]))
+                contentRows.add(createKeyRow(SymbolPages.page2[1]))
+                contentRows.add(createSymbolRow3(SymbolPages.page2[2], fromPage = 2, targetPage = 3))
+                contentRows.add(createKeyRow(SymbolPages.page2Row4))
                 createBottomRow()
             }
             else -> {
-                for (r in SymbolPages.page3) contentRows.add(createKeyRow(r))
-                contentRows.add(createSymbolRow4(SymbolPages.page3Row4, fromPage = 3, targetPage = 1))
+                contentRows.add(createKeyRow(SymbolPages.page3[0]))
+                contentRows.add(createKeyRow(SymbolPages.page3[1]))
+                contentRows.add(createSymbolRow3(SymbolPages.page3[2], fromPage = 3, targetPage = 1))
+                contentRows.add(createKeyRow(SymbolPages.page3Row4))
                 createBottomRow()
             }
         }
@@ -948,13 +957,18 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
      * sama, jadi Mode Ketuk Dua Kali (ronde 9) dan efek bunyi/getar
      * fire-and-forget berlaku untuk mereka juga.
      */
-    private fun createSymbolRow4(symbols: List<String>, fromPage: Int, targetPage: Int): GestureContainer {
+    // RONDE 20: baris ke-3 halaman tanda baca, berapit seperti
+    // Gboard — tombol pengalih halaman di kiri (posisi bekas SHIFT)
+    // dan tombol hapus di kanan mengapit simbol-simbol baris ke-3.
+    // (Ronde 19 menaruh keduanya di baris ke-4; akibatnya tombol di
+    // atas hapus bukan "/" seperti di Gboard — itulah keluhan
+    // Lutfi yang diperbaiki ronde ini.)
+    private fun createSymbolRow3(symbols: List<String>, fromPage: Int, targetPage: Int): GestureContainer {
         val row = GestureContainer(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f); setPadding(dp(2), dp(4), dp(2), dp(4)); slideEnabled = false }
-        // RONDE 19 (pola Gboard): tombol pengalih di posisi bekas
-        // SHIFT berpindah ANTAR halaman tanda baca — 1 -> 2 -> 3 ->
-        // kembali ke 1 (label "=\\<" maju, "?123" di halaman 3 untuk
-        // kembali ke halaman 1). Ke huruf lewat tombol mode di baris
-        // bawah, seperti Gboard.
+        // Tombol pengalih berpindah ANTAR halaman tanda baca —
+        // 1 -> 2 -> 3 -> kembali ke 1 (label "=\\<" maju, "?123" di
+        // halaman 3 untuk kembali ke halaman 1). Ke huruf lewat
+        // tombol mode di baris bawah, seperti Gboard.
         val switchBtn = createButton(SymbolPages.switchLabel(fromPage), prefs.textSizeSp.toFloat() - 2, 1.3f) {
             symbolPage = targetPage
             buildQwerty()
@@ -1481,11 +1495,11 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private fun buildEmojiCategories() {
         val row = emojiCategoryRow ?: return; row.removeAllViews()
         val selected = if (emojiMode == EmojiMode.EMOJI) currentEmojiCat else currentStickerPack
-        row.addView(TwoFingerButton(this).apply { text = "🕘"; textSize = 18f; setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, if (selected == -1) activeTheme()?.keyRes ?: R.color.bg_tab_active else activeTheme()?.panelRes ?: R.color.bg_tab_inactive)); setTextColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.textRes ?: R.color.text_primary)); layoutParams = LinearLayout.LayoutParams(dp(52), ViewGroup.LayoutParams.MATCH_PARENT).apply { setMargins(dp(2), dp(3), dp(2), dp(3)) }; contentDescription = "Kategori terakhir dipakai"; setupButtonProperties(this); requireDoubleTap = true; onActionClick = { selectEmojiCategory(-1) } })
+        row.addView(TwoFingerButton(this).apply { text = "🕘"; textSize = 18f; setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, if (selected == -1) activeTheme()?.keyRes ?: R.color.bg_tab_active else activeTheme()?.panelRes ?: R.color.bg_tab_inactive)); setTextColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.textRes ?: R.color.text_primary)); layoutParams = LinearLayout.LayoutParams(dp(52), ViewGroup.LayoutParams.MATCH_PARENT).apply { setMargins(dp(2), dp(3), dp(2), dp(3)) }; contentDescription = "Kategori terakhir dipakai"; setupButtonProperties(this); topButton = true; onActionClick = { selectEmojiCategory(-1) } })
         if (emojiMode == EmojiMode.EMOJI) {
-            EmojiRepository.categories.forEachIndexed { idx, cat -> row.addView(TwoFingerButton(this).apply { text = cat.icon; textSize = 18f; setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, if (selected == idx) activeTheme()?.keyRes ?: R.color.bg_tab_active else activeTheme()?.panelRes ?: R.color.bg_tab_inactive)); setTextColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.textRes ?: R.color.text_primary)); layoutParams = LinearLayout.LayoutParams(dp(52), ViewGroup.LayoutParams.MATCH_PARENT).apply { setMargins(dp(2), dp(3), dp(2), dp(3)) }; contentDescription = "Kategori ${cat.name}"; setupButtonProperties(this); requireDoubleTap = true; onActionClick = { selectEmojiCategory(idx) } }) }
+            EmojiRepository.categories.forEachIndexed { idx, cat -> row.addView(TwoFingerButton(this).apply { text = cat.icon; textSize = 18f; setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, if (selected == idx) activeTheme()?.keyRes ?: R.color.bg_tab_active else activeTheme()?.panelRes ?: R.color.bg_tab_inactive)); setTextColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.textRes ?: R.color.text_primary)); layoutParams = LinearLayout.LayoutParams(dp(52), ViewGroup.LayoutParams.MATCH_PARENT).apply { setMargins(dp(2), dp(3), dp(2), dp(3)) }; contentDescription = "Kategori ${cat.name}"; setupButtonProperties(this); topButton = true; onActionClick = { selectEmojiCategory(idx) } }) }
         } else {
-            StickerRepository.packs.forEachIndexed { idx, pack -> row.addView(TwoFingerButton(this).apply { text = pack.icon; textSize = 18f; setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, if (selected == idx) activeTheme()?.keyRes ?: R.color.bg_tab_active else activeTheme()?.panelRes ?: R.color.bg_tab_inactive)); setTextColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.textRes ?: R.color.text_primary)); layoutParams = LinearLayout.LayoutParams(dp(52), ViewGroup.LayoutParams.MATCH_PARENT).apply { setMargins(dp(2), dp(3), dp(2), dp(3)) }; contentDescription = "Paket stiker ${pack.name}"; setupButtonProperties(this); requireDoubleTap = true; onActionClick = { selectEmojiCategory(idx) } }) }
+            StickerRepository.packs.forEachIndexed { idx, pack -> row.addView(TwoFingerButton(this).apply { text = pack.icon; textSize = 18f; setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, if (selected == idx) activeTheme()?.keyRes ?: R.color.bg_tab_active else activeTheme()?.panelRes ?: R.color.bg_tab_inactive)); setTextColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.textRes ?: R.color.text_primary)); layoutParams = LinearLayout.LayoutParams(dp(52), ViewGroup.LayoutParams.MATCH_PARENT).apply { setMargins(dp(2), dp(3), dp(2), dp(3)) }; contentDescription = "Paket stiker ${pack.name}"; setupButtonProperties(this); topButton = true; onActionClick = { selectEmojiCategory(idx) } }) }
         }
     }
 
@@ -1539,7 +1553,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         val cols = 5; var i = 0
         while (i < stickers.size) {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64)) }
-            for (j in 0 until cols) { if (i + j < stickers.size) { val sticker = stickers[i + j]; row.addView(TwoFingerButton(this).apply { text = sticker.emoji; textSize = 36f; isAllCaps = false; setTextColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.textRes ?: R.color.text_primary)); setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.panelRes ?: R.color.bg_panel)); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { setMargins(dp(1), 0, dp(1), 0) }; contentDescription = "Stiker ${sticker.name}"; setupButtonProperties(this); requireDoubleTap = true; onActionClick = { sendSticker(sticker) } }) } else row.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) }) }
+            for (j in 0 until cols) { if (i + j < stickers.size) { val sticker = stickers[i + j]; row.addView(TwoFingerButton(this).apply { text = sticker.emoji; textSize = 36f; isAllCaps = false; setTextColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.textRes ?: R.color.text_primary)); setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.panelRes ?: R.color.bg_panel)); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { setMargins(dp(1), 0, dp(1), 0) }; contentDescription = "Stiker ${sticker.name}"; setupButtonProperties(this); onActionClick = { sendSticker(sticker) } }) } else row.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) }) }
             parent.addView(row); i += cols
         }
     }
@@ -1572,7 +1586,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         val cols = 7; var i = 0
         while (i < emojis.size) {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)) }
-            for (j in 0 until cols) { if (i + j < emojis.size) { val emoji = emojis[i + j]; row.addView(TwoFingerButton(this).apply { text = emoji; textSize = 22f; isAllCaps = false; setTextColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.textRes ?: R.color.text_primary)); setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.panelRes ?: R.color.bg_panel)); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { setMargins(dp(1), 0, dp(1), 0) }; contentDescription = EmojiRepository.describe(emoji); setupButtonProperties(this); requireDoubleTap = true; onActionClick = { typeGen++; commitPlain(emoji); currentWord.setLength(0); UsageStore.recordEmoji(emoji, currentPackage); emojiDirty = true; scope.launch(Dispatchers.IO) { prefs.addRecentEmoji(emoji) }; rootView?.announceForAccessibility("${EmojiRepository.describe(emoji)} disisipkan") } }) } else row.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) }) }
+            for (j in 0 until cols) { if (i + j < emojis.size) { val emoji = emojis[i + j]; row.addView(TwoFingerButton(this).apply { text = emoji; textSize = 22f; isAllCaps = false; setTextColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.textRes ?: R.color.text_primary)); setBackgroundColor(ContextCompat.getColor(this@VoiceImeService, activeTheme()?.panelRes ?: R.color.bg_panel)); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { setMargins(dp(1), 0, dp(1), 0) }; contentDescription = EmojiRepository.describe(emoji); setupButtonProperties(this); onActionClick = { typeGen++; commitPlain(emoji); currentWord.setLength(0); UsageStore.recordEmoji(emoji, currentPackage); emojiDirty = true; scope.launch(Dispatchers.IO) { prefs.addRecentEmoji(emoji) }; rootView?.announceForAccessibility("${EmojiRepository.describe(emoji)} disisipkan") } }) } else row.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) }) }
             parent.addView(row); i += cols
         }
     }

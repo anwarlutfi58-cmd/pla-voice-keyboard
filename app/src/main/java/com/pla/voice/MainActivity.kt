@@ -576,10 +576,16 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {}
         }
 
-        // RONDE 9: saklar Mode 2 Jari DIGANTI Mode Ketuk Dua Kali
-        // (kunci preferensi baru; bawaan mati, tidak memaksa aktif).
-        pgAkses.swDoubleTapMode.isChecked = prefs.doubleTapMode
-        pgAkses.swDoubleTapMode.setOnCheckedChangeListener { _, v -> prefs.doubleTapMode = v; sendRefreshBroadcast() }
+        // RONDE 20: Mode Ketuk Dua Kali menjadi PEMILIH CAKUPAN —
+        // Mati (semua satu sentuhan, bawaan baru) / Hanya tombol di
+        // atas / Semua tombol. Menggantikan saklar ronde 9.
+        val scopeOptions = listOf(getString(R.string.double_tap_scope_off), getString(R.string.double_tap_scope_top), getString(R.string.double_tap_scope_all))
+        pgAkses.spDoubleTapScope.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, scopeOptions)
+        pgAkses.spDoubleTapScope.setSelection(prefs.doubleTapScope.coerceIn(0, 2))
+        pgAkses.spDoubleTapScope.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p2: Long) { prefs.doubleTapScope = pos; sendRefreshBroadcast() }
+            override fun onNothingSelected(p0: AdapterView<*>?) {}
+        }
 
         // RONDE 14: saklar Baca Karakter Kata Sandi (bawaan MENYALA).
         // Nilainya dibaca langsung oleh service keyboard pada setiap
