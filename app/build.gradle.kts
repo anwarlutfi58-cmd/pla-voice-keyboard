@@ -17,11 +17,22 @@ android {
     }
 
     signingConfigs {
+        // RONDE 20b (perintah Lutfi: kunci yang sama seperti PLA
+        // Game, supaya update bisa langsung ditimpa tanpa lepas
+        // pasang). Kunci dibaca dari environment PLA_* yang diisi
+        // workflow dari GitHub Secrets repo ini (keystore yang sama
+        // persis dengan PLA Game). Cara lama — debug.keystore yang
+        // dibuat BARU oleh CI di setiap build — membuat sidik
+        // sertifikat APK berubah di SETIAP ronde, itulah sebabnya
+        // update selama ini tidak bisa langsung ditimpa.
         create("release") {
-            storeFile = file("${rootDir}/debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+            val keystorePath = System.getenv("PLA_KEYSTORE_FILE")
+            if (!keystorePath.isNullOrBlank()) {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("PLA_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("PLA_KEY_ALIAS")
+                keyPassword = System.getenv("PLA_KEY_PASSWORD") ?: System.getenv("PLA_KEYSTORE_PASSWORD")
+            }
         }
     }
 

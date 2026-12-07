@@ -26,12 +26,23 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Generate Debug Keystore for Release Signing
+      - name: Decode release keystore
+        env:
+          PLA_KEYSTORE_BASE64: ${{ secrets.PLA_KEYSTORE_BASE64 }}
         run: |
-          keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          if [ -z "$PLA_KEYSTORE_BASE64" ]; then
+            echo "PLA_KEYSTORE_BASE64 secret belum terpasang" >&2
+            exit 1
+          fi
+          printf '%s' "$PLA_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/pla-release.p12"
 
       - name: Build Release APK
         run: gradle assembleRelease --stacktrace
+        env:
+          PLA_KEYSTORE_FILE: ${{ runner.temp }}/pla-release.p12
+          PLA_KEYSTORE_PASSWORD: ${{ secrets.PLA_KEYSTORE_PASSWORD }}
+          PLA_KEY_ALIAS: ${{ secrets.PLA_KEY_ALIAS }}
+          PLA_KEY_PASSWORD: ${{ secrets.PLA_KEY_PASSWORD }}
 
       - name: Upload Release APK
         uses: actions/upload-artifact@v4
