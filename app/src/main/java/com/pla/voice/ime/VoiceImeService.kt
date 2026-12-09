@@ -789,18 +789,22 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             // pengalih halaman di posisi SHIFT dan tombol hapus di
             // kanan MENGAPIT simbol-simbol baris ke-3, persis
             // Gboard; baris ke-4 adalah baris simbol biasa.
+            // RONDE 22: halaman 1 dan 2 kini TIGA baris isi + baris
+            // bawah, persis Gboard — tidak ada baris simbol ke-4;
+            // koma/titik (halaman 1) dan </> (halaman 2) tinggal di
+            // baris bawah. Pengalih halaman 2 kembali ke halaman 1
+            // (label ?123), bukan maju ke halaman 3; halaman 3
+            // (lanjutan) hanya dicapai lewat putaran tombol mode.
             1 -> {
                 contentRows.add(createKeyRow(SymbolPages.page1[0]))
                 contentRows.add(createKeyRow(SymbolPages.page1[1]))
                 contentRows.add(createSymbolRow3(SymbolPages.page1[2], fromPage = 1, targetPage = 2))
-                contentRows.add(createKeyRow(SymbolPages.page1Row4))
                 createBottomRow()
             }
             2 -> {
                 contentRows.add(createKeyRow(SymbolPages.page2[0]))
                 contentRows.add(createKeyRow(SymbolPages.page2[1]))
-                contentRows.add(createSymbolRow3(SymbolPages.page2[2], fromPage = 2, targetPage = 3))
-                contentRows.add(createKeyRow(SymbolPages.page2Row4))
+                contentRows.add(createSymbolRow3(SymbolPages.page2[2], fromPage = 2, targetPage = 1))
                 createBottomRow()
             }
             else -> {
@@ -1011,9 +1015,10 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private fun createSymbolRow3(symbols: List<String>, fromPage: Int, targetPage: Int): GestureContainer {
         val row = GestureContainer(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f); setPadding(dp(2), dp(4), dp(2), dp(4)); slideEnabled = false }
         // Tombol pengalih berpindah ANTAR halaman tanda baca —
-        // 1 -> 2 -> 3 -> kembali ke 1 (label "=\\<" maju, "?123" di
-        // halaman 3 untuk kembali ke halaman 1). Ke huruf lewat
-        // tombol mode di baris bawah, seperti Gboard.
+        // RONDE 22 (persis Gboard): 1 -> 2 (label "=\\<"), lalu
+        // 2 -> 1 dan 3 -> 1 (label "?123"). Halaman 3 tidak dicapai
+        // dari sini, melainkan dari putaran tombol mode di baris
+        // bawah. Ke huruf lewat tombol mode, seperti Gboard.
         val switchBtn = createButton(SymbolPages.switchLabel(fromPage), prefs.textSizeSp.toFloat() - 2, 1.3f) {
             symbolPage = targetPage
             buildQwerty()
@@ -1097,10 +1102,31 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         }
         modeBtn.contentDescription = getString(when (symbolPage) { 0 -> R.string.cd_symbol_open; 1 -> R.string.cd_symbol_page2; 2 -> R.string.cd_symbol_page3; else -> if (numericField) R.string.cd_number_pad else R.string.cd_symbol_abc })
         row.addView(modeBtn)
-        if (prefs.showCommaDot) row.addView(createButton(",", prefs.textSizeSp + 4f, 1f) { val wComma = if (isPasswordField) null else currentWord.toString().ifEmpty { null }; typeGen++; commitPlain(","); currentWord.setLength(0); if (wComma != null) launchWordTranslate(wComma, typeGen, ","); noteTyped() })
+        // RONDE 22 (persis Gboard): di halaman tanda baca 2, slot
+        // koma diisi "<" dan slot titik diisi ">" — koma/titik hanya
+        // ada di baris bawah halaman huruf, halaman 1, dan halaman
+        // lanjutan. Tombol </> adalah tombol simbol biasa (lewat
+        // typeChar, dengan nama TalkBack dari SymbolPages).
+        if (prefs.showCommaDot) {
+            if (symbolPage == 2) {
+                val bLt = createButton("<", prefs.textSizeSp + 4f, 1f) { typeChar("<") }
+                bLt.contentDescription = SymbolPages.nameFor("<")
+                row.addView(bLt)
+            } else {
+                row.addView(createButton(",", prefs.textSizeSp + 4f, 1f) { val wComma = if (isPasswordField) null else currentWord.toString().ifEmpty { null }; typeGen++; commitPlain(","); currentWord.setLength(0); if (wComma != null) launchWordTranslate(wComma, typeGen, ","); noteTyped() })
+            }
+        }
         val btnSpace = createButton(getString(R.string.btn_space), prefs.textSizeSp.toFloat() - 2, if (prefs.showCommaDot) 4.5f else 5.5f) { commitSpaceWithFix() }
         btnSpace.setOnLongClickListener { switchPanel(Panel.VOICE); true }; row.addView(btnSpace)
-        if (prefs.showCommaDot) row.addView(createButton(".", prefs.textSizeSp + 4f, 1f) { val wDot = if (isPasswordField) null else currentWord.toString().ifEmpty { null }; completeWordBeforePunctuation(); typeGen++; commitPlain("."); currentWord.setLength(0); if (wDot != null) launchWordTranslate(wDot, typeGen, ".") })
+        if (prefs.showCommaDot) {
+            if (symbolPage == 2) {
+                val bGt = createButton(">", prefs.textSizeSp + 4f, 1f) { typeChar(">") }
+                bGt.contentDescription = SymbolPages.nameFor(">")
+                row.addView(bGt)
+            } else {
+                row.addView(createButton(".", prefs.textSizeSp + 4f, 1f) { val wDot = if (isPasswordField) null else currentWord.toString().ifEmpty { null }; completeWordBeforePunctuation(); typeGen++; commitPlain("."); currentWord.setLength(0); if (wDot != null) launchWordTranslate(wDot, typeGen, ".") })
+            }
+        }
         if (prefs.showEnterBtn) row.addView(createButton(getString(R.string.btn_enter), prefs.textSizeSp + 2f, 1.5f) { performEnter() })
         return row
     }

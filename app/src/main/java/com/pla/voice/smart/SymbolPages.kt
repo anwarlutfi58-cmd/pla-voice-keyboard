@@ -1,85 +1,88 @@
 package com.pla.voice.smart
 
 /**
- * RONDE 10 (perintah Lutfi): panel tanda baca disusun menjadi DUA
- * halaman di samping halaman huruf (tiga mode berputar: Huruf ->
- * Tanda Baca 1 -> Tanda Baca 2 -> Huruf), dengan set tanda baca
- * selengkap keyboard komputer — menulis di HP pun tanda bacanya
- * lengkap seperti di komputer.
- *
- * Halaman 1 = seluruh tanda baca inti keyboard komputer.
- * Halaman 2 = sisanya yang lebih jarang (mata uang, matematika,
- * tipografi, panah). Semua simbol yang sudah ada di versi lama
- * dipertahankan; satu-satunya yang tidak dibawa adalah empat
- * lambang kartu (♦ ♣ ♠ ♥) — bukan tanda baca dan tidak ada di
- * keyboard komputer.
+ * Panel tanda baca keyboard. RONDE 22: halaman 1 dan 2 meniru
+ * Gboard 100% (sumber: tangkapan layar Gboard asli dari HP Lutfi,
+ * dibaca tombol demi tombol — lihat catatan di page1/page2 di
+ * bawah). Halaman 3 adalah halaman lanjutan kita sendiri yang
+ * menampung semua tanda lain agar tidak ada tanda dari versi
+ * sebelumnya yang hilang.
  *
  * Sejak RONDE 20 baris ke-3 tiap halaman dibangun berapit:
  * tombol pengalih halaman di kiri (posisi SHIFT) dan tombol hapus
  * di kanan mengapit simbol-simbol baris ke-3 — persis rangka
- * Gboard — lihat VoiceImeService.createSymbolRow3(). Baris ke-4
- * adalah baris simbol biasa di bawahnya.
+ * Gboard — lihat VoiceImeService.createSymbolRow3(). Sejak
+ * RONDE 22 hanya halaman lanjutan yang masih punya baris simbol
+ * ke-4; di halaman 1-2 koma/titik (dan </>  di halaman 2) tinggal
+ * di baris bawah, persis Gboard.
  */
 object SymbolPages {
 
-    // RONDE 19 (koreksi Lutfi: halaman 1 ronde 17 masih berantakan,
-    // belum seperti Google — ia mau yang PERSIS seperti Gboard):
-    // susunan kini meniru Gboard apa adanya.
+    // RONDE 22 (perintah Lutfi: susunan harus 100% meniru Gboard;
+    // sumbernya tangkapan layar Gboard asli Bahasa Indonesia dari
+    // HP Lutfi sendiri, dibaca tombol demi tombol):
     //
     // Halaman 1 = halaman "?123" Gboard, persis:
     //   baris 1: 1 2 3 4 5 6 7 8 9 0
-    //   baris 2: @ # $ % & - + ( )
-    //   baris 3: * " ' : ; ! ?
-    //   baris 4 (sesudah tombol pengalih): , .
-    // (Di Gboard tombol pengalih dan hapus mengapit baris 3; di
-    // keyboard ini keduanya duduk di baris 4 menurut rangka panel
-    // ronde 15 — simbol-simbolnya dan urutannya yang persis Gboard.)
+    //   baris 2: @ # $ _ & - + ( ) /
+    //     (sesudah $ itu GARIS BAWAH, bukan persen — kesalahan ronde
+    //     19/20; "/" tombol terakhir, tepat di atas Hapus)
+    //   baris 3: [pengalih =\&lt;] * " ' : ; ! ? [Hapus]
+    //   baris bawah: [ABC] , [spasi] . [Enter] — koma dan titik
+    //     tinggal di baris bawah (lihat createBottomRow), TIDAK ada
+    //     baris simbol ke-4 lagi di halaman ini.
     val page1 = listOf(
         listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
-        listOf("@", "#", "$", "%", "&", "-", "+", "(", ")", "/"),
+        listOf("@", "#", "$", "_", "&", "-", "+", "(", ")", "/"),
         listOf("*", "\"", "'", ":", ";", "!", "?")
     )
 
-    // Baris ke-4 halaman 1 (baris simbol biasa di bawah baris 3).
-    val page1Row4 = listOf(",", ".")
-
-    // Halaman 2 = halaman "=\\<" Gboard, menurut urutan Gboard:
-    // ~ ` | • √ π ÷ × ¶ ∆ £ ¢ € ¥ ^ ° = { } \ © ® ™ ✓ [ ] < >
-    // ditambah tanda lanjutan yang paling sering dicari: / _ § ¡ ¿ ±
+    // Halaman 2 = halaman "=\<" Gboard, persis:
+    //   baris 1: ~ ` | • √ π ÷ × § ∆
+    //     (SIMBOL, bukan angka lagi; yang dipakai § tanda pasal,
+    //     bukan ¶ tanda paragraf)
+    //   baris 2: £ ¢ € ¥ ^ ° = { } \
+    //     (backslash tombol terakhir, tepat di atas Hapus)
+    //   baris 3: [pengalih ?123] % © ® ™ ✓ [ ] [Hapus]
+    //     (persen tinggal DI SINI; pengalih halaman ini bertuliskan
+    //     ?123 dan kembali ke halaman 1, persis Gboard)
+    //   baris bawah: [ABC] < [spasi] > [Enter] — posisi koma diganti
+    //     < dan posisi titik diganti > (lihat createBottomRow).
     val page2 = listOf(
-        listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
-        listOf("~", "`", "|", "•", "√", "π", "÷", "×", "¶", "∆", "£", "¢"),
-        listOf("€", "¥", "^", "°", "=", "{", "}", "\\", "©", "®", "™", "✓")
+        listOf("~", "`", "|", "•", "√", "π", "÷", "×", "§", "∆"),
+        listOf("£", "¢", "€", "¥", "^", "°", "=", "{", "}", "\\"),
+        listOf("%", "©", "®", "™", "✓", "[", "]")
     )
 
-    // Baris ke-4 halaman 2 (baris simbol biasa). "/" TIDAK di sini
-    // lagi sejak ronde 20 — ia pindah ke baris 2 halaman 1, tepat
-    // di atas hapus, seperti Gboard; tidak ada simbol yang hilang.
-    val page2Row4 = listOf("[", "]", "<", ">", "_", "§", "¡", "¿", "±")
-
-    // Halaman 3 (Gboard pun punya halaman ketiga): sisa tanda —
-    // pecahan, tipografi, matematika lanjutan, panah. TIDAK ada
-    // tanda dari versi-versi sebelumnya yang dikorbankan; seluruh
-    // set lama tetap lengkap di tiga halaman ini.
+    // Halaman 3 = halaman LANJUTAN kita sendiri (Gboard contoh Lutfi
+    // hanya punya dua halaman): sisa tanda — pecahan, tipografi,
+    // matematika lanjutan, panah — DITAMBAH tanda-tanda yang tergeser
+    // dari halaman 1-2 oleh penataan ronde 22 (¶ ¡ ¿ ±, kini di baris
+    // ke-4). TIDAK ada tanda dari versi-versi sebelumnya yang
+    // dikorbankan; seluruh set lama tetap lengkap. Halaman ini
+    // dicapai lewat putaran tombol mode di baris bawah
+    // (Huruf -> 1 -> 2 -> 3 -> Huruf), bukan lewat tombol pengalih.
     val page3 = listOf(
         listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
         listOf("½", "¼", "¾", "µ", "†", "‡", "‰", "‹", "›", "≤", "≥", "–"),
         listOf("—", "≠", "≈", "∞", "∑", "∏", "∫", "Ω", "←", "↑", "→", "↓")
     )
 
-    // Baris ke-4 halaman 3 (baris simbol biasa).
-    val page3Row4 = listOf("…", "·", "«", "»")
+    // Baris ke-4 halaman 3 (baris simbol biasa): empat tanda pertama
+    // adalah pengungsi ronde 22 dari halaman 2 lama.
+    val page3Row4 = listOf("¶", "¡", "¿", "±", "…", "·", "«", "»")
 
     /**
      * Label tombol pengalih di posisi shift pada halaman [page].
-     * RONDE 19 (pola Gboard): halaman 1 dan 2 bertuliskan "=\\<"
-     * (maju ke halaman berikutnya); halaman 3 bertuliskan "?123"
+     * RONDE 22 (persis Gboard contoh Lutfi): halaman 1 bertuliskan
+     * "=\\<" (maju ke halaman 2); halaman 2 bertuliskan "?123"
+     * (kembali ke halaman 1); halaman lanjutan 3 juga "?123"
      * (kembali ke halaman 1). Kembali ke huruf lewat tombol mode
      * di baris bawah.
      */
     fun switchLabel(page: Int): String = when (page) {
-        3 -> "?123"
-        else -> "=\\<"
+        1 -> "=\\<"
+        else -> "?123"
     }
 
     /**
