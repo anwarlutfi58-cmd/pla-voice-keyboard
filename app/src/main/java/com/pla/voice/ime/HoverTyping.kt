@@ -1,0 +1,108 @@
+package com.pla.voice.ime
+
+/**
+ * RONDE 21: mesin keputusan KETIK JELAJAH ala Gboard untuk pemakai
+ * pembaca layar (TalkBack/CSR dengan jelajah sentuh / explore by
+ * touch).
+ *
+ * Latar (investigasi laporan "keyboard masih dua ketukan" di HP
+ * dengan pembaca layar aktif): bila jelajah sentuh aktif, sentuhan
+ * mentah TIDAK PERNAH sampai ke jendela keyboard — sentuhan pertama
+ * hanya memfokuskan + membacakan tombol lewat aksesibilitas, dan
+ * ketukan kedua baru menghasilkan ACTION_CLICK. Jadi bagi pemakai
+ * pembaca layar seperti itu, tombol SELALU terasa dua ketukan, dan
+ * pengaturan ketuk-dua di aplikasi tidak mengubah apa pun.
+ *
+ * Gboard lolos dari masalah ini dengan ketik jelajah: jari digeser
+ * di atas tombol (tombol yang dilewati dibacakan), dan huruf terketik
+ * saat jari DIANGKAT dari tombol terakhir. Android menyampaikan
+ * gerakan itu ke aplikasi sebagai event HOVER: HOVER_ENTER saat jari
+ * masuk wilayah tombol, HOVER_EXIT saat jari keluar — baik karena
+ * GESER ke tombol lain maupun karena DIANGKAT.
+ *
+ * Kelas ini murni Kotlin (tanpa Android) supaya logikanya bisa
+ * dibuktikan dengan unit test JVM. TwoFingerButton hanya meneruskan
+ * event hover ke sini; penjadwal disuntikkan dari Handler Android.
+ *
+ * Aturan keputusan:
+ * - enter(id): batalkan commit tertunda milik tombol sebelumnya;
+ *   tombol ini menjadi tombol aktif dan callback commit-nya disimpan.
+ * - exit(id tombol aktif): jadwalkan commit sesudah [liftDelayMs].
+ *   Bila dalam jeda itu ada enter tombol lain (jari GESER), commit
+ *   dibatalkan oleh enter tersebut — yang terketik hanya tombol
+ *   terakhir saat jari benar-benar diangkat.
+ * - exit(id bukan tombol aktif): abaikan (exit basi sesudah pilihan
+ *   sudah pindah — urutan exit/enter antar-framework bisa terbalik).
+ * - Bila [enabled] mati, tidak ada commit apa pun, selamanya.
+ */
+class HoverTyping(
+    private val schedule: (delayMs: Long, action: () -> Unit) -> Any,
+    private val cancel: (token: Any) -> Unit,
+    private val liftDelayMs: Long = LIFT_DELAY_MS
+) {
+    var enabled: Boolean = false
+        set(value) {
+            field = value
+            if (!value) reset()
+        }
+
+    private var activeId: Int = NO_ID
+    private var activeCommit: (() -> Unit)? = null
+    private var pendingToken: Any? = null
+
+    /** Hover masuk tombol [id]; [commit] dijalankan bila jari diangkat dari tombol ini. */
+    fun enter(id: Int, commit: () -> Unit) {
+        if (!enabled) return
+        cancelPending()
+        activeId = id
+        activeCommit = commit
+    }
+
+    /** Hover keluar tombol [id] — geser atau angkat; keputusan diambil sesudah jeda geser. */
+    fun exit(id: Int) {
+        if (!enabled) return
+        if (id != activeId) return
+        val commit = activeCommit ?: return
+        cancelPending()
+        pendingToken = schedule(liftDelayMs) {
+            pendingToken = null
+            // Commit HANYA bila tombol aktif tidak berubah selama
+            // jeda: artinya jari benar-benar diangkat di sini, bukan
+            // geser ke tombol lain (enter tombol lain sudah
+            // membatalkan token ini dan mengganti tombol aktif).
+            if (enabled && activeId == id) {
+                activeId = NO_ID
+                activeCommit = null
+                commit()
+            }
+        }
+    }
+
+    /** Batalkan keadaan hover tombol [id] bila ia yang sedang aktif (mis. tombol dilepas dari jendela). */
+    fun cancelIfActive(id: Int) {
+        if (activeId == id) reset()
+    }
+
+    /** Lupakan semua keadaan hover tanpa commit. */
+    fun reset() {
+        cancelPending()
+        activeId = NO_ID
+        activeCommit = null
+    }
+
+    private fun cancelPending() {
+        pendingToken?.let { cancel(it) }
+        pendingToken = null
+    }
+
+    companion object {
+        /**
+         * Jeda bedakan GESER vs ANGKAT: enter tombol berikutnya saat
+         * geser tiba dalam hitungan milidetik sesudah exit tombol
+         * sebelumnya; 90 ms cukup longgar untuk itu, dan cukup
+         * singkat agar huruf terasa terketik seketika saat diangkat.
+         */
+        const val LIFT_DELAY_MS = 90L
+        private const val NO_ID = -1
+    }
+}

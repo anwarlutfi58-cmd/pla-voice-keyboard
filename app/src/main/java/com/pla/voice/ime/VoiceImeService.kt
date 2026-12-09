@@ -24,6 +24,7 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.widget.FrameLayout
@@ -199,6 +200,23 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private var cAutoPunctMode = "kalimat"
     private var cAutoBangReq = false
 
+    // RONDE 21: ketik jelajah untuk pemakai pembaca layar dengan
+    // jelajah sentuh (explore by touch). Terdeteksi dari
+    // AccessibilityManager — BUKAN preferensi aplikasi: bila layanan
+    // aksesibilitas jelajah sentuh aktif, sentuhan mentah tidak
+    // pernah sampai ke keyboard, jadi tombol dioperasikan lewat
+    // event hover (geser membacakan, angkat mengetik — lihat
+    // HoverTyping). Bila tidak aktif, tidak ada perubahan apa pun.
+    private var cExploreTyping = false
+    private var touchExplorationListener: AccessibilityManager.TouchExplorationStateChangeListener? = null
+
+    private fun detectExploreTyping(): Boolean {
+        return try {
+            (getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)
+                ?.isTouchExplorationEnabled == true
+        } catch (_: Exception) { false }
+    }
+
     private fun refreshPropsCache() {
         cSoundEnabled = prefs.soundEnabled
         cSoundVolume = prefs.soundVolume
@@ -212,6 +230,9 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         cAutoPunct = prefs.autoPunctTyping
         cAutoPunctMode = prefs.autoPunctMode
         cAutoBangReq = prefs.autoBangReq
+        // RONDE 21: deteksi jelajah sentuh disegarkan bersama snapshot
+        // lain (murah — keadaan yang dipelihara framework sendiri).
+        cExploreTyping = detectExploreTyping()
     }
 
     // --- RONDE 16: panel emoji/stiker MALAS (lazy) ---
@@ -263,6 +284,19 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         val filter = IntentFilter("com.pla.voice.SETTINGS_CHANGED")
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(settingsReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         else registerReceiver(settingsReceiver, filter)
+        // RONDE 21: dengarkan perubahan jelajah sentuh selagi service
+        // hidup — pengguna yang menyalakan/mematikan pembaca layar
+        // tidak perlu mengganti kolom dulu agar ketik jelajah
+        // mengikuti; keadaan baru langsung diterapkan ke semua tombol.
+        try {
+            val am = getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+            val listener = AccessibilityManager.TouchExplorationStateChangeListener {
+                cExploreTyping = detectExploreTyping()
+                propButtons.forEach { setupButtonProperties(it) }
+            }
+            touchExplorationListener = listener
+            am?.addTouchExplorationStateChangeListener(listener)
+        } catch (_: Exception) {}
     }
 
     override fun onCreateInputView(): View {
@@ -388,6 +422,13 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         mainHandler.removeCallbacks(idleTranslateRunnable); scope.cancel(); releaseRecognizer(); abandonAudioFocus()
         TranslationManager.release(); SoundEngine.release()
         try { unregisterReceiver(settingsReceiver) } catch (_: Exception) {}
+        try {
+            touchExplorationListener?.let { listener ->
+                (getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)
+                    ?.removeTouchExplorationStateChangeListener(listener)
+            }
+        } catch (_: Exception) {}
+        touchExplorationListener = null
         super.onDestroy()
     }
 
@@ -578,6 +619,10 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         // daftar propButtons, jadi perubahan saklar di pengaturan
         // langsung berlaku tanpa membangun ulang service.
         btn.doubleTapScope = cDoubleTapScope
+        // RONDE 21: ketik jelajah mengikuti deteksi jelajah sentuh
+        // (lihat cExploreTyping) — diterapkan ke SEMUA tombol lewat
+        // jalur properti yang sama dengan properti lainnya.
+        btn.exploreTyping = cExploreTyping
         if (btn !in propButtons) propButtons.add(btn)
     }
 

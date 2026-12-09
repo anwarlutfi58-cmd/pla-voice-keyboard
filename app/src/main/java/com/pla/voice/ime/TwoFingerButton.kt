@@ -13,6 +13,7 @@ import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.appcompat.widget.AppCompatButton
 import com.pla.voice.sound.SoundEngine
+import java.util.concurrent.atomic.AtomicInteger
 
 class TwoFingerButton @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
@@ -51,6 +52,25 @@ class TwoFingerButton @JvmOverloads constructor(
      */
     var doubleTapScope: Int = 0
         set(value) { field = value; applyDoubleTapScope() }
+
+    /**
+     * RONDE 21: ketik jelajah (hover) untuk tombol ini — diisi oleh
+     * VoiceImeService.setupButtonProperties dari deteksi
+     * AccessibilityManager.isTouchExplorationEnabled. Bila true,
+     * event hover diproses oleh [onHoverEvent]: geser jari membacakan
+     * tombol yang dilewati, angkat jari mengetik tombol terakhir.
+     * Bila false, event hover diteruskan ke perilaku bawaan dan TIDAK
+     * ada perubahan apa pun pada jalur sentuh biasa.
+     */
+    var exploreTyping: Boolean = false
+        set(value) {
+            field = value
+            hoverTyping.enabled = value
+            if (!value) hoverTyping.cancelIfActive(hoverUid)
+        }
+
+    /** Identitas unik tombol ini untuk koordinator hover bersama. */
+    private val hoverUid: Int = nextHoverUid()
 
     /**
      * Turunkan keadaan ketuk-dua efektif dari cakupan + penanda:
@@ -351,6 +371,9 @@ class TwoFingerButton @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
+        // RONDE 21: tombol yang dilepas dari jendela tidak boleh
+        // meninggalkan commit hover tertunda.
+        hoverTyping.cancelIfActive(hoverUid)
         stopRepeat()
         effectHandler.removeCallbacks(effectsRunnable)
         effectHandler.removeCallbacks(shortVibRunnable)
@@ -358,6 +381,43 @@ class TwoFingerButton @JvmOverloads constructor(
         if (selectedButton === this) selectedButton = null
         selectionMarked = false
         super.onDetachedFromWindow()
+    }
+
+    /**
+     * RONDE 21: KETIK JELAJAH ala Gboard. Hanya aktif bila
+     * [exploreTyping] menyala (pembaca layar dengan jelajah sentuh
+     * terdeteksi oleh VoiceImeService). Dalam mode itu sentuhan
+     * mentah tidak pernah sampai ke keyboard — framework mengirim
+     * HOVER_ENTER/HOVER_EXIT sebagai gantinya:
+     * - ENTER: tombol ini jadi sasaran jelajah; fokus aksesibilitas
+     *   diminta supaya pembaca layar membacakan nama tombolnya, dan
+     *   commit tombol ini didaftarkan ke koordinator bersama.
+     * - EXIT: koordinator memutuskan — geser ke tombol lain membatalkan
+     *   commit ini, angkat jari menjalankannya (lihat HoverTyping).
+     * Eksekusinya memakai eksekusiAksi() yang sama dengan jalur
+     * sentuh (commit dulu, bunyi/getar fire-and-forget sesudahnya).
+     * Jalur ini TIDAK menyentuh dispatchTouchEvent sama sekali, dan
+     * ketuk-dua aksesibilitas (fokus lalu ketuk dua kali = ACTION_CLICK)
+     * tetap bekerja seperti sebelumnya.
+     */
+    override fun onHoverEvent(event: MotionEvent): Boolean {
+        if (!exploreTyping || !isEnabled) return super.onHoverEvent(event)
+        return when (event.actionMasked) {
+            MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> {
+                hoverTyping.enter(hoverUid) { eksekusiAksi() }
+                if (!isAccessibilityFocused) {
+                    try {
+                        performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+                    } catch (_: Exception) {}
+                }
+                true
+            }
+            MotionEvent.ACTION_HOVER_EXIT -> {
+                hoverTyping.exit(hoverUid)
+                true
+            }
+            else -> super.onHoverEvent(event)
+        }
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -562,5 +622,23 @@ class TwoFingerButton @JvmOverloads constructor(
          * memindahkan pilihan ke tombol itu (pilihan lama dibersihkan).
          */
         private var selectedButton: TwoFingerButton? = null
+
+        // --- RONDE 21: ketik jelajah (hover) bersama seluruh tombol ---
+        // Satu koordinator untuk seluruh keyboard, karena "tombol yang
+        // sedang dijelajahi" memang hanya satu pada satu waktu.
+        // Penjadwalnya Handler utas utama — event hover sendiri tiba
+        // di utas utama, jadi tidak ada perlombaan utas.
+        private val hoverHandler = Handler(Looper.getMainLooper())
+        val hoverTyping = HoverTyping(
+            schedule = { delayMs, action ->
+                val r = Runnable { action() }
+                hoverHandler.postDelayed(r, delayMs)
+                r
+            },
+            cancel = { token -> hoverHandler.removeCallbacks(token as Runnable) }
+        )
+
+        private val hoverUidCounter = AtomicInteger(1)
+        private fun nextHoverUid(): Int = hoverUidCounter.getAndIncrement()
     }
 }

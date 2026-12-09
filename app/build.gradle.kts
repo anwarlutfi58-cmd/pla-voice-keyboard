@@ -89,4 +89,8 @@ dependencies {
     // Model bahasa TIDAK dibundel; pengguna mengunduhnya sendiri dari
     // pengaturan (lihat TranslationManager).
     implementation("com.google.mlkit:translate:17.0.3")
+
+    // RONDE 21: unit test JVM untuk logika murni (HoverTyping) —
+    // bukti komputer sebelum uji HP, sesuai aturan Lutfi.
+    testImplementation("junit:junit:4.13.2")
 }
