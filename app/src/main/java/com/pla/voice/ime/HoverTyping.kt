@@ -34,6 +34,25 @@ package com.pla.voice.ime
  * - exit(id bukan tombol aktif): abaikan (exit basi sesudah pilihan
  *   sudah pindah — urutan exit/enter antar-framework bisa terbalik).
  * - Bila [enabled] mati, tidak ada commit apa pun, selamanya.
+ *
+ * RONDE 23 (laporan Lutfi: mengetik di Samsung-nya terasa delay
+ * sesudah ronde 21): deteksi jelajah sentuh saja TIDAK cukup untuk
+ * menyalakan ketik jelajah. Pembaca layar seperti CSR bisa saja
+ * melaporkan jelajah sentuh aktif TAPI tetap meneruskan sentuhan
+ * mentah ke keyboard — di HP seperti itu jalur sentuh langsung
+ * sudah bekerja (huruf terketik saat jari MENYENTUH), dan hover
+ * yang ikut campur hanya menambah pekerjaan per ketukan (permintaan
+ * fokus aksesibilitas tiap hover masuk + commit tertunda 90 ms),
+ * terasa sebagai delay. Karena itu ada KUNCI SENTUH LANGSUNG:
+ * begitu satu ACTION_DOWN sungguhan terbukti sampai ke tombol
+ * ([noteDirectTouch]), ketik jelajah menjadi lumpuh total untuk
+ * sesi masukan ini — enter/exit tidak melakukan apa pun. Kunci
+ * dibuka lagi tiap sesi masukan baru dan tiap keadaan jelajah
+ * sentuh berubah ([resetDirectTouchLatch]), supaya pengguna yang
+ * berganti mode pembaca layar tetap terdeteksi ulang. Di HP yang
+ * sentuhannya benar-benar dicegat pembaca layar (kasus Singgih),
+ * ACTION_DOWN tidak pernah sampai, kunci tidak pernah terkunci,
+ * dan ketik jelajah bekerja seperti ronde 21.
  */
 class HoverTyping(
     private val schedule: (delayMs: Long, action: () -> Unit) -> Any,
@@ -50,9 +69,35 @@ class HoverTyping(
     private var activeCommit: (() -> Unit)? = null
     private var pendingToken: Any? = null
 
+    /**
+     * RONDE 23: true bila sentuhan langsung terbukti sampai ke
+     * tombol pada sesi masukan ini — ketik jelajah lumpuh total
+     * selama kunci ini terkunci (lihat catatan kelas).
+     */
+    var directTouchSeen: Boolean = false
+        private set
+
+    /**
+     * Catat bahwa ACTION_DOWN sungguhan sampai ke sebuah tombol:
+     * jalur sentuh langsung bekerja, jadi hover tidak boleh ikut
+     * campur lagi pada sesi ini. Commit hover yang sedang tertunda
+     * dibatalkan agar tidak ada huruf ganda 90 ms kemudian.
+     */
+    fun noteDirectTouch() {
+        if (directTouchSeen) return
+        directTouchSeen = true
+        reset()
+    }
+
+    /** Buka kunci sentuh langsung (sesi masukan baru / keadaan jelajah sentuh berubah). */
+    fun resetDirectTouchLatch() {
+        directTouchSeen = false
+        reset()
+    }
+
     /** Hover masuk tombol [id]; [commit] dijalankan bila jari diangkat dari tombol ini. */
     fun enter(id: Int, commit: () -> Unit) {
-        if (!enabled) return
+        if (!enabled || directTouchSeen) return
         cancelPending()
         activeId = id
         activeCommit = commit
@@ -60,7 +105,7 @@ class HoverTyping(
 
     /** Hover keluar tombol [id] — geser atau angkat; keputusan diambil sesudah jeda geser. */
     fun exit(id: Int) {
-        if (!enabled) return
+        if (!enabled || directTouchSeen) return
         if (id != activeId) return
         val commit = activeCommit ?: return
         cancelPending()
@@ -70,7 +115,7 @@ class HoverTyping(
             // jeda: artinya jari benar-benar diangkat di sini, bukan
             // geser ke tombol lain (enter tombol lain sudah
             // membatalkan token ini dan mengganti tombol aktif).
-            if (enabled && activeId == id) {
+            if (enabled && !directTouchSeen && activeId == id) {
                 activeId = NO_ID
                 activeCommit = null
                 commit()

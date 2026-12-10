@@ -124,6 +124,51 @@ class HoverTypingTest {
         assertEquals(0, commits)
     }
 
+    // RONDE 23: kunci sentuh langsung — di HP yang sentuhannya
+    // diteruskan pembaca layar (kasus Samsung Lutfi), hover tidak
+    // boleh ikut campur sama sekali.
+    @Test
+    fun sentuhLangsungMelumpuhkanHover() {
+        val s = FakeScheduler()
+        val h = newHover(s)
+        var commits = 0
+        h.noteDirectTouch()
+        h.enter(1) { commits++ }
+        h.exit(1)
+        s.advance(5000)
+        assertEquals(0, commits)
+    }
+
+    @Test
+    fun sentuhLangsungMembatalkanCommitHoverTertunda() {
+        val s = FakeScheduler()
+        val h = newHover(s)
+        var commits = 0
+        h.enter(1) { commits++ }
+        h.exit(1)               // commit hover terjadwal (jari diangkat)
+        s.advance(30)           // belum waktunya
+        h.noteDirectTouch()     // ternyata sentuhan langsung sampai juga
+        s.advance(5000)
+        assertEquals(0, commits) // tidak ada huruf ganda
+    }
+
+    @Test
+    fun kunciDibukaHoverBekerjaLagi() {
+        val s = FakeScheduler()
+        val h = newHover(s)
+        var commits = 0
+        h.noteDirectTouch()
+        h.enter(1) { commits++ }
+        h.exit(1)
+        s.advance(5000)
+        assertEquals(0, commits)
+        h.resetDirectTouchLatch()   // sesi masukan baru
+        h.enter(1) { commits++ }
+        h.exit(1)
+        s.advance(5000)
+        assertEquals(1, commits)
+    }
+
     @Test
     fun mematikanDiTengahGesturMembatalkan() {
         val s = FakeScheduler()

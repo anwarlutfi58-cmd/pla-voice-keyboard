@@ -292,6 +292,9 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
             val am = getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
             val listener = AccessibilityManager.TouchExplorationStateChangeListener {
                 cExploreTyping = detectExploreTyping()
+                // RONDE 23: keadaan jelajah berubah -> deteksi ulang
+                // apakah sentuhan langsung sampai atau tidak.
+                TwoFingerButton.hoverTyping.resetDirectTouchLatch()
                 propButtons.forEach { setupButtonProperties(it) }
             }
             touchExplorationListener = listener
@@ -351,6 +354,9 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         // pengaturan): saklar/volume/gaya bunyi yang diubah pengguna
         // tidak mungkin basi di tombol.
         refreshPropsCache()
+        // RONDE 23: sesi masukan baru -> buka kunci sentuh langsung,
+        // deteksi ulang dari ketukan pertama di kolom ini.
+        TwoFingerButton.hoverTyping.resetDirectTouchLatch()
         propButtons.forEach { setupButtonProperties(it) }
         shiftOn = prefs.uppercase
         currentWord.setLength(0)

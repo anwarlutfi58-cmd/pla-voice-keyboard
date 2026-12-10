@@ -195,6 +195,10 @@ class TwoFingerButton @JvmOverloads constructor(
     // PERBAIKAN UTAMA: intercept di dispatchTouchEvent (lebih awal dari onTouchEvent)
     // Ini melewati SEMUA pemrosesan internal AppCompatButton
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        // RONDE 23: ACTION_DOWN yang sampai ke sini membuktikan jalur
+        // sentuh langsung bekerja di HP ini — kunci ketik jelajah
+        // (hover) agar tidak ikut campur dan memperlambat ketikan.
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) hoverTyping.noteDirectTouch()
         if (needsDoubleTap) {
             if (!isEnabled) return super.dispatchTouchEvent(event)
             when (event.actionMasked) {
@@ -401,7 +405,11 @@ class TwoFingerButton @JvmOverloads constructor(
      * tetap bekerja seperti sebelumnya.
      */
     override fun onHoverEvent(event: MotionEvent): Boolean {
-        if (!exploreTyping || !isEnabled) return super.onHoverEvent(event)
+        // RONDE 23: bila sentuhan langsung terbukti sampai (kunci
+        // terkunci), hover lumpuh total — tanpa permintaan fokus
+        // aksesibilitas, tanpa commit tertunda, persis perilaku
+        // sebelum ronde 21.
+        if (!exploreTyping || !isEnabled || hoverTyping.directTouchSeen) return super.onHoverEvent(event)
         return when (event.actionMasked) {
             MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> {
                 hoverTyping.enter(hoverUid) { eksekusiAksi() }
@@ -427,6 +435,8 @@ class TwoFingerButton @JvmOverloads constructor(
     }
 
     fun fireFromSlide() {
+        // RONDE 23: ketik geser hanya terjadi dari sentuhan langsung.
+        hoverTyping.noteDirectTouch()
         if (!isEnabled || requireDoubleTap) return
         if (doubleTapMode) {
             // RONDE 9: geseran dalam Mode Ketuk Dua Kali memindahkan
