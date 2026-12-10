@@ -12,8 +12,12 @@ android {
         applicationId = "com.pla.voice"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        // Versi naik otomatis dari workflow GitHub Actions
+        // (PLA_VERSION_CODE=10000+run_number,
+        // PLA_VERSION_NAME=1.0.<run_number>) supaya PLA Store
+        // mendeteksi pembaruan; tanpa env, nilai lama tetap dipakai.
+        versionCode = System.getenv("PLA_VERSION_CODE")?.toIntOrNull() ?: 1
+        versionName = System.getenv("PLA_VERSION_NAME") ?: "1.0"
     }
 
     signingConfigs {
