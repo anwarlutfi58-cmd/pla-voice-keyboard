@@ -12,12 +12,14 @@ android {
         applicationId = "com.pla.voice"
         minSdk = 24
         targetSdk = 34
-        // Versi naik otomatis dari workflow GitHub Actions
-        // (PLA_VERSION_CODE=10000+run_number,
-        // PLA_VERSION_NAME=1.0.<run_number>) supaya PLA Store
-        // mendeteksi pembaruan; tanpa env, nilai lama tetap dipakai.
-        versionCode = System.getenv("PLA_VERSION_CODE")?.toIntOrNull() ?: 1
-        versionName = System.getenv("PLA_VERSION_NAME") ?: "1.0"
+        // RONDE 24: nomor versi naik OTOMATIS tiap build CI (nomor
+        // run GitHub Actions), supaya PLA Store selalu bisa melihat
+        // ada pembaruan — versi statis 1/1.0 membuat toko mengira
+        // yang terpasang sudah paling baru. Build lokal tanpa CI
+        // tetap 1/1.0.
+        val ciRun = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+        versionCode = ciRun ?: 1
+        versionName = if (ciRun != null) "1.0.$ciRun" else "1.0"
     }
 
     signingConfigs {
