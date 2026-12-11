@@ -7,6 +7,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -29,15 +32,24 @@ jobs:
       - name: Decode release keystore
         env:
           PLA_KEYSTORE_BASE64: ${{ secrets.PLA_KEYSTORE_BASE64 }}
+          PLA_KEYSTORE_PASSWORD: ${{ secrets.PLA_KEYSTORE_PASSWORD }}
+          PLA_KEY_ALIAS: ${{ secrets.PLA_KEY_ALIAS }}
+          PLA_KEY_PASSWORD: ${{ secrets.PLA_KEY_PASSWORD }}
         run: |
-          if [ -z "$PLA_KEYSTORE_BASE64" ]; then
-            echo "PLA_KEYSTORE_BASE64 secret belum terpasang" >&2
-            exit 1
-          fi
+          for NAMA in PLA_KEYSTORE_BASE64 PLA_KEYSTORE_PASSWORD PLA_KEY_ALIAS PLA_KEY_PASSWORD; do
+            if [ -z "${!NAMA}" ]; then
+              echo "Secret $NAMA belum terpasang" >&2
+              exit 1
+            fi
+          done
           printf '%s' "$PLA_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/pla-release.p12"
 
       - name: Build Release APK
-        run: gradle assembleRelease --stacktrace
+        run: |
+          export PLA_VERSION_CODE=$((10000 + GITHUB_RUN_NUMBER))
+          export PLA_VERSION_NAME="1.0.$GITHUB_RUN_NUMBER"
+          echo "Versi PLA Voice Keyboard: $PLA_VERSION_NAME (versionCode $PLA_VERSION_CODE)"
+          gradle assembleRelease --stacktrace
         env:
           PLA_KEYSTORE_FILE: ${{ runner.temp }}/pla-release.p12
           PLA_KEYSTORE_PASSWORD: ${{ secrets.PLA_KEYSTORE_PASSWORD }}
@@ -46,28 +58,60 @@ jobs:
 
       # RONDE 24 (perintah Lutfi: pisahkan untuk C30): splits sudah
       # membangun APK armeabi-v7a (32-bit) sejak ronde 13, tapi dulu
-      # hanya APK arm64 yang diunggah — berkas 32-bitnya dibuang,
-      # itulah sebabnya keyboard tidak bisa dipasang di HP 32-bit
-      # seperti Realme C30. Sekarang keduanya diunggah terpisah dan
-      # nama unduhan + nama berkasnya memuat keterangan bit-nya
-      # secara eksplisit, supaya tidak ada lagi salah berkas.
+      # hanya APK arm64 yang diunggah dan diterbitkan — berkas
+      # 32-bitnya dibuang, dan katalog PLA Store hanya punya varian
+      # 64-bit, itulah sebabnya keyboard tidak bisa dipasang/
+      # diperbarui di HP 32-bit seperti Realme C30. Sekarang kedua
+      # varian diterbitkan terpisah, nama unduhan + nama berkasnya
+      # memuat keterangan bit-nya secara eksplisit.
       - name: Siapkan berkas 64-bit dan 32-bit
         run: |
+          TAG="v1.0.${{ github.run_number }}"
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk dist/pla-voice-keyboard-64bit.apk
-          cp app/build/outputs/apk/release/app-armeabi-v7a-release.apk dist/pla-voice-keyboard-32bit.apk
+          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk "dist/PLA-Voice-Keyboard-64bit-$TAG.apk"
+          cp app/build/outputs/apk/release/app-armeabi-v7a-release.apk "dist/PLA-Voice-Keyboard-32bit-$TAG.apk"
           ls -la dist
+
+      - name: Verify signing certificate fingerprint
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          WAJIB="3CF4FFF173AF5E17D9F318F3B871E056227BA1CABA543FEF25E7A351E113C28F"
+          for APK in dist/*.apk; do
+            SIDIK=$("$APKSIGNER" verify --print-certs "$APK" \
+              | grep -i "SHA-256 digest" | head -1 | awk '{print $NF}' | tr '[:lower:]' '[:upper:]')
+            echo "Sidik jari $APK: $SIDIK"
+            if [ -z "$SIDIK" ] || [ "$SIDIK" != "$WAJIB" ]; then
+              echo "Sidik jari $APK tidak cocok dengan kunci PLA resmi" >&2
+              exit 1
+            fi
+          done
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
 
       - name: Upload 64-bit
         uses: actions/upload-artifact@v4
         with:
-          name: pla-voice-keyboard-64bit
-          path: dist/pla-voice-keyboard-64bit.apk
+          name: PLA-Voice-Keyboard-64bit
+          path: dist/PLA-Voice-Keyboard-64bit-*.apk
           if-no-files-found: error
 
       - name: Upload 32-bit
         uses: actions/upload-artifact@v4
         with:
-          name: pla-voice-keyboard-32bit
-          path: dist/pla-voice-keyboard-32bit.apk
+          name: PLA-Voice-Keyboard-32bit
+          path: dist/PLA-Voice-Keyboard-32bit-*.apk
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.${{ github.run_number }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.apk --clobber
+          else
+            gh release create "$TAG" dist/*.apk \
+              --title "PLA Voice Keyboard $TAG" \
+              --notes-file CATATAN-RILIS.md
+          fi
