@@ -232,7 +232,22 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         cAutoBangReq = prefs.autoBangReq
         // RONDE 21: deteksi jelajah sentuh disegarkan bersama snapshot
         // lain (murah — keadaan yang dipelihara framework sendiri).
-        cExploreTyping = detectExploreTyping()
+        // RONDE 26: keputusan akhir lewat ExploreTypingPolicy — dalam
+        // mode Otomatis, sekali sentuh langsung terbukti di HP ini
+        // (tersimpan permanen), ketik jelajah tidak pernah menyala
+        // lagi. Inilah yang menghilangkan bayangan huruf sebelumnya
+        // dan rasa delay di HP seperti Samsung Lutfi, tanpa
+        // mengorbankan ketik jelajah di HP yang sentuhannya dicegat
+        // pembaca layar.
+        cExploreTyping = ExploreTypingPolicy.exploreTypingEnabled(
+            prefs.exploreTypingMode, detectExploreTyping(), prefs.directTouchProven
+        )
+        // Pengguna memaksa Selalu aktif: matikan kunci dalam-proses
+        // dan buka yang sudah terkunci, agar hover langsung bekerja
+        // lagi dan tidak dimatikan sentuhan langsung yang lolos.
+        val always = prefs.exploreTypingMode == ExploreTypingPolicy.MODE_ALWAYS
+        TwoFingerButton.hoverTyping.latchEnabled = !always
+        if (always) TwoFingerButton.hoverTyping.resetDirectTouchLatch()
     }
 
     // --- RONDE 16: panel emoji/stiker MALAS (lazy) ---
@@ -273,6 +288,18 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     override fun onCreate() {
         super.onCreate()
         prefs = Prefs(this)
+        // RONDE 26: sekali sentuhan langsung terbukti sampai ke
+        // tombol, simpan buktinya PERMANEN dan matikan ketik jelajah
+        // di semua tombol saat itu juga (mode Otomatis). Sesudah ini
+        // hover tidak pernah ikut campur lagi di HP ini — mengetik
+        // secepat sebelum ronde 21, tanpa bayangan huruf sebelumnya.
+        TwoFingerButton.hoverTyping.onDirectTouchProven = {
+            if (!prefs.directTouchProven) {
+                prefs.directTouchProven = true
+                refreshPropsCache()
+                propButtons.forEach { setupButtonProperties(it) }
+            }
+        }
         refreshPropsCache()
         // RONDE 16: WordBank.init kini memuat di latar (lihat WordBank)
         // — tidak ada lagi baca-disk/parse JSON di thread utama sini.
@@ -291,10 +318,11 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         try {
             val am = getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
             val listener = AccessibilityManager.TouchExplorationStateChangeListener {
-                cExploreTyping = detectExploreTyping()
-                // RONDE 23: keadaan jelajah berubah -> deteksi ulang
-                // apakah sentuhan langsung sampai atau tidak.
-                TwoFingerButton.hoverTyping.resetDirectTouchLatch()
+                // RONDE 26: keadaan jelajah berubah -> hitung ulang
+                // keputusan ketik jelajah. Kunci sentuh langsung TIDAK
+                // dibuka lagi di sini: bukti permanen di Prefs yang
+                // menentukan (ExploreTypingPolicy), bukan sesi ini.
+                refreshPropsCache()
                 propButtons.forEach { setupButtonProperties(it) }
             }
             touchExplorationListener = listener
@@ -354,9 +382,12 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         // pengaturan): saklar/volume/gaya bunyi yang diubah pengguna
         // tidak mungkin basi di tombol.
         refreshPropsCache()
-        // RONDE 23: sesi masukan baru -> buka kunci sentuh langsung,
-        // deteksi ulang dari ketukan pertama di kolom ini.
-        TwoFingerButton.hoverTyping.resetDirectTouchLatch()
+        // RONDE 26: kunci sentuh langsung TIDAK dibuka lagi di sesi
+        // masukan baru. Pembukaan tiap sesi itulah yang membuat hover
+        // ikut campur berulang-ulang (huruf sebelumnya masih
+        // "terbayang", mengetik terasa belum cepat — laporan Lutfi).
+        // Bukti sentuh langsung kini permanen di Prefs; lihat
+        // ExploreTypingPolicy.
         propButtons.forEach { setupButtonProperties(it) }
         shiftOn = prefs.uppercase
         currentWord.setLength(0)

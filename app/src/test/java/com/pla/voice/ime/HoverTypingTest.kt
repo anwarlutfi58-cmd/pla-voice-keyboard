@@ -180,4 +180,36 @@ class HoverTypingTest {
         s.advance(5000)
         assertEquals(0, commits)
     }
+
+    @Test
+    fun buktiSentuhLangsungDilaporkanSekaliSaja() {
+        // RONDE 26: callback bukti permanen hanya sekali, supaya
+        // service menyimpannya ke Prefs satu kali saja.
+        val s = FakeScheduler()
+        val h = newHover(s)
+        var laporan = 0
+        h.onDirectTouchProven = { laporan++ }
+        h.noteDirectTouch()
+        h.noteDirectTouch()
+        h.noteDirectTouch()
+        assertEquals(1, laporan)
+    }
+
+    @Test
+    fun kunciDimatikanSentuhLangsungTidakMelumpuhkanHover() {
+        // RONDE 26: mode Selalu aktif — sentuhan langsung yang lolos
+        // tidak boleh mematikan ketik jelajah yang diminta pengguna.
+        val s = FakeScheduler()
+        val h = newHover(s)
+        h.latchEnabled = false
+        var commits = 0
+        var laporan = 0
+        h.onDirectTouchProven = { laporan++ }
+        h.noteDirectTouch()
+        h.enter(1) { commits++ }
+        h.exit(1)
+        s.advance(5000)
+        assertEquals(1, commits)
+        assertEquals(0, laporan)
+    }
 }

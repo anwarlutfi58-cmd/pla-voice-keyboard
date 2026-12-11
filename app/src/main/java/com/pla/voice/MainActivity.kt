@@ -576,6 +576,18 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {}
         }
 
+        // RONDE 26: pilihan ketik jelajah (hover geser-angkat) —
+        // Otomatis (bawaan; mati permanen sesudah sentuh langsung
+        // terbukti, supaya mengetik cepat tanpa bayangan huruf
+        // sebelumnya) / Selalu aktif / Mati.
+        val exploreOptions = listOf(getString(R.string.explore_typing_auto), getString(R.string.explore_typing_always), getString(R.string.explore_typing_off))
+        pgAkses.spExploreTyping.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, exploreOptions)
+        pgAkses.spExploreTyping.setSelection(prefs.exploreTypingMode.coerceIn(0, 2))
+        pgAkses.spExploreTyping.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p2: Long) { prefs.exploreTypingMode = pos; sendRefreshBroadcast() }
+            override fun onNothingSelected(p0: AdapterView<*>?) {}
+        }
+
         // RONDE 20: Mode Ketuk Dua Kali menjadi PEMILIH CAKUPAN —
         // Mati (semua satu sentuhan, bawaan baru) / Hanya tombol di
         // atas / Semua tombol. Menggantikan saklar ronde 9.

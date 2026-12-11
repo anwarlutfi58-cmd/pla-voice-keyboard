@@ -250,6 +250,26 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putInt("double_tap_scope", v.coerceIn(0, 2)).apply()
 
     /**
+     * RONDE 26: bukti PERMANEN bahwa sentuhan langsung (ACTION_DOWN)
+     * pernah sampai ke tombol keyboard di HP ini. Sekali terbukti,
+     * ketik jelajah (hover) tidak pernah menyala lagi dalam mode
+     * Otomatis — hover hanya untuk HP yang sentuhannya benar-benar
+     * dicegat pembaca layar. Lihat ExploreTypingPolicy.
+     */
+    var directTouchProven: Boolean
+        get() = sp.getBoolean("direct_touch_proven", false)
+        set(v) = sp.edit().putBoolean("direct_touch_proven", v).apply()
+
+    /**
+     * RONDE 26: pilihan ketik jelajah di pengaturan Aksesibilitas:
+     * 0 = Otomatis (bawaan; mati permanen sesudah sentuh langsung
+     * terbukti), 1 = Selalu aktif, 2 = Mati.
+     */
+    var exploreTypingMode: Int
+        get() = sp.getInt("explore_typing_mode", 0)
+        set(v) = sp.edit().putInt("explore_typing_mode", v.coerceIn(0, 2)).apply()
+
+    /**
      * Baca Karakter Kata Sandi (ronde 14, perintah Lutfi). Bawaan
      * MENYALA — inilah yang diminta Lutfi: pada kolom kata sandi/PIN,
      * setiap karakter yang dipencet dibacakan oleh keyboard-nya saat

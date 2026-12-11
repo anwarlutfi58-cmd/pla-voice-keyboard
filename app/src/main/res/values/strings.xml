@@ -101,6 +101,11 @@
     <string name="vib_long">Panjang (50ms)</string>
 
     <string name="cat_aksesibilitas">Aksesibilitas</string>
+    <string name="settings_explore_typing">Ketik Jelajah (Geser lalu Angkat)</string>
+    <string name="explore_typing_auto">Otomatis</string>
+    <string name="explore_typing_always">Selalu aktif</string>
+    <string name="explore_typing_off">Mati</string>
+    <string name="settings_explore_typing_desc">Untuk pembaca layar jelajah sentuh yang mencegat sentuhan, seperti TalkBack di sebagian HP: jari digeser di atas tombol, tombol yang dilewati dibacakan, huruf terketik saat jari diangkat. Otomatis: hanya menyala bila sentuhan langsung terbukti tidak sampai ke keyboard; sekali sentuhan langsung terbukti sampai, ketik jelajah mati permanen supaya mengetik tetap cepat tanpa bayangan huruf sebelumnya. Pilih Selalu aktif bila berganti pembaca layar dan tombol terasa perlu dua ketukan. Pilih Mati untuk menonaktifkannya sama sekali.</string>
     <string name="settings_double_tap_mode">Mode Ketuk Dua Kali</string>
     <string name="settings_double_tap_mode_desc">Pilih cakupannya. Mati: semua tombol cukup satu sentuhan, termasuk tab di atas. Hanya tombol di atas: tab dan tombol pengalih panel perlu dua ketukan, tombol ketik tetap satu sentuhan. Semua tombol: seluruh keyboard dua ketukan — ketuk pertama memilih tombol, ketuk kedua mengaktifkannya.</string>
     <string name="double_tap_scope_off">Mati — semua tombol satu sentuhan</string>

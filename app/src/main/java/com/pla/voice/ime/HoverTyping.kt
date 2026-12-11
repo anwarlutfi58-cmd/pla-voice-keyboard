@@ -45,14 +45,22 @@ package com.pla.voice.ime
  * fokus aksesibilitas tiap hover masuk + commit tertunda 90 ms),
  * terasa sebagai delay. Karena itu ada KUNCI SENTUH LANGSUNG:
  * begitu satu ACTION_DOWN sungguhan terbukti sampai ke tombol
- * ([noteDirectTouch]), ketik jelajah menjadi lumpuh total untuk
- * sesi masukan ini — enter/exit tidak melakukan apa pun. Kunci
- * dibuka lagi tiap sesi masukan baru dan tiap keadaan jelajah
- * sentuh berubah ([resetDirectTouchLatch]), supaya pengguna yang
- * berganti mode pembaca layar tetap terdeteksi ulang. Di HP yang
- * sentuhannya benar-benar dicegat pembaca layar (kasus Singgih),
- * ACTION_DOWN tidak pernah sampai, kunci tidak pernah terkunci,
- * dan ketik jelajah bekerja seperti ronde 21.
+ * ([noteDirectTouch]), ketik jelajah menjadi lumpuh total —
+ * enter/exit tidak melakukan apa pun. Di HP yang sentuhannya
+ * benar-benar dicegat pembaca layar (kasus Singgih), ACTION_DOWN
+ * tidak pernah sampai, kunci tidak pernah terkunci, dan ketik
+ * jelajah bekerja seperti ronde 21.
+ *
+ * RONDE 26 (laporan Lutfi: masih belum cepat, huruf sebelumnya
+ * masih "terbayang"): kunci ronde 23 dibuka lagi tiap sesi
+ * masukan baru, dan banyak aplikasi memulai ulang masukan
+ * berkali-kali — jendela campur-tangan hover terbuka terus.
+ * Sekarang bukti sentuh langsung disimpan permanen
+ * ([onDirectTouchProven] -> Prefs.directTouchProven) dan keputusan
+ * menyala/tidaknya ketik jelajah diambil ExploreTypingPolicy;
+ * kunci di kelas ini tinggal lapis kedua dalam proses yang sama.
+ * [resetDirectTouchLatch] hanya dipakai bila pengguna memaksa
+ * ketik jelajah Selalu aktif di pengaturan.
  */
 class HoverTyping(
     private val schedule: (delayMs: Long, action: () -> Unit) -> Any,
@@ -78,15 +86,33 @@ class HoverTyping(
         private set
 
     /**
+     * RONDE 26: dipanggil sekali saat kunci pertama kali terkunci,
+     * supaya bukti sentuh langsung bisa disimpan PERMANEN oleh
+     * service (Prefs.directTouchProven). Tanpa ini kunci hanya hidup
+     * selama proses dan dibuka lagi tiap sesi masukan — jendela
+     * campur-tangan hover yang membuat huruf sebelumnya masih
+     * "terbayang" saat mengetik (laporan Lutfi, 12 Des 2026).
+     */
+    var onDirectTouchProven: (() -> Unit)? = null
+
+    /**
+     * RONDE 26: bila pengguna memaksa ketik jelajah Selalu aktif di
+     * pengaturan, kunci dimatikan — sentuhan langsung yang sesekali
+     * lolos tidak boleh mematikan hover yang memang diminta pengguna.
+     */
+    var latchEnabled: Boolean = true
+
+    /**
      * Catat bahwa ACTION_DOWN sungguhan sampai ke sebuah tombol:
      * jalur sentuh langsung bekerja, jadi hover tidak boleh ikut
-     * campur lagi pada sesi ini. Commit hover yang sedang tertunda
-     * dibatalkan agar tidak ada huruf ganda 90 ms kemudian.
+     * campur lagi. Commit hover yang sedang tertunda dibatalkan
+     * agar tidak ada huruf ganda 90 ms kemudian.
      */
     fun noteDirectTouch() {
-        if (directTouchSeen) return
+        if (!latchEnabled || directTouchSeen) return
         directTouchSeen = true
         reset()
+        onDirectTouchProven?.invoke()
     }
 
     /** Buka kunci sentuh langsung (sesi masukan baru / keadaan jelajah sentuh berubah). */
