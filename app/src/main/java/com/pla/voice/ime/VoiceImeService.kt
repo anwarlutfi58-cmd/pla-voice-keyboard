@@ -44,6 +44,7 @@ import com.pla.voice.data.UsageStore
 import com.pla.voice.data.VoiceEntry
 import com.pla.voice.data.VoiceRepository
 import com.pla.voice.smart.AutoCorrect
+import com.pla.voice.smart.BangCommand
 import com.pla.voice.smart.SmartTextProcessor
 import com.pla.voice.smart.SymbolPages
 import com.pla.voice.smart.ContactMemory
@@ -1266,8 +1267,12 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         // "!req " supaya perintah request lagu terbaca bot TikTok
         // walau pengguna lupa tanda serunya. Hanya di TikTok, hanya
         // bila saklarnya dinyalakan, tidak pernah di kolom sandi.
+        // RONDE 27 (laporan Lutfi): "play" perintah yang sama
+        // ("!play ...") — sebelumnya tidak mendapat tanda seru
+        // sehingga request-nya tidak terbaca. Daftar perintahnya
+        // di BangCommand; "!play" manual tidak digandakan.
         if (cAutoBangReq && word != null && !isPasswordField &&
-            (word.equals("req", ignoreCase = true) || word.equals("request", ignoreCase = true)) &&
+            BangCommand.isBangCommand(word) &&
             isTikTokField() && isLineStartBefore(word)) {
             try {
                 ic.deleteSurroundingText(word.length, 0)
@@ -1421,8 +1426,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private fun isLineStartBefore(word: String): Boolean {
         val ic = currentInputConnection ?: return false
         val before = try { ic.getTextBeforeCursor(word.length + 1, 0)?.toString() ?: "" } catch (_: Exception) { return false }
-        if (before.length <= word.length) return true
-        return before[0] == '\n'
+        return BangCommand.isLineStart(before, word)
     }
 
     /** Paragraf berjalan: teks sejak baris baru terakhir sampai kursor. */

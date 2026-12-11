@@ -228,5 +228,5 @@
     <string name="btn_test_vibrate">Uji Getaran</string>
     <string name="settings_translate_mode">Mode Terjemahan Ketikan</string>
     <string name="settings_auto_punct_mode">Mode Tanda Baca Otomatis</string>
-    <string name="settings_auto_bang">Tanda Seru Otomatis untuk Req TikTok (!req)</string>
+    <string name="settings_auto_bang">Tanda Seru Otomatis untuk Perintah TikTok (!req, !play)</string>
 </resources>

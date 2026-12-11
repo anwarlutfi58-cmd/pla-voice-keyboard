@@ -202,9 +202,10 @@ class Prefs(context: Context) {
 
     /** Mode tanda baca otomatis: "kalimat" (Per Kalimat) / "paragraf" (Per Paragraf). */
     /**
-     * Tanda seru otomatis untuk perintah req TikTok (ronde 19):
-     * mengetik "req ..." di awal baris pada kolom komentar TikTok
-     * menjadi "!req ..." secara otomatis. Bawaan MATI.
+     * Tanda seru otomatis untuk perintah TikTok (ronde 19, play
+     * ditambahkan ronde 27): mengetik "req ...", "request ..." atau
+     * "play ..." di awal baris pada kolom komentar TikTok menjadi
+     * "!req ..."/"!play ..." secara otomatis. Bawaan MATI.
      */
     var autoBangReq: Boolean
         get() = sp.getBoolean("auto_bang_req", false)
