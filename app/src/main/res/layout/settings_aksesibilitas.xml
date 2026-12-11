@@ -3,7 +3,9 @@
      RONDE 9: saklar swTwoFingerMode (Mode 2 Jari) DIGANTI swDoubleTapMode
      (Mode Ketuk Dua Kali) + teks keterangannya; kontrol lain tetap sama.
      RONDE 20: swDoubleTapMode DIGANTI pemilih cakupan spDoubleTapScope
-     (Mati / Hanya tombol di atas / Semua tombol). -->
+     (Mati / Hanya tombol di atas / Semua tombol).
+     RONDE 25: cakupan hapus dipisah dua — spDeleteMode hanya untuk
+     tombol ⌫ saat mengetik, spVoiceDeleteMode khusus panel suara. -->
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
@@ -38,5 +40,8 @@
 
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_delete_mode" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
         <Spinner android:id="@+id/spDeleteMode" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary"/>
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_voice_delete_mode" android:textColor="@color/text_secondary" android:layout_marginTop="8dp"/>
+        <Spinner android:id="@+id/spVoiceDeleteMode" android:layout_width="match_parent" android:layout_height="48dp" android:backgroundTint="@color/text_secondary"/>
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

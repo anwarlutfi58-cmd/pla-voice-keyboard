@@ -111,20 +111,24 @@
     <string name="announce_deleted">dihapus</string>
     <string name="cd_number_pad">Papan angka</string>
     <string name="settings_sensitivity">Sensitivitas Mikrofon</string>
-    <string name="settings_delete_mode">Aksi Tombol Hapus (⌫)</string>
+    <string name="settings_delete_mode">Aksi Tombol Hapus (⌫) saat mengetik</string>
+    <string name="settings_voice_delete_mode">Cakupan Hapus di Panel Suara</string>
     <string name="delete_mode_char">Per karakter</string>
     <string name="delete_mode_word">Per kata</string>
     <string name="delete_mode_paragraph">Per paragraf</string>
     <string name="delete_mode_all">Semua</string>
 
-    <!-- RONDE 12: cakupan hapus + tombol hapus di panel suara -->
-    <string name="voice_delete_scope_label">Cakupan Hapus</string>
+    <!-- RONDE 12: cakupan hapus + tombol hapus di panel suara.
+         RONDE 25: cakupan panel suara berdiri sendiri, tidak lagi
+         mengikuti cakupan tombol ⌫ saat mengetik — labelnya kini
+         menyebut panel suara secara eksplisit. -->
+    <string name="voice_delete_scope_label">Cakupan Hapus Panel Suara</string>
     <string name="del_scope_char">Karakter</string>
     <string name="del_scope_word">Kata</string>
     <string name="del_scope_paragraph">Paragraf</string>
     <string name="del_scope_all">Semua</string>
-    <string name="cd_del_scope">Cakupan hapus: %1$s</string>
-    <string name="cd_del_scope_selected">Cakupan hapus: %1$s, terpilih</string>
+    <string name="cd_del_scope">Cakupan hapus panel suara: %1$s</string>
+    <string name="cd_del_scope_selected">Cakupan hapus panel suara: %1$s, terpilih</string>
     <string name="btn_voice_delete">Hapus</string>
     <string name="cd_voice_delete_char">Hapus per karakter</string>
     <string name="cd_voice_delete_word">Hapus per kata</string>

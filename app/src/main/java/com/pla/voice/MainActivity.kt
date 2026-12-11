@@ -612,11 +612,22 @@ class MainActivity : AppCompatActivity() {
 
         // RONDE 12: pilihan keempat "Semua" — nilai yang sama ("all")
         // yang bisa dipilih dari pemilih cakupan di panel suara.
+        // RONDE 25 (perintah Lutfi, 12 Des 2026): cakupan hapus
+        // dipisah dua. spDeleteMode hanya mengatur tombol ⌫ saat
+        // mengetik (prefs.deleteMode); spVoiceDeleteMode khusus
+        // panel suara (prefs.voiceDeleteMode). Mengganti yang satu
+        // tidak mengubah yang lain.
         val delOptions = listOf(getString(R.string.delete_mode_char), getString(R.string.delete_mode_word), getString(R.string.delete_mode_paragraph), getString(R.string.delete_mode_all))
         pgAkses.spDeleteMode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, delOptions)
         pgAkses.spDeleteMode.setSelection(when (prefs.deleteMode) { "word" -> 1; "paragraph" -> 2; "all" -> 3; else -> 0 })
         pgAkses.spDeleteMode.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p2: Long) { prefs.deleteMode = when (pos) { 1 -> "word"; 2 -> "paragraph"; 3 -> "all"; else -> "char" }; sendRefreshBroadcast() }
+            override fun onNothingSelected(p0: AdapterView<*>?) {}
+        }
+        pgAkses.spVoiceDeleteMode.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, delOptions)
+        pgAkses.spVoiceDeleteMode.setSelection(when (prefs.voiceDeleteMode) { "word" -> 1; "paragraph" -> 2; "all" -> 3; else -> 0 })
+        pgAkses.spVoiceDeleteMode.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p2: Long) { prefs.voiceDeleteMode = when (pos) { 1 -> "word"; 2 -> "paragraph"; 3 -> "all"; else -> "char" }; sendRefreshBroadcast() }
             override fun onNothingSelected(p0: AdapterView<*>?) {}
         }
 

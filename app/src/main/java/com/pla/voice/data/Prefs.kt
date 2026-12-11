@@ -267,9 +267,24 @@ class Prefs(context: Context) {
         get() = sp.getInt("mic_sensitivity", 1)
         set(v) = sp.edit().putInt("mic_sensitivity", v.coerceIn(0, 2)).apply()
 
+    /** Cakupan hapus saat MENGETIK (tombol ⌫): "char"/"word"/
+     *  "paragraph"/"all". Diatur dari pengaturan Aksesibilitas
+     *  ("Aksi Tombol Hapus (⌫) saat mengetik"). */
     var deleteMode: String
         get() = sp.getString("delete_mode", "char") ?: "char"
         set(v) = sp.edit().putString("delete_mode", v).apply()
+
+    /**
+     * RONDE 25 (perintah Lutfi, 12 Des 2026): cakupan hapus panel
+     * suara-ke-teks, TERPISAH dari [deleteMode] — mengganti cakupan
+     * di panel suara tidak mengubah hapus saat mengetik, dan
+     * sebaliknya. Selama belum pernah diatur sendiri, nilainya
+     * mengikuti [deleteMode] yang tersimpan (lihat [DeleteScopes])
+     * supaya perilaku tidak berubah mendadak sesudah update.
+     */
+    var voiceDeleteMode: String
+        get() = DeleteScopes.resolveVoiceDeleteMode(sp.getString("voice_delete_mode", null), deleteMode)
+        set(v) = sp.edit().putString("voice_delete_mode", v).apply()
 
     var hideMicTab: Boolean
         get() = sp.getBoolean("hide_mic_tab", false)

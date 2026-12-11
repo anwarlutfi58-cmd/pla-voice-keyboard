@@ -745,7 +745,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         panelSettings?.apply { visibility = if (panel == Panel.SETTINGS) View.VISIBLE else View.GONE; importantForAccessibility = if (panel == Panel.SETTINGS) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
         highlightTab(tabQwerty, panel == Panel.QWERTY); highlightTab(tabEmoji, panel == Panel.EMOJI)
         highlightTab(tabVoice, panel == Panel.VOICE); highlightTab(tabSuggest, panel == Panel.SUGGEST); highlightTab(tabSettings, panel == Panel.SETTINGS)
-        if (panel == Panel.VOICE) refreshDeleteScopeUi()
+        if (panel == Panel.VOICE) refreshVoiceDeleteScopeUi()
         if (announce) { rootView?.announceForAccessibility(when (panel) { Panel.QWERTY -> "Panel huruf"; Panel.EMOJI -> "Panel emoji"; Panel.VOICE -> "Panel suara"; Panel.SUGGEST -> "Panel saran kata"; Panel.SETTINGS -> "Panel pengaturan" }) }
     }
 
@@ -1671,28 +1671,32 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
     private fun setupVoicePanel() {
         btnMic?.apply { setupButtonProperties(this); onActionClick = { if (isPasswordField) setStatus(getString(R.string.status_password)) else if (isRecording) stopListeningManually() else startRecording() } }
         btnVoiceTranslate?.apply { setupButtonProperties(this); onActionClick = { prefs.translate = !prefs.translate; refreshVoiceTranslateBtn() } }; refreshVoiceTranslateBtn()
-        // RONDE 12: cakupan hapus diganti di panel ini juga. Nilainya
-        // ditulis ke prefs.deleteMode — preferensi yang sama dengan
-        // pemilih "Aksi Tombol Hapus (⌫)" di pengaturan Aksesibilitas,
-        // jadi tidak ada dua pengaturan yang bertengkar.
-        btnDelScopeChar?.apply { setupButtonProperties(this); onActionClick = { setDeleteScope("char") } }
-        btnDelScopeWord?.apply { setupButtonProperties(this); onActionClick = { setDeleteScope("word") } }
-        btnDelScopePara?.apply { setupButtonProperties(this); onActionClick = { setDeleteScope("paragraph") } }
-        btnDelScopeAll?.apply { setupButtonProperties(this); onActionClick = { setDeleteScope("all") } }
+        // RONDE 12: cakupan hapus diganti di panel ini juga.
+        // RONDE 25 (perintah Lutfi, 12 Des 2026): nilainya kini
+        // ditulis ke prefs.voiceDeleteMode — pengaturan SENDIRI
+        // panel suara, TIDAK lagi mengikuti prefs.deleteMode milik
+        // tombol ⌫ saat mengetik. Mengganti cakupan di sini tidak
+        // mengubah hapus saat mengetik, dan sebaliknya.
+        btnDelScopeChar?.apply { setupButtonProperties(this); onActionClick = { setVoiceDeleteScope("char") } }
+        btnDelScopeWord?.apply { setupButtonProperties(this); onActionClick = { setVoiceDeleteScope("word") } }
+        btnDelScopePara?.apply { setupButtonProperties(this); onActionClick = { setVoiceDeleteScope("paragraph") } }
+        btnDelScopeAll?.apply { setupButtonProperties(this); onActionClick = { setVoiceDeleteScope("all") } }
         btnVoiceDelete?.apply { setupButtonProperties(this); onActionClick = { sendVoiceDelete() } }
-        refreshDeleteScopeUi()
+        refreshVoiceDeleteScopeUi()
     }
 
-    private fun setDeleteScope(scope: String) {
-        prefs.deleteMode = scope
-        refreshDeleteScopeUi()
-        refreshBackspaceDescription()
+    private fun setVoiceDeleteScope(scope: String) {
+        prefs.voiceDeleteMode = scope
+        refreshVoiceDeleteScopeUi()
+        // Sengaja TIDAK menyentuh deskripsi tombol ⌫: cakupan panel
+        // suara dan cakupan mengetik kini berdiri sendiri.
     }
 
     /** Tandai cakupan terpilih di panel suara (✔ + deskripsi "terpilih")
-     *  dan sesuaikan deskripsi tombol Hapus dengan cakupannya. */
-    private fun refreshDeleteScopeUi() {
-        val scope = prefs.deleteMode
+     *  dan sesuaikan deskripsi tombol Hapus panel suara dengan
+     *  cakupannya sendiri (prefs.voiceDeleteMode). */
+    private fun refreshVoiceDeleteScopeUi() {
+        val scope = prefs.voiceDeleteMode
         fun mark(btn: TwoFingerButton?, label: String, active: Boolean) {
             btn?.text = label + if (active) " ✔" else ""
             btn?.contentDescription = getString(if (active) R.string.cd_del_scope_selected else R.string.cd_del_scope, label)
@@ -1711,8 +1715,8 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
 
     /**
      * RONDE 12: tombol Hapus di panel suara. Menghapus teks di editor
-     * sesuai cakupan terpilih (prefs.deleteMode — sumber kebenaran yang
-     * sama dengan pengaturan):
+     * sesuai cakupan panel suara sendiri (prefs.voiceDeleteMode —
+     * sejak ronde 25 terpisah dari cakupan tombol ⌫ saat mengetik):
      * - "char": 1 karakter terakhir.
      * - "word": kata terakhir beserta spasi pengiringnya.
      * - "paragraph": paragraf terakhir (sampai baris baru sebelumnya).
@@ -1729,7 +1733,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         typeGen++
         val selected = ic.getSelectedText(0)
         if (!selected.isNullOrEmpty()) { ic.beginBatchEdit(); ic.commitText("", 1); ic.endBatchEdit(); return }
-        when (prefs.deleteMode) {
+        when (prefs.voiceDeleteMode) {
             "all" -> {
                 ic.beginBatchEdit()
                 val session = voiceSessionText.toString()
@@ -1744,7 +1748,7 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
                 currentWord.setLength(0)
                 setStatus(getString(R.string.status_deleted_all))
             }
-            else -> { ic.beginBatchEdit(); deleteBeforeCursorByScope(ic, prefs.deleteMode); ic.endBatchEdit() }
+            else -> { ic.beginBatchEdit(); deleteBeforeCursorByScope(ic, prefs.voiceDeleteMode); ic.endBatchEdit() }
         }
     }
 
