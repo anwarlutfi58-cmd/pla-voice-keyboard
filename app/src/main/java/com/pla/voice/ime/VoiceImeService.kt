@@ -310,8 +310,12 @@ class VoiceImeService : InputMethodService(), RecognitionListener {
         SoundEngine.init(this)
         SoundEngine.loadStyle(this, prefs.soundStyle)
         val filter = IntentFilter("com.pla.voice.SETTINGS_CHANGED")
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(settingsReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        else registerReceiver(settingsReceiver, filter)
+        // RONDE 28 (keamanan): penerima siaran pengaturan TIDAK
+        // diekspor di semua versi Android — dulu di bawah Android 13
+        // aplikasi lain bisa mengirim siaran ini dan memaksa keyboard
+        // membangun ulang tampilannya. ContextCompat menerapkan
+        // NOT_EXPORTED juga di API lama.
+        ContextCompat.registerReceiver(this, settingsReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         // RONDE 21: dengarkan perubahan jelajah sentuh selagi service
         // hidup — pengguna yang menyalakan/mematikan pembaca layar
         // tidak perlu mengganti kolom dulu agar ketik jelajah

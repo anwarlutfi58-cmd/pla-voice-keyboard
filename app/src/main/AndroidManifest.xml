@@ -11,9 +11,17 @@
         </intent>
     </queries>
 
+    <!-- RONDE 28 (upgrade keamanan, perintah Lutfi 14 Des 2026):
+         allowBackup DIMATIKAN. Keyboard menyimpan data paling peka —
+         kata yang dipelajari dari ketikan pengguna dan Memori Kontak
+         (email/nomor yang pernah diketik). Data itu tidak boleh ikut
+         cadangan awan Google maupun pindah-perangkat; ia hanya hidup
+         di penyimpanan internal aplikasi ini. usesCleartextTraffic
+         dimatikan eksplisit: tidak ada lalu lintas HTTP polos. -->
     <application
         android:name=".PlaApplication"
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:usesCleartextTraffic="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
